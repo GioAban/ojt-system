@@ -50,6 +50,7 @@ public class EvaluationFormService {
     @Autowired private SignedEvaluationRepository signedRepository;
     @Autowired private SignedEvaluationCriteriaScoreRepository scoreRepository;
     @Autowired private SubmissionFileRepository fileRepository;
+    @Autowired private com.iodev.practicum.repository.DocumentRequirementAttachmentRepository attachmentRepository;
 
     public Evaluation evaluationFor(Long requirementId) {
         return evaluationRepository.findByRequirementId(requirementId).orElse(null);
@@ -59,6 +60,63 @@ public class EvaluationFormService {
         if (name == null) return false;
         int dot = name.lastIndexOf('.');
         return dot >= 0 && SIGNED_COPY_TYPES.contains(name.substring(dot + 1).toLowerCase(Locale.ROOT));
+    }
+
+    // ---------------------------------------------------------------------
+    // Mga criteria ng isang form: ang kasalukuyan (draft) o ang naka-snapshot (naipasa na)
+    // ---------------------------------------------------------------------
+
+    /** Isang criterion ayon sa pagkakita ng form na ito */
+    public record Def(Long id, String category, String name, BigDecimal weight, BigDecimal maxScore, int sortOrder) {}
+
+    /** Naipasa na (For Checking) o Checked: ang mga criteria nang i-score, hindi ang binago pagkatapos */
+    public static boolean frozen(String statusKey) {
+        return "FOR_CHECKING".equals(statusKey) || "CHECKED".equals(statusKey);
+    }
+
+    /**
+     * Ang criteria ng form. Kapag naipasa na at may mga score: ang snapshot sa bawat score row
+     * (o ang orihinal na criteria row para sa luma, na hindi binabago dahil sa copy-on-write).
+     * Kung hindi: ang kasalukuyang aktibong criteria.
+     */
+    public static List<Def> defs(List<EvaluationCriteria> active, List<SignedEvaluationCriteriaScore> rows, boolean frozen) {
+        List<Def> out = new ArrayList<>();
+        if (frozen && rows.stream().anyMatch(r -> r.getScore() != null)) {
+            for (SignedEvaluationCriteriaScore r : rows) {
+                EvaluationCriteria c = r.getEvaluationCriteria();
+                out.add(new Def(c.getId(),
+                        r.getCriterionName() != null ? r.getCriterionCategory() : c.getCategory(),
+                        r.getCriterionName() != null ? r.getCriterionName() : c.getName(),
+                        r.getCriterionName() != null ? r.getCriterionWeight() : c.getWeight(),
+                        r.getCriterionName() != null ? r.getCriterionMaxScore() : c.getMaxScore(),
+                        r.getCriterionSortOrder() != null ? r.getCriterionSortOrder()
+                                : c.getSortOrder() == null ? 0 : c.getSortOrder()));
+            }
+            out.sort(java.util.Comparator.comparingInt(Def::sortOrder).thenComparing(Def::id));
+            return out;
+        }
+        for (EvaluationCriteria c : active) {
+            out.add(new Def(c.getId(), c.getCategory(), c.getName(), c.getWeight(), c.getMaxScore(),
+                    c.getSortOrder() == null ? 0 : c.getSortOrder()));
+        }
+        return out;
+    }
+
+    /** Status ng submission ng student para sa evaluation (ASSIGNED, FOR_CHECKING, CHECKED, INVALID) */
+    private String statusKey(Evaluation evaluation, Student s) {
+        if (evaluation.getRequirement() == null) return "ASSIGNED";
+        String status = "ASSIGNED";
+        for (com.iodev.practicum.model.DocumentRequirementAttachment a : attachmentRepository
+                .findByStudentIdAndDocumentRequirementId(s.getId(), evaluation.getRequirement().getId())) {
+            status = StudentProgressService.strongest(status, StudentProgressService.normalize(a.getStatus()));
+        }
+        return status;
+    }
+
+    private List<Def> defsFor(Evaluation evaluation, Student s, SignedEvaluation signed) {
+        List<SignedEvaluationCriteriaScore> rows = signed == null ? List.of()
+                : scoreRepository.findBySignedEvaluationId(signed.getId());
+        return defs(criteriaRepository.findForForm(evaluation.getId()), rows, frozen(statusKey(evaluation, s)));
     }
 
     public Form view(Evaluation evaluation, Student s, boolean editable) {
@@ -72,9 +130,11 @@ public class EvaluationFormService {
         }
 
         List<CriterionScore> criteria = new ArrayList<>();
-        for (EvaluationCriteria c : criteriaRepository.findForForm(evaluation.getId())) {
-            criteria.add(new CriterionScore(c.getId(), c.getCategory(), c.getName(), c.getWeight(), scores.get(c.getId())));
+        for (Def c : defsFor(evaluation, s, signed)) {
+            criteria.add(new CriterionScore(c.id(), c.category(), c.name(), c.weight(), scores.get(c.id()),
+                    EvaluationForms.maxOf(key, c.maxScore())));
         }
+        String mode = evaluation.getStudentInput();
 
         Info info = info(s);
         if (signed == null) {
@@ -85,8 +145,10 @@ public class EvaluationFormService {
                     ? s.getStartTrainingDate() : s.getDeployedDate());
             return new Form(key, info, criteria, null, null, false,
                     sup.nameOrNull(), position, null,
-                    from, dateOnly(s.getCompletedDate()), s.getContact(),
-                    BigDecimal.ZERO, BigDecimal.ZERO, null, null, editable);
+                    // "To": ang itinakdang end of training; kung wala, ang completion date (gaya ng dati)
+                    from, s.getEndTrainingDate() != null ? s.getEndTrainingDate().toString() : dateOnly(s.getCompletedDate()),
+                    s.getContact(),
+                    BigDecimal.ZERO, BigDecimal.ZERO, null, null, editable, mode);
         }
         return new Form(key, info, criteria, signed.getStrongPoints(), signed.getNeedsImprovement(),
                 Boolean.TRUE.equals(signed.getIsDiscussed()),
@@ -97,25 +159,29 @@ public class EvaluationFormService {
                 signed.getContactNo(), signed.getOriginalScore(), signed.getNormalizedScore(),
                 signed.getEditedByName(),
                 signed.getEditedAt() == null ? null : signed.getEditedAt().toInstant().toString(),
-                editable);
+                editable, mode);
     }
 
     /** Sine-save ang buong form. IllegalArgumentException kapag may maling laman; walang nababago sa ganoon. */
     public void save(Evaluation evaluation, Student s, FormUpdate update) {
         if (update == null) throw new IllegalArgumentException("Request body is required.");
         String key = evaluation.getRequirement().getSystemKey();
-        List<EvaluationCriteria> criteria = criteriaRepository.findForForm(evaluation.getId());
+        SignedEvaluation existing = signedRepository.findByEvaluationIdAndStudentId(evaluation.getId(), s.getId()).orElse(null);
+        // Ang parehong criteria na nakikita sa form (snapshot kapag naipasa na)
+        List<Def> criteria = defsFor(evaluation, s, existing);
         Map<Long, BigDecimal> incoming = update.scores() == null ? Map.of() : update.scores();
 
         // Sinusuri muna lahat bago may galawin
-        Set<Long> known = new java.util.HashSet<>();
-        for (EvaluationCriteria c : criteria) known.add(c.getId());
+        Map<Long, Def> known = new HashMap<>();
+        for (Def c : criteria) known.put(c.id(), c);
         for (Map.Entry<Long, BigDecimal> e : incoming.entrySet()) {
-            if (!known.contains(e.getKey())) throw new IllegalArgumentException("Unknown criterion.");
-            if (e.getValue() != null && !EvaluationForms.validScore(key, e.getValue())) {
+            Def c = known.get(e.getKey());
+            if (c == null) throw new IllegalArgumentException("Unknown criterion.");
+            if (e.getValue() != null && !EvaluationForms.validScore(key, e.getValue(), c.maxScore())) {
+                BigDecimal top = EvaluationForms.maxOf(key, c.maxScore());
                 throw new IllegalArgumentException(EvaluationAccess.MIDTERM.equals(key)
-                        ? "Each rating must be from 1 to 5."
-                        : "Each grade must be from 0 to 100, with up to 2 decimals.");
+                        ? "Each rating must be a whole number from 1 to " + top.stripTrailingZeros().toPlainString() + "."
+                        : "Each grade must be from 0 to " + top.stripTrailingZeros().toPlainString() + ", with up to 2 decimals.");
             }
         }
         String strong = text(update.strongPoints(), MAX_TEXT, "Strong points");
@@ -130,7 +196,7 @@ public class EvaluationFormService {
             throw new IllegalArgumentException("The end of the training period can't be before the start.");
         }
 
-        SignedEvaluation signed = signedRepository.findByEvaluationIdAndStudentId(evaluation.getId(), s.getId()).orElse(null);
+        SignedEvaluation signed = existing;
         if (signed == null) {
             signed = new SignedEvaluation();
             signed.setEvaluation(evaluation);
@@ -147,24 +213,27 @@ public class EvaluationFormService {
             rows.put(row.getEvaluationCriteria().getId(), row);
         }
         BigDecimal total = BigDecimal.ZERO;
+        BigDecimal sumOfMax = BigDecimal.ZERO;
         List<SignedEvaluationCriteriaScore> toSave = new ArrayList<>();
-        for (EvaluationCriteria c : criteria) {
-            BigDecimal score = incoming.get(c.getId());
-            SignedEvaluationCriteriaScore row = rows.get(c.getId());
+        for (Def c : criteria) {
+            sumOfMax = sumOfMax.add(EvaluationForms.maxOf(key, c.maxScore()));
+            BigDecimal score = incoming.get(c.id());
+            SignedEvaluationCriteriaScore row = rows.get(c.id());
             if (row == null && score == null) continue;
             if (row == null) {
                 row = new SignedEvaluationCriteriaScore();
                 row.setSignedEvaluation(signed);
-                row.setEvaluationCriteria(c);
+                row.setEvaluationCriteria(criteriaRepository.getReferenceById(c.id()));
             }
             row.setScore(score);
+            snapshot(row, c);
             toSave.add(row);
-            if (score != null) total = total.add(EvaluationForms.points(score, c.getWeight()));
+            if (score != null) total = total.add(EvaluationForms.points(score, c.weight(), c.maxScore()));
         }
         scoreRepository.saveAll(toSave);
 
         signed.setOriginalScore(total.setScale(2, java.math.RoundingMode.HALF_UP));
-        signed.setNormalizedScore(EvaluationForms.normalized(key, total, criteria.size()));
+        signed.setNormalizedScore(EvaluationForms.normalizedOver(key, total, sumOfMax));
         signed.setStrongPoints(strong);
         signed.setNeedsImprovement(improve);
         signed.setIsDiscussed(Boolean.TRUE.equals(update.discussed()));
@@ -195,6 +264,10 @@ public class EvaluationFormService {
         }
         if (!hasCopy) return "Upload the signed copy (an image or PDF) before turning in.";
         if (evaluation == null) return null;
+        // Pinatay ng coordinator ang pag-encode sa Settings: signed copy lang, kahit ENCODE ang evaluation
+        String mode = StudentFeatures.of(s).evalEncoding() ? evaluation.getStudentInput() : MODE_SIGNED_COPY;
+        // Signed copy lang: ang coordinator ang magsasabi ng score (opsyonal)
+        if (MODE_SIGNED_COPY.equals(mode)) return null;
 
         List<String> missing = new ArrayList<>();
         boolean any = false;
@@ -202,10 +275,44 @@ public class EvaluationFormService {
             if (c.score() == null) missing.add(c.name());
             else any = true;
         }
+        if (MODE_ENCODE.equals(mode) && !missing.isEmpty()) {
+            return "Fill in all the scores before turning in. Missing: " + String.join(", ", missing) + ".";
+        }
         if (any && !missing.isEmpty()) {
             return "Fill in all the scores before turning in. Missing: " + String.join(", ", missing) + ".";
         }
         return null;
+    }
+
+    public static final String MODE_SIGNED_COPY = "SIGNED_COPY";
+    public static final String MODE_ENCODE = "ENCODE";
+
+    /** Kinokopya sa score row ang criterion na ginamit (snapshot) */
+    static void snapshot(SignedEvaluationCriteriaScore row, Def c) {
+        row.setCriterionName(c.name());
+        row.setCriterionCategory(c.category());
+        row.setCriterionWeight(c.weight());
+        row.setCriterionMaxScore(c.maxScore());
+        row.setCriterionSortOrder(c.sortOrder());
+    }
+
+    /**
+     * Sa pag-turn in: tinitiyak na may snapshot ang bawat score row (hal. mga score na na-save bago
+     * nagkaroon ng snapshot). Hindi binabago ang mayroon na.
+     */
+    public void freeze(Evaluation evaluation, Student s) {
+        if (evaluation == null) return;
+        signedRepository.findByEvaluationIdAndStudentId(evaluation.getId(), s.getId()).ifPresent(signed -> {
+            List<SignedEvaluationCriteriaScore> changed = new ArrayList<>();
+            for (SignedEvaluationCriteriaScore row : scoreRepository.findBySignedEvaluationId(signed.getId())) {
+                if (row.getCriterionName() != null) continue;
+                EvaluationCriteria c = row.getEvaluationCriteria();
+                snapshot(row, new Def(c.getId(), c.getCategory(), c.getName(), c.getWeight(), c.getMaxScore(),
+                        c.getSortOrder() == null ? 0 : c.getSortOrder()));
+                changed.add(row);
+            }
+            if (!changed.isEmpty()) scoreRepository.saveAll(changed);
+        });
     }
 
     private static Info info(Student s) {

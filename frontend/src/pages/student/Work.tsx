@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import {
   ArrowLeft, CalendarClock, CheckCircle2, Download, FileText,
   Link2, Loader2, Lock, Plus, Trash2, Undo2, Upload, XCircle,
+  CloudOff,
 } from "lucide-react";
 import api from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
@@ -26,6 +27,15 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { RequiredMark } from "@/components/ui/label";
+import { useOnRefresh } from "@/lib/refresh";
+import { useStreamHint } from "@/lib/eventStream";
+import { isOffline, useConnection } from "@/offline/connection";
+import type { DraftRecord } from "@/offline/draftStore";
+import { enqueue, isServerRejection, onQueueChanged, queuedFor, removeQueued, retryQueued, type QueuedFile } from "@/offline/uploadQueue";
+import type { EvaluationMode } from "@/types/evaluation";
+import { FeatureOffNote } from "@/components/student/FeatureOffNote";
+import { ALL_FEATURES_ON, type StudentFeatures } from "@/lib/studentFeatures";
 
 const MAX_BYTES = 25 * 1024 * 1024;
 
@@ -92,7 +102,13 @@ export default function WorkPage() {
   const [confirmUnsubmit, setConfirmUnsubmit] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const evaluationRef = useRef<StudentEvaluationHandle>(null);
-  const [scores, setScores] = useState<{ missing: string[]; any: boolean }>({ missing: [], any: false });
+  const [scores, setScores] = useState<{ missing: string[]; any: boolean; mode?: EvaluationMode }>({ missing: [], any: false });
+  // Mga file na naghihintay ma-upload (offline): nasa device hanggang matanggap ng server
+  const [queued, setQueued] = useState<DraftRecord<QueuedFile>[]>([]);
+  // Mga online editor na pinatay ng coordinator sa Settings. null = kinukuha pa (huwag munang ipakita ang editor).
+  // Naka-cache ang sagot (offline: ang huling nakuha); kapag wala talaga, gaya ng dati (naka-on lahat).
+  const [features, setFeatures] = useState<StudentFeatures | null>(null);
+  const { online } = useConnection();
 
   const load = useCallback(() => {
     api
@@ -106,6 +122,49 @@ export default function WorkPage() {
   }, [base]);
 
   useEffect(() => { load(); }, [load]);
+  // Refresh o binago ng coordinator habang nakabukas: kunin ulit, pero huwag galawin ang tinatype na hours
+  const reloadQuiet = useCallback(() => {
+    api
+      .get<WorkDetail>(base)
+      .then((res) => setData(res.data))
+      .catch(() => {
+        // mananatili ang nakikita
+      });
+  }, [base]);
+  useOnRefresh(reloadQuiet);
+  useStreamHint(reloadQuiet);
+
+  const loadFeatures = useCallback(() => {
+    api
+      .get<StudentFeatures>("/student/features")
+      .then((res) => setFeatures({ ...ALL_FEATURES_ON, ...res.data }))
+      .catch(() => setFeatures((cur) => cur ?? ALL_FEATURES_ON));
+  }, []);
+  // Kinukuha ulit pagbalik ng koneksyon (baka binago ng coordinator habang offline)
+  useEffect(() => { loadFeatures(); }, [loadFeatures, online]);
+  useOnRefresh(loadFeatures);
+  useStreamHint(loadFeatures);
+
+  useEffect(() => {
+    if (!scope || !id) return;
+    let cancelled = false;
+    let before = -1;
+    const read = () => {
+      void queuedFor(scope, id).then((items) => {
+        if (cancelled) return;
+        // May na-upload na: kunin ulit ang listahan ng attachments
+        if (before >= 0 && items.length < before) reloadQuiet();
+        before = items.length;
+        setQueued(items);
+      });
+    };
+    read();
+    const stop = onQueueChanged(read);
+    return () => {
+      cancelled = true;
+      stop();
+    };
+  }, [scope, id, reloadQuiet]);
 
   async function run<T>(action: () => Promise<T>, okMsg?: string) {
     setBusy(true);
@@ -131,13 +190,36 @@ export default function WorkPage() {
         notify.error(`${file.name} isn't an image or PDF. Upload the signed copy as an image or PDF.`);
         continue;
       }
+      // Offline: itabi sa device, i-upload pagbalik ng koneksyon
+      if (isOffline()) {
+        await keepOffline(file);
+        continue;
+      }
       const form = new FormData();
       form.append("file", file);
-      await run(async () => {
+      setBusy(true);
+      try {
         const res = await api.post<WorkDetail>(`${base}/files`, form);
         setData(res.data);
-      });
+      } catch (err) {
+        // Naputol ang koneksyon (walang sagot ang server): itabi; kung tinanggihan ng server, sabihin kung bakit
+        if (isServerRejection(err)) {
+          notify.error(getErrorMessage(err, "Something went wrong. Please try again."));
+          load();
+        } else {
+          await keepOffline(file);
+        }
+      } finally {
+        setBusy(false);
+      }
     }
+  }
+
+  async function keepOffline(file: File) {
+    if (!scope || !id) return;
+    const problem = await enqueue(scope, id, data?.title ?? "Your work", file);
+    if (problem) notify.error(problem);
+    else notify.success(`${file.name} is saved on this device. It will upload when you're back online.`);
   }
 
   async function addLink() {
@@ -196,7 +278,10 @@ export default function WorkPage() {
   const checked = data?.status.trim().toLowerCase() === "checked";
   const turnedIn = data?.status.trim().toLowerCase() === "for checking";
   const invalid = data?.status.trim().toLowerCase() === "invalid";
-  const scoresIncomplete = Boolean(data?.systemKey) && scores.any && scores.missing.length > 0;
+  // Signed copy lang: walang score na kailangan. Encode: lahat. Dati: lahat o wala.
+  const encoding = features?.evalEncoding ?? true;
+  const scoresIncomplete = Boolean(data?.systemKey) && encoding && scores.mode !== "SIGNED_COPY"
+    && (scores.mode === "ENCODE" || scores.any) && scores.missing.length > 0;
   const overdue = data ? isPastDue(data.dueDate) && !checked && !turnedIn && !data.closed : false;
 
   return (
@@ -288,7 +373,13 @@ export default function WorkPage() {
               </>
             )}
 
-            {data.systemKey && (
+            {data.systemKey && features && !features.evalEncoding && (
+              <div className="mt-6 border-t pt-5">
+                <FeatureOffNote feature="eval" />
+              </div>
+            )}
+
+            {data.systemKey && features?.evalEncoding && (
               <div className="mt-6 border-t pt-5">
                 <StudentEvaluationForm
                   key={`${data.status}-${data.closed}`}
@@ -300,13 +391,19 @@ export default function WorkPage() {
               </div>
             )}
 
-            {data.scope === "weekly" && id && (
+            {data.scope === "weekly" && id && features && (
               <div className="mt-6 border-t pt-5">
-                <WeeklyReportEditor refId={id} />
+                {features.weeklyEditor ? <WeeklyReportEditor refId={id} /> : <FeatureOffNote feature="weekly" />}
               </div>
             )}
 
-            {data.scope === "dtr" && id && (
+            {data.scope === "dtr" && id && features && !features.dtrMaker && (
+              <div className="mt-6 border-t pt-5">
+                <FeatureOffNote feature="dtr" />
+              </div>
+            )}
+
+            {data.scope === "dtr" && id && features?.dtrMaker && (
               <div className="mt-6 border-t pt-5">
                 <DtrEditor
                   refId={id}
@@ -356,6 +453,27 @@ export default function WorkPage() {
               </ul>
             )}
 
+            {queued.length > 0 && (
+              <ul className="mt-3 flex flex-col gap-2" aria-label="Waiting to upload">
+                {queued.map((q) => (
+                  <li key={q.key} className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed p-3 text-sm">
+                    <CloudOff className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <span className="min-w-0 flex-1 truncate font-medium" title={q.data.name}>{q.data.name}</span>
+                    <span className={cn("w-full text-xs sm:w-auto", q.error ? "text-destructive" : "text-muted-foreground")}>
+                      {q.error ? `Not uploaded: ${q.error}` : "Waiting to upload (saved on this device)"}
+                    </span>
+                    {q.error && (
+                      <Button type="button" variant="outline" size="sm" onClick={() => void retryQueued(q)}>Retry</Button>
+                    )}
+                    <Button type="button" variant="ghost" size="sm" className="text-destructive hover:text-destructive"
+                      onClick={() => void removeQueued(q)}>
+                      Remove
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+
             {data.canEdit && (
               <div
                 onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
@@ -398,7 +516,7 @@ export default function WorkPage() {
 
             {data.needsHours && (
               <div className="mt-4">
-                <label htmlFor="work-hours" className="text-sm font-medium">Hours rendered this month</label>
+                <label htmlFor="work-hours" className="text-sm font-medium">Hours rendered this month<RequiredMark /></label>
                 <Input
                   id="work-hours" type="number" inputMode="decimal" min={0} max={744} step="0.5"
                   disabled={!data.canEdit} value={hours} onChange={(e) => setHours(e.target.value)}
@@ -412,9 +530,14 @@ export default function WorkPage() {
             )}
 
             {data.canEdit && (
-              <Button className="mt-4 w-full" disabled={busy || !data.canTurnIn || scoresIncomplete || (data.needsHours && !hoursValid)} onClick={() => setConfirmTurnIn(true)}>
+              <Button className="mt-4 w-full" disabled={busy || !data.canTurnIn || scoresIncomplete || queued.length > 0 || (data.needsHours && !hoursValid)} onClick={() => setConfirmTurnIn(true)}>
                 Turn in
               </Button>
+            )}
+            {data.canEdit && queued.length > 0 && (
+              <p className="mt-2 text-center text-xs text-muted-foreground">
+                Wait until your files finish uploading before turning in.
+              </p>
             )}
             {data.canEdit && !data.canTurnIn && (
               <p className="mt-2 text-center text-xs text-muted-foreground">

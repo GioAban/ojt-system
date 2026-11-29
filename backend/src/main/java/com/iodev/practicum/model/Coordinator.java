@@ -34,6 +34,28 @@ public class Coordinator {
             columnDefinition = "TINYINT(1) NOT NULL DEFAULT 1")
     private Boolean acceptingCompanyRequests = true;
 
+    /** Settings ng coordinator para sa students niya (Batch 6). false = nakatago; ang datos ay hindi binubura. */
+    @Column(name = "student_weekly_editor", nullable = false, columnDefinition = "TINYINT(1) NOT NULL DEFAULT 1")
+    private Boolean studentWeeklyEditor = true;
+
+    @Column(name = "student_dtr_maker", nullable = false, columnDefinition = "TINYINT(1) NOT NULL DEFAULT 1")
+    private Boolean studentDtrMaker = true;
+
+    @Column(name = "student_eval_encoding", nullable = false, columnDefinition = "TINYINT(1) NOT NULL DEFAULT 1")
+    private Boolean studentEvalEncoding = true;
+
+    /** Paano vine-verify ang registration ng students niya: EMAIL (link sa email) o MANUAL (siya mismo) */
+    public static final String VERIFY_EMAIL = "EMAIL";
+    public static final String VERIFY_MANUAL = "MANUAL";
+
+    @Column(name = "registration_verification", nullable = false, length = 10,
+            columnDefinition = "VARCHAR(10) NOT NULL DEFAULT 'EMAIL'")
+    private String registrationVerification = VERIFY_EMAIL;
+
+    /** Kailan huling pinalitan ang paraan; ang 7-araw na paglilinis ay nagbibilang mula rito kapag mas bago */
+    @Column(name = "registration_verification_changed_at")
+    private java.time.LocalDateTime registrationVerificationChangedAt;
+
     @org.hibernate.annotations.CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private Timestamp createdAt;
@@ -46,6 +68,23 @@ public class Coordinator {
 
     public Boolean getAcceptingCompanyRequests() { return acceptingCompanyRequests == null || acceptingCompanyRequests; }
     public void setAcceptingCompanyRequests(Boolean v) { this.acceptingCompanyRequests = v; }
+
+    /** null = naka-on (gaya ng dati) */
+    public boolean isStudentWeeklyEditor() { return studentWeeklyEditor == null || studentWeeklyEditor; }
+    public void setStudentWeeklyEditor(Boolean v) { this.studentWeeklyEditor = v; }
+    public boolean isStudentDtrMaker() { return studentDtrMaker == null || studentDtrMaker; }
+    public void setStudentDtrMaker(Boolean v) { this.studentDtrMaker = v; }
+    public boolean isStudentEvalEncoding() { return studentEvalEncoding == null || studentEvalEncoding; }
+    public void setStudentEvalEncoding(Boolean v) { this.studentEvalEncoding = v; }
+
+    /** null o hindi kilala = EMAIL (gaya ng dati) */
+    public String getRegistrationVerification() {
+        return VERIFY_MANUAL.equalsIgnoreCase(registrationVerification) ? VERIFY_MANUAL : VERIFY_EMAIL;
+    }
+    public void setRegistrationVerification(String v) { this.registrationVerification = v; }
+    public boolean isManualVerification() { return VERIFY_MANUAL.equals(getRegistrationVerification()); }
+    public java.time.LocalDateTime getRegistrationVerificationChangedAt() { return registrationVerificationChangedAt; }
+    public void setRegistrationVerificationChangedAt(java.time.LocalDateTime v) { this.registrationVerificationChangedAt = v; }
 
     // Getters and Setters
     public Long getId() { return id; }
