@@ -31,4 +31,23 @@ public class RateLimiter {
         hits.computeIfAbsent(key, k -> new ArrayDeque<>()).addLast(now);
         return true;
     }
+
+    /** true = umabot na sa hangganan; HINDI ito binibilang (para sa "maling subok lang ang binibilang") */
+    public synchronized boolean over(String key, int max, long windowMs) {
+        Deque<Long> list = hits.get(key);
+        if (list == null) return false;
+        long cutoff = System.currentTimeMillis() - windowMs;
+        while (!list.isEmpty() && list.peekFirst() < cutoff) list.pollFirst();
+        if (list.isEmpty()) {
+            hits.remove(key);
+            return false;
+        }
+        return list.size() >= max;
+    }
+
+    /** Binibilang ang isang pangyayari (hal. maling password) nang hindi tinitingnan ang hangganan */
+    public synchronized void record(String key) {
+        if (!hits.containsKey(key) && hits.size() >= MAX_KEYS) hits.clear();
+        hits.computeIfAbsent(key, k -> new ArrayDeque<>()).addLast(System.currentTimeMillis());
+    }
 }

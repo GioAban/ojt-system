@@ -95,6 +95,7 @@ public class PasswordResetService {
             s.setTemporaryPassword(null);
             s.setMustChangePassword(false);
             s.setPasswordChangedAt(now);
+            s.setPasswordLogin(true); // Google account na nag-set ng password gamit ang reset link
             students.save(s);
             to = s.getEmail();
             first = s.getFirstname();
