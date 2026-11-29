@@ -61,12 +61,16 @@ public class StudentCompanyController {
 
     public record Overview(String status, boolean canApply, boolean accepting, boolean deployed,
                            String deployedCompany, String deployedDepartment,
-                           int maxApplications, List<ApplicationRow> applications, List<RequestRow> requests) {}
+                           int maxApplications, List<ApplicationRow> applications, List<RequestRow> requests,
+                           // Dagdag: petsa at oras ng pag-deploy ("2026-07-01T08:30", o petsa lang sa luma)
+                           String deployedAt) {}
 
     public record MyCompany(boolean assigned, String status, String companyName, String nature, String address,
                             String location, String companyContact, String departmentName,
                             String supervisorFullname, String supervisorPosition, String supervisorEmail,
-                            String supervisorContact) {}
+                            String supervisorContact,
+                            // Dagdag: petsa at oras ng pag-deploy
+                            String deployedAt) {}
 
     public record ApplyBody(Long departmentId) {}
 
@@ -132,7 +136,8 @@ public class StudentCompanyController {
                 isDeployed(s),
                 placed == null ? null : placed.getCompany().getName(),
                 placed == null ? null : deptLabel(placed.getName()),
-                MAX_PENDING_APPLICATIONS, apps, requests));
+                MAX_PENDING_APPLICATIONS, apps, requests,
+                isDeployed(s) ? com.iodev.practicum.service.DeployDates.display(s) : null));
     }
 
     // ---------------------------------------------------------------------
@@ -149,7 +154,7 @@ public class StudentCompanyController {
         Department d = s.getDepartment();
         if (d == null || d.getCompany() == null) {
             return ResponseEntity.ok(new MyCompany(false, status, null, null, null, null, null, null,
-                    null, null, null, null));
+                    null, null, null, null, null));
         }
         Company c = d.getCompany();
         SupervisorResolver.Supervisor sup = SupervisorResolver.forDepartment(d);
@@ -157,7 +162,8 @@ public class StudentCompanyController {
                 CompanyNatures.label(c),
                 c.getAddress(), c.getLocation(), c.getContactNumber(), deptLabel(d.getName()),
                 sup.nameOrNull(), sup.positionOrNull(), sup.emailOrNull(),
-                sup.contactNumberOrNull()));
+                sup.contactNumberOrNull(),
+                isDeployed(s) ? com.iodev.practicum.service.DeployDates.display(s) : null));
     }
 
     // ---------------------------------------------------------------------

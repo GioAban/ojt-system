@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState, type ElementType, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { Building2, Compass, Layers, RefreshCw, UserRound } from "lucide-react";
+import { Building2, CalendarClock, Compass, Layers, RefreshCw, UserRound } from "lucide-react";
 import api from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 import { DashboardLayout } from "@/components/DashboardLayout";
+import { formatDeployed } from "@/lib/dates";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useRefreshKey } from "@/lib/refresh";
 
 /**
  * Galing sa /student/company/mine. Ang supervisor ay ang sa department, o ang immediate supervisor
@@ -14,6 +16,8 @@ import { Skeleton } from "@/components/ui/skeleton";
  */
 interface MyCompany {
   assigned: boolean;
+  /** Petsa at oras ng pag-deploy ("2026-07-01T08:30", o petsa lang sa luma) */
+  deployedAt?: string | null;
   companyName: string | null;
   departmentName: string | null;
   supervisorFullname: string | null;
@@ -86,6 +90,7 @@ export default function StudentMyCompany() {
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const navigate = useNavigate();
+  const refreshKey = useRefreshKey();
 
   useEffect(() => {
     let cancelled = false;
@@ -105,7 +110,7 @@ export default function StudentMyCompany() {
     return () => {
       cancelled = true;
     };
-  }, [attempt]);
+  }, [attempt, refreshKey]);
 
   const retry = useCallback(() => {
     setError("");
@@ -178,6 +183,12 @@ export default function StudentMyCompany() {
                   <div className="flex min-w-0 max-w-full flex-col items-center gap-2 lg:items-start">
                     <Eyebrow icon={Building2}>Company</Eyebrow>
                     <BigValue value={company} className="text-3xl sm:text-4xl lg:text-5xl" />
+                    {data.deployedAt && (
+                      <p className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+                        <CalendarClock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        Deployed on {formatDeployed(data.deployedAt)}
+                      </p>
+                    )}
                   </div>
                 </div>
 

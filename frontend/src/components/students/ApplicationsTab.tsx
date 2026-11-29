@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Check, Inbox, X } from "lucide-react";
 import api from "@/lib/api";
+import { useOnRefresh } from "@/lib/refresh";
 import { getErrorMessage } from "@/lib/errors";
 import { notify } from "@/lib/notify";
+import { DeployDialog } from "@/components/tracking/DeployDialog";
 import { cn } from "@/lib/utils";
 import type { CoordinatorApplication, CoordinatorApplicationsData } from "@/types/companyApplications";
-import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -70,16 +71,21 @@ export function ApplicationsTab({ semesterId, visible, onPendingChange, onChange
     return () => window.clearInterval(id);
   }, [visible, load]);
 
-  async function accept(a: CoordinatorApplication) {
+  // Refresh sa top nav: kunin ulit nang hindi binubura ang nakikita o ang bukas na dialog
+  useOnRefresh(() => void load());
+
+  /** deployedAt: galing sa dialog; null = Skip (ngayon) */
+  async function accept(a: CoordinatorApplication, deployedAt: string | null) {
     setBusyId(a.id);
     try {
-      await api.patch(`${BASE}/${a.id}/accept`);
+      await api.patch(`${BASE}/${a.id}/accept`, { deployedAt });
       notify.success(`${a.firstname} is now deployed at ${a.companyName}.`);
       setAccepting(null);
       await load();
       onChanged();
     } catch (err) {
-      notify.error(getErrorMessage(err, "Couldn't accept the application."));
+      // Ipinapakita sa dialog (nananatiling bukas para maayos ang petsa)
+      throw new Error(getErrorMessage(err, "Couldn't accept the application."), { cause: err });
     } finally {
       setBusyId(null);
     }
@@ -202,18 +208,21 @@ export function ApplicationsTab({ semesterId, visible, onPendingChange, onChange
           );
         })}
 
-      <ConfirmDialog
+      <DeployDialog
         open={accepting !== null}
+        onOpenChange={(o) => { if (!o) setAccepting(null); }}
+        mode="deploy"
         title="Accept and deploy this student?"
-        description={
+        note={
           accepting
             ? `${accepting.firstname} ${accepting.lastname} will be placed in ${accepting.companyName} – ${accepting.departmentName} and marked Deployed. Their other pending applications will be cancelled.`
-            : ""
+            : undefined
         }
+        who={accepting ? accepting.firstname : "the student"}
         confirmLabel="Accept & deploy"
-        loading={busyId !== null}
-        onConfirm={() => accepting && void accept(accepting)}
-        onCancel={() => setAccepting(null)}
+        onConfirm={async (deployedAt) => {
+          if (accepting) await accept(accepting, deployedAt);
+        }}
       />
 
       <Dialog open={declining !== null} onOpenChange={(o) => !o && setDeclining(null)}>

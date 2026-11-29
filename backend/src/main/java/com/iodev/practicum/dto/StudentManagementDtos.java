@@ -62,7 +62,10 @@ public class StudentManagementDtos {
             String supervisorName,
             String supervisorPosition,
             String employabilityLevel,
-            Map<String, Long> requirements) {}
+            Map<String, Long> requirements,
+            // Dagdag (Batch 3): petsa at oras ng pag-deploy, "to" ng period of training
+            String deployedAt,
+            String endTrainingDate) {}
 
     // ---------------------------------------------------------------------
     // Registration link

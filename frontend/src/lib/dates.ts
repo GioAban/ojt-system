@@ -97,3 +97,28 @@ export function formatDateTime(value: string | null) {
         minute: "2-digit",
       });
 }
+
+/** Ngayon bilang value ng <input type="datetime-local">: "2026-11-20T09:30" (oras ng device, Manila) */
+export function nowLocalInput() {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/**
+ * Petsa (at oras) ng pag-deploy galing sa server: "2026-07-01T08:30" → "Jul 1, 2026, 8:30 AM";
+ * ang luma (petsa lang, "2026-07-01") → "Jul 1, 2026". Walang time zone sa value (Manila time na).
+ */
+export function formatDeployed(value: string | null | undefined) {
+  if (!value) return "";
+  const [date, time] = value.split("T");
+  const [y, m, d] = date.split("-").map(Number);
+  const [hh, mm] = (time ?? "").split(":").map(Number);
+  const hasTime = time !== undefined && !Number.isNaN(hh);
+  const local = new Date(y, m - 1, d, hasTime ? hh : 0, hasTime ? mm || 0 : 0);
+  if (Number.isNaN(local.getTime())) return value;
+  return local.toLocaleString("en-PH", {
+    month: "short", day: "numeric", year: "numeric",
+    ...(hasTime ? { hour: "numeric", minute: "2-digit" } : {}),
+  });
+}

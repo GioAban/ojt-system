@@ -26,6 +26,8 @@ export interface CompanyOverview {
   deployed: boolean;
   deployedCompany: string | null;
   deployedDepartment: string | null;
+  /** Petsa at oras ng pag-deploy ("2026-07-01T08:30", o petsa lang sa luma) */
+  deployedAt?: string | null;
   maxApplications: number;
   applications: StudentApplication[];
   requests: StudentRequest[];

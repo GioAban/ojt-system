@@ -3,7 +3,14 @@ package com.iodev.practicum.controller;
 import com.iodev.practicum.model.Student;
 import com.iodev.practicum.repository.StudentManagementRepository;
 import com.iodev.practicum.repository.StudentRepository;
+import com.iodev.practicum.model.CompanyApplication;
+import com.iodev.practicum.model.Department;
+import com.iodev.practicum.repository.CompanyApplicationRepository;
+import com.iodev.practicum.service.StudentJourney;
+import com.iodev.practicum.service.StudentJourney.Step;
 import com.iodev.practicum.service.StudentProgressService;
+import com.iodev.practicum.service.StudentWorkService;
+import com.iodev.practicum.util.EvaluationAccess;
 import com.iodev.practicum.service.StudentProgressService.Category;
 import com.iodev.practicum.service.StudentProgressService.Snapshot;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,7 +31,8 @@ import java.util.*;
 @RequestMapping("/api/student/progress")
 public class StudentProgressController {
 
-    public record Me(int overall, List<Category> categories) {}
+    /** journey: timeline mula pagrehistro hanggang matapos (dagdag na field; hindi binago ang dati) */
+    public record Me(int overall, List<Category> categories, List<Step> journey) {}
 
     public record ClassRow(String label, boolean me, int overall, Map<String, Integer> categories) {}
 
@@ -33,6 +41,8 @@ public class StudentProgressController {
     @Autowired private StudentManagementRepository studentManagementRepository;
     @Autowired private StudentRepository studentRepository;
     @Autowired private StudentProgressService progress;
+    @Autowired private StudentWorkService work;
+    @Autowired private CompanyApplicationRepository applications;
 
     @GetMapping("/me")
     @Transactional(readOnly = true)
@@ -40,11 +50,11 @@ public class StudentProgressController {
         Student s = current(authentication);
         if (s == null) return ResponseEntity.status(403).body("Student account not found.");
         if (s.getCoordinator() == null || s.getSemester() == null) {
-            return ResponseEntity.ok(new Me(0, List.of()));
+            return ResponseEntity.ok(new Me(0, List.of(), journey(s)));
         }
         Snapshot snap = progress.load(s.getCoordinator().getId(), s.getSemester().getId(), List.of(s));
         List<Category> categories = progress.categories(s, snap, true);
-        return ResponseEntity.ok(new Me(StudentProgressService.overall(categories), categories));
+        return ResponseEntity.ok(new Me(StudentProgressService.overall(categories), categories, journey(s)));
     }
 
     @GetMapping("/class")
@@ -85,6 +95,29 @@ public class StudentProgressController {
         if (mine != null) out.add(mine);
         out.addAll(others);
         return ResponseEntity.ok(new ClassData(students.isEmpty() ? 0 : Math.round((float) sum / students.size()), out));
+    }
+
+    private List<Step> journey(Student s) {
+        String midterm = null;
+        String fin = null;
+        if (s.getCoordinator() != null && s.getSemester() != null) {
+            for (StudentWorkService.Row r : work.rows(s)) {
+                if (EvaluationAccess.MIDTERM.equals(r.systemKey())) midterm = r.statusKey();
+                if (EvaluationAccess.FINAL.equals(r.systemKey())) fin = r.statusKey();
+            }
+        }
+        Department d = s.getDepartment();
+        int pending = applications.findByStudentIdAndStatus(s.getId(), CompanyApplication.PENDING).size();
+        return StudentJourney.build(new StudentJourney.Input(
+                s.getStatus(),
+                s.getCreatedAt() == null ? null : s.getCreatedAt().toLocalDateTime().toLocalDate().toString(),
+                d != null,
+                d == null || d.getCompany() == null ? null : d.getCompany().getName(),
+                d == null ? null : d.getName(),
+                pending,
+                com.iodev.practicum.service.DeployDates.display(s),
+                midterm, fin,
+                s.getCompletedDate()));
     }
 
     private static String shortName(Student s) {

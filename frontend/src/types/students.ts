@@ -40,6 +40,9 @@ export interface StudentDetail {
   supervisorPosition: string | null;
   employabilityLevel: string | null;
   requirements: Record<string, number>;
+  /** Petsa at oras ng pag-deploy ("2026-07-01T08:30", o petsa lang sa luma) */
+  deployedAt?: string | null;
+  endTrainingDate?: string | null;
 }
 
 export interface StudentForm {

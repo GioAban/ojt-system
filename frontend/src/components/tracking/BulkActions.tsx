@@ -18,6 +18,7 @@ import type { RowSelection } from "@/hooks/useRowSelection";
 import type { TrackingStatus } from "@/types/tracking";
 import type { DtrColumn, WeeklyColumn } from "@/types/trackingSections";
 import { AssignCompanyDialog } from "@/components/tracking/AssignCompanyDialog";
+import { DeployDialog } from "@/components/tracking/DeployDialog";
 import { BulkBar } from "@/components/tracking/BulkBar";
 import { BulkItemsStatusDialog } from "@/components/tracking/BulkItemsStatusDialog";
 import {
@@ -82,6 +83,8 @@ export function RequirementsBulkActions({
   onDone,
 }: RequirementsBulkActionsProps) {
   const [dialog, setDialog] = useState<RequirementsDialog>(null);
+  /** Napiling department sa bulk assign: susunod ang tanong sa petsa at oras ng pag-deploy */
+  const [deployDept, setDeployDept] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
 
   const ids = selection.selectedIds;
@@ -261,16 +264,34 @@ export function RequirementsBulkActions({
           bulk={{
             count,
             onSubmit: async (departmentId) => {
-              await postBulk(
-                "department",
-                { studentIds: ids, departmentId },
-                "Company assigned",
-              );
-              await onDone();
+              // Itatanong muna ang petsa at oras (iisa para sa lahat ng bagong ma-deploy)
+              setDeployDept(departmentId);
             },
           }}
         />
       )}
+
+      <DeployDialog
+        open={deployDept !== null}
+        onOpenChange={(o) => { if (!o) setDeployDept(null); }}
+        mode="deploy"
+        who={`the ${count} selected student${count === 1 ? "" : "s"}`}
+        note="Students who are already Deployed keep their deploy date."
+        confirmLabel="Assign"
+        onConfirm={async (deployedAt) => {
+          if (deployDept === null) return;
+          try {
+            await postBulk(
+              "department",
+              { studentIds: ids, departmentId: deployDept, deployedAt },
+              "Company assigned",
+            );
+          } catch (err) {
+            throw new Error(getErrorMessage(err, "Couldn't assign the company."), { cause: err });
+          }
+          await onDone();
+        }}
+      />
 
       {dialog === "complete" && (
         <BulkDateDialog
@@ -278,9 +299,8 @@ export function RequirementsBulkActions({
           title="Mark as completed"
           description={`Select the date the ${count} selected student${count === 1 ? "" : "s"} finished the OJT. Their status will change to Completed.`}
           label="Date completed"
-          hint="Students without a company, or who started after this date, are skipped."
+          hint="Students without a company are skipped."
           initial={todayIso()}
-          max={todayIso()}
           submitLabel="Mark as completed"
           onSubmit={async (date) => {
             await postBulk(

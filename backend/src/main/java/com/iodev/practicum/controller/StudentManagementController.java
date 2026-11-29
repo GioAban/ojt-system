@@ -287,7 +287,9 @@ public class StudentManagementController {
                 SupervisorResolver.forDepartment(d).nameOrNull(),
                 SupervisorResolver.forDepartment(d).positionOrNull(),
                 s.getEmployabilityLevel(),
-                new LinkedHashMap<>()));
+                new LinkedHashMap<>(),
+                com.iodev.practicum.service.DeployDates.display(s),
+                s.getEndTrainingDate() == null ? null : s.getEndTrainingDate().toString()));
     }
 
     // ---------------------------------------------------------------------
