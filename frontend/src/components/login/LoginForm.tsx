@@ -6,6 +6,7 @@ import { getErrorMessage } from "@/lib/errors";
 import { useCooldown } from "@/hooks/useCooldown";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/label";
 
 interface Props {
   /**
@@ -18,7 +19,7 @@ interface Props {
   notice?: string;
 }
 
-/** Minimalist na login card: Email o Student ID + password */
+/** Ang login form (walang sariling card; ang LoginLayout ang nagbibigay ng puwesto): Email o Student ID + password */
 export function LoginForm({ onSubmit, notice }: Props) {
   const [identifier, setIdentifier] = useState("");
   const [shared, setShared] = useState(false);
@@ -50,10 +51,10 @@ export function LoginForm({ onSubmit, notice }: Props) {
   }
 
   return (
-    <div className="rounded-2xl border bg-card p-5 shadow-sm sm:p-8">
-      <h2 className="text-xl font-semibold tracking-tight">Sign in</h2>
+    <div>
+      <h1 className="text-2xl font-semibold tracking-tight">Sign in</h1>
       <p className="mt-1 text-sm text-muted-foreground">
-        Use your email or your Student ID.
+        Use your email or Student ID.
       </p>
 
       {notice && (
@@ -63,9 +64,9 @@ export function LoginForm({ onSubmit, notice }: Props) {
         </p>
       )}
 
-      <form onSubmit={submit} noValidate className="mt-6 flex flex-col gap-4">
+      <form onSubmit={submit} noValidate className="mt-5 flex flex-col gap-4">
         <label className="flex flex-col gap-1.5 text-sm">
-          <span className="font-medium">Email or Student ID</span>
+          <span className="font-medium">Email or Student ID<RequiredMark /></span>
           <Input
             value={identifier}
             onChange={(e) => {
@@ -76,16 +77,17 @@ export function LoginForm({ onSubmit, notice }: Props) {
             autoCapitalize="none"
             autoFocus
             placeholder="you@gmail.com or 2021-00123"
+            className="h-11"
             aria-invalid={Boolean(error)}
           />
         </label>
 
         <div className="flex flex-col gap-1.5 text-sm">
           <div className="flex items-center justify-between gap-2">
-            <label htmlFor="login-password" className="font-medium">Password</label>
+            <label htmlFor="login-password" className="font-medium">Password<RequiredMark /></label>
             <Link
               to="/forgot-password"
-              className="rounded text-xs text-primary underline-offset-2 hover:underline pointer-coarse:py-1"
+              className="rounded text-sm text-primary underline-offset-2 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:py-1"
             >
               Forgot password?
             </Link>
@@ -100,14 +102,14 @@ export function LoginForm({ onSubmit, notice }: Props) {
                 setError("");
               }}
               autoComplete="current-password"
-              className="pr-10"
+              className="h-11 pr-11"
               aria-invalid={Boolean(error)}
             />
             <button
               type="button"
               onClick={() => setShow((v) => !v)}
               aria-label={show ? "Hide password" : "Show password"}
-              className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-1.5 text-muted-foreground hover:text-foreground pointer-coarse:p-2.5"
+              className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-2 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               {show ? (
                 <EyeOff className="h-4 w-4" />
@@ -128,8 +130,7 @@ export function LoginForm({ onSubmit, notice }: Props) {
           <span>
             <span className="font-medium">This is a shared computer</span>
             <span className="block text-xs text-muted-foreground">
-              Nothing is saved on this device, and offline mode won't work this session. Your drafts are removed when
-              you log out.
+              Nothing is saved on this device, and offline mode is off.
             </span>
           </span>
         </label>
@@ -145,7 +146,7 @@ export function LoginForm({ onSubmit, notice }: Props) {
 
         {needsVerification && <ResendVerification identifier={identifier.trim()} />}
 
-        <Button type="submit" size="lg" disabled={loading}>
+        <Button type="submit" size="lg" className="h-11 w-full text-base" disabled={loading}>
           {loading ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" /> Signing in...
@@ -156,12 +157,10 @@ export function LoginForm({ onSubmit, notice }: Props) {
         </Button>
       </form>
 
-      <div className="mt-6 border-t pt-5 text-sm">
-        <p className="font-medium">Don't have an account?</p>
-        <p className="mt-0.5 text-muted-foreground">
-          Ask your OJT coordinator for the registration link or QR code.
-        </p>
-      </div>
+      <p className="mt-5 border-t pt-4 text-sm text-muted-foreground">
+        <span className="font-medium text-foreground">No account yet?</span> Ask your OJT coordinator for the
+        registration link or QR code.
+      </p>
     </div>
   );
 }
