@@ -12,6 +12,9 @@ public interface StudentDepartmentHistoryRepository extends JpaRepository<Studen
 
     long countByStudentId(Long studentId);
 
+    /** Kasaysayan ng isang student, pinakabago ang una */
+    List<StudentDepartmentHistory> findByStudentIdOrderByStartedAtDescIdDesc(Long studentId);
+
     Optional<StudentDepartmentHistory> findFirstByStudentIdAndDepartmentIdOrderByIdDesc(
             Long studentId, Long departmentId);
 }

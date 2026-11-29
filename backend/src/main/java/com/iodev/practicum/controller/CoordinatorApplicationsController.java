@@ -16,7 +16,6 @@ import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -28,6 +27,7 @@ import java.util.Map;
 @RequestMapping("/api/coordinator/company-applications")
 public class CoordinatorApplicationsController {
 
+    @Autowired private com.iodev.practicum.service.PlacementHistory placementHistory;
     @Autowired private CoordinatorRepository coordinatorRepository;
     @Autowired private CompanyApplicationRepository applicationRepository;
     @Autowired private DepartmentRepository departmentRepository;
@@ -95,9 +95,14 @@ public class CoordinatorApplicationsController {
         return ResponseEntity.ok(new PendingCount(applicationRepository.countPending(coordinator.getId(), semesterId)));
     }
 
+    /** Opsyonal: petsa at oras ng pag-deploy (yyyy-MM-ddTHH:mm); wala = ngayon */
+    public record AcceptRequest(String deployedAt) {}
+
     @PatchMapping("/{id}/accept")
     @Transactional
-    public ResponseEntity<?> accept(@PathVariable Long id, Authentication authentication) {
+    public ResponseEntity<?> accept(@PathVariable Long id,
+                                    @RequestBody(required = false) AcceptRequest body,
+                                    Authentication authentication) {
         Coordinator coordinator = current(authentication);
         if (coordinator == null) return noProfile();
 
@@ -123,9 +128,22 @@ public class CoordinatorApplicationsController {
                     + ". Add slots in Host Training Establishments first.");
         }
 
+        // Petsa at oras ng pag-deploy: ang pinili sa dialog, o ngayon
+        java.time.LocalDateTime deployedAt;
+        try {
+            deployedAt = com.iodev.practicum.service.DeployDates.resolve(
+                    body == null ? null : body.deployedAt(), java.time.LocalDateTime.now());
+        } catch (com.iodev.practicum.service.ActionException e) {
+            return ResponseEntity.status(e.getStatus()).body(e.getMessage());
+        }
+
+        // May sariling abiso ito sa ibaba (kasama ang department); huwag nang magpadala ng "You were assigned"
+        com.iodev.practicum.service.StatusEvents.skipAssignmentNotice(s.getId());
+        // Itinatala sa kasaysayan ng company (dati ay hindi naitatala ang "Accept & deploy")
+        placementHistory.start(s, d, coordinator, com.iodev.practicum.service.PlacementHistory.APPLICATION, null);
         s.setDepartment(d);
         s.setStatus("Deployed");
-        s.setDeployedDate(LocalDate.now().toString());
+        com.iodev.practicum.service.DeployDates.apply(s, deployedAt);
         studentRepository.save(s);
 
         a.setStatus(CompanyApplication.ACCEPTED);
@@ -141,7 +159,9 @@ public class CoordinatorApplicationsController {
 
         notificationRepository.save(new StudentNotification(s.getId(), "company_application_accepted",
                 "You're deployed!",
-                d.getCompany().getName() + " – " + (d.getName() == null ? "N/A" : d.getName())
+                d.getCompany().getName()
+                        + (com.iodev.practicum.service.SupervisorResolver.isPlaceholderDepartment(d.getName())
+                                ? "" : " (Department: " + d.getName().trim() + ")")
                         + " accepted your application. Weekly Report, DTR and Post-Deployment are now open."));
 
         return ResponseEntity.ok(new Result("accepted"));

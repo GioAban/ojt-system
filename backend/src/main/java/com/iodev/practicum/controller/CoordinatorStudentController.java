@@ -1,8 +1,12 @@
 package com.iodev.practicum.controller;
 
 import com.iodev.practicum.service.ActionException;
+import com.iodev.practicum.service.CompanyInfoService;
+import com.iodev.practicum.service.DeployDates;
+import com.iodev.practicum.service.TrainingPeriod;
 import com.iodev.practicum.service.OjtCompletionService;
 import com.iodev.practicum.service.PlacementService;
+import com.iodev.practicum.service.PlacementHistory;
 import com.iodev.practicum.service.CompanyNatures;
 import com.iodev.practicum.service.SupervisorResolver;
 import com.iodev.practicum.dto.AssignmentResultResponse;
@@ -60,6 +64,33 @@ public class CoordinatorStudentController {
 
     @Autowired
     private OjtCompletionService ojtCompletionService;
+
+    @Autowired
+    private CompanyInfoService companyInfoService;
+
+    @Autowired
+    private PlacementHistory placementHistory;
+
+    @Autowired
+    private com.iodev.practicum.service.CompanyHistoryService companyHistory;
+
+    /** Kasaysayan ng company ng student (hindi binubura ang luma); sariling student lang */
+    @GetMapping("/{studentId}/company-history")
+    @Transactional(readOnly = true)
+    public ResponseEntity<?> companyHistory(@PathVariable Long studentId, Authentication authentication) {
+        Coordinator coordinator = currentCoordinator(authentication);
+        if (coordinator == null) {
+            return ResponseEntity.status(403).body("Coordinator profile not found.");
+        }
+        Student student = studentRepository.findById(studentId).orElse(null);
+        if (student == null) {
+            return ResponseEntity.notFound().build();
+        }
+        if (!owns(coordinator, student)) {
+            return ResponseEntity.status(403).body("You can only manage your own students.");
+        }
+        return ResponseEntity.ok(companyHistory.history(studentId));
+    }
 
     @GetMapping("/{studentId}/company-options")
     @Transactional(readOnly = true)
@@ -147,7 +178,8 @@ public class CoordinatorStudentController {
 
         // Nasa PlacementService ang mga tuntunin (iisa para sa Students page at sa mga report)
         try {
-            return ResponseEntity.ok(placementService.assign(coordinator, student, request.getDepartmentId()));
+            return ResponseEntity.ok(placementService.assign(coordinator, student, request.getDepartmentId(),
+                    PlacementHistory.ASSIGN, request.getReason()));
         } catch (ActionException e) {
             return e.toResponse();
         }
@@ -174,13 +206,7 @@ public class CoordinatorStudentController {
             return ResponseEntity.ok(new AssignmentResultResponse(null, null, null));
         }
 
-        Timestamp now = new Timestamp(System.currentTimeMillis());
-
-        List<StudentDepartmentHistory> open = historyRepository.findByStudentIdAndEndedAtIsNull(studentId);
-        for (StudentDepartmentHistory h : open) {
-            h.setEndedAt(now);
-        }
-        historyRepository.saveAll(open);
+        placementHistory.end(student, new Timestamp(System.currentTimeMillis()), PlacementHistory.UNASSIGNED);
 
         student.setDepartment(null);
         studentRepository.save(student);
@@ -379,20 +405,72 @@ public class CoordinatorStudentController {
         studentRepository.save(student);
 
         // Buksan ulit ang placement na isinara ng pag-complete
-        Department department = student.getDepartment();
-        if (department != null && historyRepository.findByStudentIdAndEndedAtIsNull(studentId).isEmpty()) {
-            historyRepository
-                    .findFirstByStudentIdAndDepartmentIdOrderByIdDesc(studentId, department.getId())
-                    .ifPresent(h -> {
-                        h.setEndedAt(null);
-                        historyRepository.save(h);
-                    });
-        }
+        placementHistory.reopen(student);
 
         Map<String, Object> result = new HashMap<>();
         result.put("status", "Deployed");
         result.put("completedDate", null);
         return ResponseEntity.ok(result);
+    }
+
+    // ---------------------------------------------------------------------
+    // Petsa at oras ng pag-deploy, at period of training (puwedeng baguhin anumang oras)
+    // ---------------------------------------------------------------------
+
+    public record DeploymentRequest(String deployedAt) {}
+
+    public record TrainingPeriodRequest(String from, String to) {}
+
+    @PatchMapping("/{studentId}/deployment")
+    @Transactional
+    public ResponseEntity<?> updateDeployment(@PathVariable Long studentId, @RequestBody(required = false) DeploymentRequest body,
+                                              Authentication authentication) {
+        Coordinator coordinator = currentCoordinator(authentication);
+        if (coordinator == null) return ResponseEntity.status(403).body("Coordinator profile not found.");
+        Student student = studentRepository.findById(studentId).orElse(null);
+        if (student == null) return ResponseEntity.notFound().build();
+        if (!owns(coordinator, student)) return ResponseEntity.status(403).body("You can only manage your own students.");
+        String status = student.getStatus() == null ? "" : student.getStatus().trim();
+        if (!status.equalsIgnoreCase("Deployed") && !status.equalsIgnoreCase("Completed")) {
+            return ResponseEntity.status(409).body("Only Deployed or Completed students have a deploy date.");
+        }
+        if (body == null || body.deployedAt() == null || body.deployedAt().isBlank()) {
+            return ResponseEntity.badRequest().body("Please enter the deploy date and time.");
+        }
+        try {
+            DeployDates.apply(student, DeployDates.resolve(body.deployedAt(), java.time.LocalDateTime.now()));
+        } catch (ActionException e) {
+            return ResponseEntity.status(e.getStatus()).body(e.getMessage());
+        }
+        studentRepository.save(student);
+        return ResponseEntity.ok(Map.of("deployedAt", DeployDates.display(student)));
+    }
+
+    @PatchMapping("/{studentId}/training-period")
+    @Transactional
+    public ResponseEntity<?> updateTrainingPeriod(@PathVariable Long studentId, @RequestBody(required = false) TrainingPeriodRequest body,
+                                                  Authentication authentication) {
+        Coordinator coordinator = currentCoordinator(authentication);
+        if (coordinator == null) return ResponseEntity.status(403).body("Coordinator profile not found.");
+        Student student = studentRepository.findById(studentId).orElse(null);
+        if (student == null) return ResponseEntity.notFound().build();
+        if (!owns(coordinator, student)) return ResponseEntity.status(403).body("You can only manage your own students.");
+        if (body == null) return ResponseEntity.badRequest().body("Request body is required.");
+
+        LocalDate to;
+        try {
+            to = TrainingPeriod.parseOptional(body.to());
+            // "from" ay ang dating start_training_date (iisang tuntunin sa DTR panel at company info)
+            companyInfoService.checkStartDate(student, body.from()).run();
+        } catch (ActionException e) {
+            return ResponseEntity.status(e.getStatus()).body(e.getMessage());
+        }
+        student.setEndTrainingDate(to);
+        studentRepository.save(student);
+        Map<String, Object> out = new HashMap<>();
+        out.put("from", TrainingPeriod.from(student));
+        out.put("to", TrainingPeriod.to(student));
+        return ResponseEntity.ok(out);
     }
 
     private Coordinator currentCoordinator(Authentication authentication) {

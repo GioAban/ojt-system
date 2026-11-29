@@ -13,6 +13,7 @@ import { ContactText } from "@/components/ContactText";
 import type { AssignmentResult, CompanyOption } from "@/types/assignment";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -57,6 +58,9 @@ export function AssignCompanyDialog({
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  // Paglipat sa ibang company: opsyonal na dahilan at isang hakbang ng pagkumpirma (itinatala sa kasaysayan)
+  const [reason, setReason] = useState("");
+  const [confirmMove, setConfirmMove] = useState(false);
   const [removing, setRemoving] = useState(false);
 
   useEffect(() => {
@@ -119,13 +123,14 @@ export function AssignCompanyDialog({
       } else {
         const res = await api.patch<AssignmentResult>(
           `/coordinator/students/${studentId}/department`,
-          { departmentId },
+          { departmentId, reason: reason.trim() || null },
         );
         onAssigned?.(res.data);
       }
       onOpenChange(false);
     } catch (err) {
       setError(getErrorMessage(err, "Failed to assign."));
+      setConfirmMove(false);
     } finally {
       setSaving(false);
     }
@@ -152,7 +157,7 @@ export function AssignCompanyDialog({
   const title = bulk
     ? `Assign ${bulk.count} student${bulk.count === 1 ? "" : "s"} to company`
     : currentLabel
-      ? "Edit company assignment"
+      ? "Move to another company"
       : "Assign to company";
 
   const description = bulk
@@ -367,9 +372,37 @@ export function AssignCompanyDialog({
           </div>
         </div>
 
+        {!isBulk && currentLabel && selectedDepartment && !selectedDepartment.current && (
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="move-reason" className="text-sm font-medium">
+              Reason for the move <span className="font-normal text-muted-foreground">(optional)</span>
+            </label>
+            <Textarea id="move-reason" value={reason} maxLength={300} rows={2} disabled={busy}
+              placeholder="e.g. The company closed its IT office."
+              onChange={(e) => setReason(e.target.value)} />
+            <p className="text-xs text-muted-foreground">Saved in the student's company history. {300 - reason.length} characters left.</p>
+          </div>
+        )}
+
         {error && <p className="text-sm text-destructive">{error}</p>}
 
-        {confirmRemove ? (
+        {confirmMove && selectedCompany && selectedDepartment ? (
+          <div className="flex flex-col gap-3 rounded-md border border-primary/40 bg-primary/5 p-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm">
+              Move {studentName} from {currentLabel} to {selectedCompany.name}
+              {selectedDepartment.name ? ` (${selectedDepartment.name})` : ""}? {currentLabel} stays in their company
+              history, ending today.
+            </p>
+            <div className="flex shrink-0 gap-2">
+              <Button type="button" variant="outline" disabled={saving} onClick={() => setConfirmMove(false)}>
+                Back
+              </Button>
+              <Button type="button" disabled={saving} onClick={() => void handleAssign()}>
+                {saving ? "Moving..." : "Yes, move"}
+              </Button>
+            </div>
+          </div>
+        ) : confirmRemove ? (
           <div className="flex flex-col gap-3 rounded-md border border-destructive/40 bg-destructive/5 p-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm">
               Remove {studentName} from {currentLabel}? The department slot will
@@ -426,14 +459,18 @@ export function AssignCompanyDialog({
                   !selectedDepartment ||
                   (!isBulk && selectedDepartment.current)
                 }
-                onClick={() => void handleAssign()}
+                onClick={() => {
+                  // Paglipat ng may company na: kumpirmahin muna
+                  if (!isBulk && currentLabel) setConfirmMove(true);
+                  else void handleAssign();
+                }}
               >
                 {saving
                   ? "Assigning..."
                   : bulk
                     ? `Assign ${bulk.count} student${bulk.count === 1 ? "" : "s"}`
                     : currentLabel
-                      ? "Move to department"
+                      ? "Move to this company"
                       : "Assign to department"}
               </Button>
             </div>

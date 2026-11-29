@@ -5,14 +5,11 @@ import com.iodev.practicum.model.Company;
 import com.iodev.practicum.model.Coordinator;
 import com.iodev.practicum.model.Department;
 import com.iodev.practicum.model.Student;
-import com.iodev.practicum.model.StudentDepartmentHistory;
 import com.iodev.practicum.repository.DepartmentRepository;
-import com.iodev.practicum.repository.StudentDepartmentHistoryRepository;
 import com.iodev.practicum.repository.StudentRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.sql.Timestamp;
 import java.util.List;
 
 /**
@@ -25,7 +22,7 @@ public class PlacementService {
 
     @Autowired private StudentRepository studentRepository;
     @Autowired private DepartmentRepository departmentRepository;
-    @Autowired private StudentDepartmentHistoryRepository historyRepository;
+    @Autowired private PlacementHistory placementHistory;
 
     /** Resulta ng pagsusuri: ang department, at kung wala namang babaguhin */
     public record Target(Department department, boolean unchanged) {}
@@ -75,28 +72,20 @@ public class PlacementService {
 
     /** Sinusuri at isinusulat ang pag-assign; parehong sagot gaya ng dati ng Students page */
     public AssignmentResultResponse assign(Coordinator coordinator, Student student, Long departmentId) {
+        return assign(coordinator, student, departmentId, PlacementHistory.REPORT, null);
+    }
+
+    /** Pareho, kasama kung saan galing (assign/report) at ang opsyonal na dahilan ng paglipat */
+    public AssignmentResultResponse assign(Coordinator coordinator, Student student, Long departmentId, String source,
+                                           String reason) {
+        String why = PlacementHistory.cleanReason(reason);
         Target target = check(coordinator, student, departmentId, 0);
         Department department = target.department();
         AssignmentResultResponse result = new AssignmentResultResponse(
                 department.getId(), department.getName(), department.getCompany().getName());
         if (target.unchanged()) return result; // walang babaguhin
 
-        Timestamp now = new Timestamp(System.currentTimeMillis());
-        boolean hadPrevious = student.getDepartment() != null
-                || historyRepository.countByStudentId(student.getId()) > 0;
-
-        List<StudentDepartmentHistory> open = historyRepository.findByStudentIdAndEndedAtIsNull(student.getId());
-        for (StudentDepartmentHistory h : open) {
-            h.setEndedAt(now);
-        }
-        historyRepository.saveAll(open);
-
-        StudentDepartmentHistory history = new StudentDepartmentHistory();
-        history.setStudent(student);
-        history.setDepartment(department);
-        history.setType(hadPrevious ? "transferred" : "initial");
-        history.setStartedAt(now);
-        historyRepository.save(history);
+        placementHistory.start(student, department, coordinator, source, why);
 
         student.setDepartment(department);
         studentRepository.save(student);

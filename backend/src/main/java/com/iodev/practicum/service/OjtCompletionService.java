@@ -21,6 +21,7 @@ public class OjtCompletionService {
 
     @Autowired private StudentRepository studentRepository;
     @Autowired private StudentDepartmentHistoryRepository historyRepository;
+    @Autowired private PlacementHistory placementHistory;
 
     /** Sinusuri ang petsa ng pagtatapos; ibinabalik ang petsa o naghahagis ng ActionException */
     public LocalDate checkDate(Student student, String raw) {
@@ -33,25 +34,11 @@ public class OjtCompletionService {
         } catch (DateTimeParseException e) {
             throw ActionException.bad("Date must look like 2026-04-30.");
         }
-        if (completed.isAfter(LocalDate.now())) throw ActionException.bad("The completion date can't be in the future.");
+        // Anumang petsa ang puwede (kahit sa hinaharap o bago ang start); ang taon lang ang sinusuri
         if (completed.getYear() < 2000) throw ActionException.bad("Please enter a valid completion date.");
 
         if (student.getDepartment() == null) {
             throw ActionException.bad("Assign the student to a company before completing the OJT.");
-        }
-
-        String startRaw = student.getStartTrainingDate() != null && !student.getStartTrainingDate().isBlank()
-                ? student.getStartTrainingDate()
-                : student.getDeployedDate();
-        if (startRaw != null && startRaw.length() >= 10) {
-            try {
-                LocalDate start = LocalDate.parse(startRaw.substring(0, 10));
-                if (completed.isBefore(start)) {
-                    throw ActionException.bad("The completion date can't be earlier than the start date (" + start + ").");
-                }
-            } catch (DateTimeParseException ignored) {
-                // hindi mabasa ang start date, laktawan ang pagsusuri
-            }
         }
         return completed;
     }
@@ -62,12 +49,7 @@ public class OjtCompletionService {
         student.setCompletedDate(completed.toString());
         studentRepository.save(student);
 
-        Timestamp end = Timestamp.valueOf(completed.atStartOfDay());
-        List<StudentDepartmentHistory> open = historyRepository.findByStudentIdAndEndedAtIsNull(student.getId());
-        for (StudentDepartmentHistory h : open) {
-            h.setEndedAt(h.getStartedAt() != null && end.before(h.getStartedAt()) ? h.getStartedAt() : end);
-        }
-        historyRepository.saveAll(open);
+        placementHistory.end(student, Timestamp.valueOf(completed.atStartOfDay()), PlacementHistory.COMPLETED);
     }
 
     /**

@@ -23,6 +23,7 @@ import com.iodev.practicum.repository.StudentDepartmentHistoryRepository;
 import com.iodev.practicum.repository.StudentRepository;
 import com.iodev.practicum.service.EvaluationAccessService;
 import com.iodev.practicum.service.StudentStatusService;
+import com.iodev.practicum.service.PlacementHistory;
 import com.iodev.practicum.util.EvaluationAccess;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -52,7 +53,8 @@ public class BulkController {
     public record BulkStatusRequest(List<Long> studentIds, List<Long> requirementIds, String status) {}
     public record BulkPlacementRequest(List<Long> studentIds, String status) {}
     public record BulkMoaRequest(List<Long> studentIds, String status) {}
-    public record BulkDepartmentRequest(List<Long> studentIds, Long departmentId) {}
+    /** deployedAt: opsyonal, iisang oras para sa lahat ng bagong ma-deploy; wala = ngayon */
+    public record BulkDepartmentRequest(List<Long> studentIds, Long departmentId, String deployedAt, String reason) {}
     public record BulkIdsRequest(List<Long> studentIds) {}
     public record BulkCompleteRequest(List<Long> studentIds, String completedDate) {}
     public record BulkRatingRequest(List<Long> studentIds, List<Long> reportIds, String rating) {}
@@ -81,7 +83,7 @@ public class BulkController {
     @Autowired private DocumentRequirementRepository requirementRepository;
     @Autowired private DocumentRequirementAttachmentRepository attachmentRepository;
     @Autowired private DepartmentRepository departmentRepository;
-    @Autowired private StudentDepartmentHistoryRepository historyRepository;
+    @Autowired private PlacementHistory placementHistory;
     @Autowired private MonthlyWeeklyReportRepository weeklyRepository;
     @Autowired private SignedWeeklyReportRepository signedWeeklyRepository;
     @Autowired private MonthlyDtrRepository dtrRepository;
@@ -149,18 +151,6 @@ public class BulkController {
 
     private static String upper(String value) {
         return value == null ? "" : value.trim().toUpperCase();
-    }
-
-    private static LocalDate startOf(Student s) {
-        String raw = s.getStartTrainingDate() != null && !s.getStartTrainingDate().isBlank()
-                ? s.getStartTrainingDate()
-                : s.getDeployedDate();
-        if (raw == null || raw.length() < 10) return null;
-        try {
-            return LocalDate.parse(raw.substring(0, 10));
-        } catch (DateTimeParseException e) {
-            return null;
-        }
     }
 
     private ResponseEntity<?> bad(String message) {
@@ -362,6 +352,12 @@ public class BulkController {
     public ResponseEntity<?> assignDepartment(@RequestBody BulkDepartmentRequest request,
                                               Authentication authentication) {
         if (request == null || request.departmentId() == null) return bad("Please select a department.");
+        java.time.LocalDateTime deployedAt;
+        try {
+            deployedAt = com.iodev.practicum.service.DeployDates.resolve(request.deployedAt(), java.time.LocalDateTime.now());
+        } catch (com.iodev.practicum.service.ActionException e) {
+            return ResponseEntity.status(e.getStatus()).body(e.getMessage());
+        }
 
         Scope scope = scope(request.studentIds(), authentication);
         if (scope.error() != null) return scope.error();
@@ -406,7 +402,12 @@ public class BulkController {
                     + needPlace + " student(s) need a place. Nothing was changed.");
         }
 
-        Timestamp now = new Timestamp(System.currentTimeMillis());
+        String reason;
+        try {
+            reason = PlacementHistory.cleanReason(request.reason());
+        } catch (com.iodev.practicum.service.ActionException e) {
+            return bad(e.getMessage());
+        }
 
         for (Student s : eligible) {
             Department current = s.getDepartment();
@@ -415,24 +416,17 @@ public class BulkController {
                 continue;
             }
 
-            boolean hadPrevious = current != null || historyRepository.countByStudentId(s.getId()) > 0;
-
-            List<StudentDepartmentHistory> open = historyRepository.findByStudentIdAndEndedAtIsNull(s.getId());
-            for (StudentDepartmentHistory entry : open) {
-                entry.setEndedAt(now);
-            }
-            historyRepository.saveAll(open);
-
-            StudentDepartmentHistory created = new StudentDepartmentHistory();
-            created.setStudent(s);
-            created.setDepartment(department);
-            created.setType(hadPrevious ? "transferred" : "initial");
-            created.setStartedAt(now);
-            historyRepository.save(created);
+            placementHistory.start(s, department, scope.coordinator(), PlacementHistory.BULK, reason);
 
             s.setDepartment(department);
             // Ang may company ay Deployed na (maliban sa Completed)
-            if (!"Completed".equalsIgnoreCase(s.getStatus())) s.setStatus("Deployed");
+            if (!"Completed".equalsIgnoreCase(s.getStatus())) {
+                // Bagong deploy lang ang may bagong oras; ang lipat (Deployed na) ay hindi binabago
+                if (com.iodev.practicum.service.DeployDates.entersDeployed(s.getStatus())) {
+                    com.iodev.practicum.service.DeployDates.apply(s, deployedAt);
+                }
+                s.setStatus("Deployed");
+            }
             tally.ok();
         }
 
@@ -457,11 +451,7 @@ public class BulkController {
                 continue;
             }
 
-            List<StudentDepartmentHistory> open = historyRepository.findByStudentIdAndEndedAtIsNull(s.getId());
-            for (StudentDepartmentHistory entry : open) {
-                entry.setEndedAt(now);
-            }
-            historyRepository.saveAll(open);
+            placementHistory.end(s, now, PlacementHistory.UNASSIGNED);
 
             s.setDepartment(null);
             // Wala nang company: bumalik sa Approved
@@ -489,7 +479,7 @@ public class BulkController {
         } catch (DateTimeParseException e) {
             return bad("Date must look like 2026-04-30.");
         }
-        if (completed.isAfter(LocalDate.now())) return bad("The completion date can't be in the future.");
+        // Anumang petsa ang puwede (kahit sa hinaharap o bago ang start); ang taon lang ang sinusuri
         if (completed.getYear() < 2000) return bad("Please enter a valid completion date.");
 
         Scope scope = scope(request.studentIds(), authentication);
@@ -504,21 +494,10 @@ public class BulkController {
                 continue;
             }
 
-            LocalDate start = startOf(s);
-            if (start != null && completed.isBefore(start)) {
-                tally.skip("started after that date");
-                continue;
-            }
-
             s.setStatus("Completed");
             s.setCompletedDate(completed.toString());
 
-            for (StudentDepartmentHistory entry : historyRepository.findByStudentIdAndEndedAtIsNull(s.getId())) {
-                entry.setEndedAt(entry.getStartedAt() != null && end.before(entry.getStartedAt())
-                        ? entry.getStartedAt()
-                        : end);
-                historyRepository.save(entry);
-            }
+            placementHistory.end(s, end, PlacementHistory.COMPLETED);
             tally.ok();
         }
 
@@ -549,15 +528,7 @@ public class BulkController {
             s.setEmployabilityLevel(null);
 
             // Buksan ulit ang placement na isinara ng pag-complete
-            Department department = s.getDepartment();
-            if (department != null && historyRepository.findByStudentIdAndEndedAtIsNull(s.getId()).isEmpty()) {
-                historyRepository
-                        .findFirstByStudentIdAndDepartmentIdOrderByIdDesc(s.getId(), department.getId())
-                        .ifPresent(entry -> {
-                            entry.setEndedAt(null);
-                            historyRepository.save(entry);
-                        });
-            }
+            placementHistory.reopen(s);
             tally.ok();
         }
 

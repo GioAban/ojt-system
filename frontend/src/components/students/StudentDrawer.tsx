@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
+import { CompanyHistory } from "@/components/students/CompanyHistory";
 import api from "@/lib/api";
-import { formatLongDate } from "@/lib/dates";
+import { formatDeployed, formatLongDate } from "@/lib/dates";
 import { getErrorMessage } from "@/lib/errors";
 import { notify } from "@/lib/notify";
 import { GENDERS, YEARS, defaultPassword, fullName, required, validNumber, validOptionalPhone } from "@/lib/students";
@@ -13,6 +14,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ConfirmedEmailCell } from "./ConfirmedEmailCell";
 import { StudentSkillsEditor } from "@/components/skills/StudentSkillsEditor";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -22,6 +24,8 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { useOnRefresh } from "@/lib/refresh";
+import { DeployDialog } from "@/components/tracking/DeployDialog";
 
 interface Props {
   studentId: number | null;
@@ -77,6 +81,7 @@ export function StudentDrawer({ studentId, onClose, onRowChange }: Props) {
   const [error, setError] = useState("");
   const [loadedId, setLoadedId] = useState<number | null>(null);
   const [password, setPassword] = useState("");
+  const [editDeploy, setEditDeploy] = useState(false);
   const [passwordError, setPasswordError] = useState("");
   const [saving, setSaving] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -108,6 +113,20 @@ export function StudentDrawer({ studentId, onClose, onRowChange }: Props) {
       cancelled = true;
     };
   }, [studentId]);
+
+  // Refresh sa top nav: datos lang ang kinukuha ulit; hindi binubura ang tinatype (email, password)
+  useOnRefresh(() => {
+    if (studentId === null) return;
+    const id = studentId;
+    api
+      .get<StudentDetail>(`/coordinator/student-management/${id}`)
+      .then((res) => {
+        if (res.data.student.id === id) setDetail(res.data);
+      })
+      .catch(() => {
+        // mananatili ang nakikitang datos
+      });
+  });
 
   const loading = studentId !== null && loadedId !== studentId;
   const d = !loading && detail?.student.id === studentId ? detail : null;
@@ -241,7 +260,26 @@ export function StudentDrawer({ studentId, onClose, onRowChange }: Props) {
               </Section>
 
               <Section title="Training">
-                <Item label="Deployed" value={d.deployedDate ? formatLongDate(d.deployedDate.slice(0, 10)) : null} />
+                <Item
+                  label="Deployed"
+                  value={
+                    d.deployedAt || d.deployedDate ? (
+                      <span className="inline-flex flex-wrap items-center gap-x-2">
+                        {formatDeployed(d.deployedAt ?? d.deployedDate)}
+                        {/* Deployed o Completed lang ang may petsa ng pag-deploy na puwedeng baguhin */}
+                        {["deployed", "completed"].includes(d.student.status.trim().toLowerCase()) && (
+                          <button
+                            type="button"
+                            onClick={() => setEditDeploy(true)}
+                            className="text-xs font-medium text-primary hover:underline pointer-coarse:py-2"
+                          >
+                            Edit
+                          </button>
+                        )}
+                      </span>
+                    ) : null
+                  }
+                />
                 <Item label="Started" value={d.startTrainingDate ? formatLongDate(d.startTrainingDate.slice(0, 10)) : null} />
                 <Item label="Completed" value={d.completedDate ? formatLongDate(d.completedDate.slice(0, 10)) : null} />
                 <Item label="Hours" value={d.trainingDuration != null ? `${d.renderedHours ?? 0} / ${d.trainingDuration}` : d.renderedHours != null ? String(d.renderedHours) : null} />
@@ -281,7 +319,7 @@ export function StudentDrawer({ studentId, onClose, onRowChange }: Props) {
                   )}
                 </EditItem>
                 <EditItem label="Contact">
-                  <EditableCell value={d.student.contact} label="Contact" maxLength={255} validate={validOptionalPhone} onSave={(v) => saveField("contact", v)} />
+                  <EditableCell value={d.student.contact} label="Contact" placeholder="One or more numbers" maxLength={255} validate={validOptionalPhone} onSave={(v) => saveField("contact", v)} />
                 </EditItem>
                 <EditItem label="Birthday (YYYY-MM-DD)">
                   <EditableCell value={d.student.birthday ? d.student.birthday.slice(0, 10) : ""} label="Birthday" maxLength={10} onSave={(v) => saveField("birthday", v)} />
@@ -296,6 +334,8 @@ export function StudentDrawer({ studentId, onClose, onRowChange }: Props) {
                   <EditableCell value={d.student.address} label="Address" maxLength={255} onSave={(v) => saveField("address", v)} />
                 </EditItem>
               </Section>
+
+              <CompanyHistory key={`history-${d.student.id}`} studentId={d.student.id} />
 
               <section className="border-t pt-4">
                 <StudentSkillsEditor
@@ -365,12 +405,13 @@ export function StudentDrawer({ studentId, onClose, onRowChange }: Props) {
                       student enroll from the Accounts tab.
                     </p>
                     <div className="flex flex-col gap-1">
+                      <Label htmlFor="drawer-create-email" required>Student email</Label>
                       <Input
+                        id="drawer-create-email"
                         type="email"
                         autoComplete="off"
                         placeholder="Student email"
                         value={createEmail}
-                        aria-label="Student email"
                         aria-invalid={Boolean(createError)}
                         onChange={(e) => {
                           setCreateEmail(e.target.value);
@@ -400,6 +441,26 @@ export function StudentDrawer({ studentId, onClose, onRowChange }: Props) {
         loading={saving}
         onConfirm={() => void resetAccount()}
         onCancel={() => setConfirmReset(false)}
+      />
+
+      <DeployDialog
+        open={editDeploy && d !== null}
+        onOpenChange={setEditDeploy}
+        mode="edit"
+        who={d ? `${d.student.firstname} ${d.student.lastname}`.trim() : "the student"}
+        initial={d?.deployedAt ?? d?.deployedDate ?? null}
+        onConfirm={async (deployedAt) => {
+          if (!d) return;
+          try {
+            const res = await api.patch<{ deployedAt: string }>(
+              `/coordinator/students/${d.student.id}/deployment`,
+              { deployedAt },
+            );
+            setDetail((cur) => (cur && cur.student.id === d.student.id ? { ...cur, deployedAt: res.data.deployedAt } : cur));
+          } catch (err) {
+            throw new Error(getErrorMessage(err, "Couldn't save the deploy date."), { cause: err });
+          }
+        }}
       />
     </Sheet>
   );
