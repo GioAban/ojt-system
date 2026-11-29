@@ -50,6 +50,13 @@ public class Evaluation {
     @Column(name = "updated_at")
     private Timestamp updatedAt;
 
+    /**
+     * Ano ang gagawin ng student. null = gaya ng dati (signed copy; ang mga score ay opsyonal, lahat o wala).
+     * SIGNED_COPY = signed copy lang (ang coordinator ang puwedeng mag-encode). ENCODE = lahat ng score at signed copy.
+     */
+    @Column(name = "student_input", length = 20)
+    private String studentInput;
+
     public Evaluation() {}
 
     // Getters and Setters
@@ -85,4 +92,7 @@ public class Evaluation {
 
     public Timestamp getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Timestamp updatedAt) { this.updatedAt = updatedAt; }
+
+    public String getStudentInput() { return studentInput; }
+    public void setStudentInput(String studentInput) { this.studentInput = studentInput; }
 }

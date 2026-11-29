@@ -12,14 +12,18 @@ public final class EvaluationDtos {
     public record Info(String studentName, String course, String companyName, String companyAddress,
                        String department, String semester) {}
 
-    public record CriterionScore(Long id, String category, String name, BigDecimal weight, BigDecimal score) {}
+    /** maxScore: ang pinakamataas na score ng criterion (Midterm default 5, Final default 100) */
+    public record CriterionScore(Long id, String category, String name, BigDecimal weight, BigDecimal score,
+                                 BigDecimal maxScore) {}
 
     public record Form(String key, Info info, List<CriterionScore> criteria,
                        String strongPoints, String needsImprovement, boolean discussed,
                        String supervisorName, String supervisorPosition, String date,
                        String periodFrom, String periodTo, String contactNo,
                        BigDecimal originalScore, BigDecimal normalizedScore,
-                       String editedBy, String editedAt, boolean editable) {}
+                       String editedBy, String editedAt, boolean editable,
+                       // Dagdag: SIGNED_COPY, ENCODE, o null (gaya ng dati)
+                       String mode) {}
 
     public record FormUpdate(Map<Long, BigDecimal> scores,
                              String strongPoints, String needsImprovement, Boolean discussed,

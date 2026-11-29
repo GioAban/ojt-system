@@ -64,6 +64,10 @@ public class StudentEvaluationController {
 
         Evaluation evaluation = forms.evaluationFor(requirementId);
         if (evaluation == null) return notReady();
+        // Signed copy lang: ang coordinator ang mag-e-encode ng score
+        if (EvaluationFormService.MODE_SIGNED_COPY.equals(evaluation.getStudentInput())) {
+            return ResponseEntity.status(409).body(SIGNED_COPY_MESSAGE);
+        }
         try {
             forms.save(evaluation, s, body);
         } catch (IllegalArgumentException e) {
@@ -71,6 +75,9 @@ public class StudentEvaluationController {
         }
         return ResponseEntity.ok(forms.view(evaluation, s, true));
     }
+
+    static final String SIGNED_COPY_MESSAGE =
+            "Just upload the signed copy. Your coordinator will encode the scores from it.";
 
     private Row row(Student s, Long requirementId) {
         Row row = work.find(s, StudentWorkService.REQUIREMENT, requirementId);

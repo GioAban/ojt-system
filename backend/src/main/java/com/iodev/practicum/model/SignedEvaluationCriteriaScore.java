@@ -35,6 +35,23 @@ public class SignedEvaluationCriteriaScore {
     @Column(name = "updated_at")
     private Timestamp updatedAt;
 
+    // Kopya ng criterion nang i-score (snapshot): hindi nagbabago kahit baguhin ng coordinator ang criteria.
+    // Null sa mga score bago nagkaroon nito; ang orihinal na criteria row ang ginagamit (hindi ito binabago).
+    @Column(name = "criterion_name")
+    private String criterionName;
+
+    @Column(name = "criterion_category")
+    private String criterionCategory;
+
+    @Column(name = "criterion_weight", precision = 5, scale = 2)
+    private BigDecimal criterionWeight;
+
+    @Column(name = "criterion_max_score", precision = 6, scale = 2)
+    private BigDecimal criterionMaxScore;
+
+    @Column(name = "criterion_sort_order")
+    private Integer criterionSortOrder;
+
     public SignedEvaluationCriteriaScore() {}
 
     // Getters and Setters
@@ -55,4 +72,15 @@ public class SignedEvaluationCriteriaScore {
 
     public Timestamp getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Timestamp updatedAt) { this.updatedAt = updatedAt; }
+
+    public String getCriterionName() { return criterionName; }
+    public void setCriterionName(String criterionName) { this.criterionName = criterionName; }
+    public String getCriterionCategory() { return criterionCategory; }
+    public void setCriterionCategory(String criterionCategory) { this.criterionCategory = criterionCategory; }
+    public BigDecimal getCriterionWeight() { return criterionWeight; }
+    public void setCriterionWeight(BigDecimal criterionWeight) { this.criterionWeight = criterionWeight; }
+    public BigDecimal getCriterionMaxScore() { return criterionMaxScore; }
+    public void setCriterionMaxScore(BigDecimal criterionMaxScore) { this.criterionMaxScore = criterionMaxScore; }
+    public Integer getCriterionSortOrder() { return criterionSortOrder; }
+    public void setCriterionSortOrder(Integer criterionSortOrder) { this.criterionSortOrder = criterionSortOrder; }
 }

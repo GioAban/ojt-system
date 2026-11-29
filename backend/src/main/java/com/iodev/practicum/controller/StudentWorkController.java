@@ -245,6 +245,8 @@ public class StudentWorkController {
         }
         slot.setStatus(SubmissionStatus.FOR_CHECKING);
         slot.save();
+        // Evaluation: itala ang criteria na ginamit, para hindi magbago kahit baguhin pa ng coordinator
+        if (row.systemKey() != null) evaluationForms.freeze(evaluationForms.evaluationFor(refId), s);
 
         String detail = StudentWorkService.DTR.equals(scope) && slot.hours() != null
                 ? slot.hours().stripTrailingZeros().toPlainString() + " hours reported"

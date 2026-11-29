@@ -38,6 +38,10 @@ public class EvaluationCriteria {
     @Column(name = "updated_at")
     private Timestamp updatedAt;
 
+    /** Pinakamataas na score; null = ang dati (Midterm 5, Final 100) */
+    @Column(name = "max_score", precision = 6, scale = 2)
+    private BigDecimal maxScore;
+
     public EvaluationCriteria() {}
 
     // Getters and Setters
@@ -67,4 +71,7 @@ public class EvaluationCriteria {
 
     public Timestamp getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Timestamp updatedAt) { this.updatedAt = updatedAt; }
+
+    public BigDecimal getMaxScore() { return maxScore; }
+    public void setMaxScore(BigDecimal maxScore) { this.maxScore = maxScore; }
 }
