@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { Building2, CheckCircle2, Lock, MapPin } from "lucide-react";
 import api from "@/lib/api";
+import { formatDeployed } from "@/lib/dates";
 import { getErrorMessage } from "@/lib/errors";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
@@ -16,6 +17,7 @@ import { StudentSkillsEditor } from "@/components/skills/StudentSkillsEditor";
 import { SkillMatches } from "@/components/skills/SkillMatches";
 import { SkillChips } from "@/components/skills/SkillChips";
 import { skillKey } from "@/lib/skills";
+import { useOnRefresh } from "@/lib/refresh";
 
 const PILL: Record<string, string> = {
   pending: "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400",
@@ -85,6 +87,7 @@ export default function StudentCompanies() {
   useEffect(() => {
     load();
   }, [load]);
+  useOnRefresh(load);
 
   // May company na: wala nang listahan ng ibang company
   if (assigned === true || overview?.deployed) return <Navigate to="/student/company" replace />;
@@ -169,6 +172,9 @@ export default function StudentCompanies() {
               </>
             ) : null}
             .
+            {overview.deployedAt && (
+              <span className="mt-0.5 block text-xs">Deployed on {formatDeployed(overview.deployedAt)}</span>
+            )}
           </p>
         </div>
       )}
@@ -329,10 +335,11 @@ export default function StudentCompanies() {
                   return (
                     <div
                       key={d.id}
-                      className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm"
+                      // min-w-0: hindi lumalampas sa card ang mahabang pangalan (grid item)
+                      className="flex min-w-0 items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm"
                     >
                       <div className="min-w-0">
-                        <p className="truncate">{d.name}</p>
+                        <p className="break-words">{d.name}</p>
                         <p
                           className={
                             open > 0
@@ -345,11 +352,12 @@ export default function StudentCompanies() {
                       </div>
                       {canApply &&
                         (applied ? (
-                          <Pill status="pending" />
+                          <span className="shrink-0"><Pill status="pending" /></span>
                         ) : (
                           <Button
                             type="button"
                             size="sm"
+                            className="shrink-0"
                             disabled={open === 0 || atLimit}
                             onClick={() =>
                               setApplying({ departmentId: d.id, label: `${c.name} – ${d.name}` })
