@@ -45,13 +45,28 @@ interface Props {
   status: string;
   pending: boolean;
   onChange: (status: PlacementKey) => void;
+  /** Mga mapipili lang dito (hal. Pre-deployment: Approved at Deployed); wala = lahat */
+  allowed?: PlacementKey[];
+  /** Paliwanag kapag ang kasalukuyang status ay hindi mababago rito */
+  lockedHint?: string;
 }
 
 /** Status ng student sa placement. Ang Completed ay hindi mapipili rito (may sarili itong proseso). */
-export function PlacementStatusCell({ status, pending, onChange }: Props) {
+export function PlacementStatusCell({ status, pending, onChange, allowed, lockedHint }: Props) {
   const current = PLACEMENT_OPTIONS.find(
-    (o) => o.stored.toLowerCase() === status.toLowerCase(),
+    (o) => o.stored.toLowerCase() === (status || "For Approval").toLowerCase(),
   );
+  const options = allowed ? PLACEMENT_OPTIONS.filter((o) => allowed.includes(o.key)) : PLACEMENT_OPTIONS;
+
+  if (current && allowed && !allowed.includes(current.key)) {
+    // Hal. For Approval sa Pre-deployment tab: nababasa lang, inaayos sa Initial tab
+    return (
+      <span title={lockedHint}
+        className={cn("inline-flex h-6 w-full items-center rounded-md border px-1.5 text-[11px] font-medium", current.chipClass)}>
+        <span className="truncate">{current.label}</span>
+      </span>
+    );
+  }
 
   if (!current) {
     // Completed (o hindi kilalang status): nababasa lang
@@ -81,7 +96,7 @@ export function PlacementStatusCell({ status, pending, onChange }: Props) {
         <ChevronDown className="h-3 w-3 shrink-0 opacity-60" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-64 max-w-[calc(100vw-1rem)]">
-        {PLACEMENT_OPTIONS.map((option) => (
+        {options.map((option) => (
           <DropdownMenuItem
             key={option.key}
             className="flex-col items-start gap-0.5"

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import {
   Check,
@@ -10,6 +10,7 @@ import {
   Eye,
   EyeOff,
   Plus,
+  Rows3,
   Search,
 } from "lucide-react";
 import api from "@/lib/api";
@@ -19,6 +20,7 @@ import { getErrorMessage } from "@/lib/errors";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { useSectionData, useSemesterSelection } from "@/hooks/useTracking";
+import { readNumber, readParam, readText, useUrlState } from "@/hooks/useTrackingUrlState";
 import type {
   EmployabilityLevel,
   EvaluationKey,
@@ -42,6 +44,9 @@ import { CompanyCell } from "@/components/tracking/CompanyCell";
 import { CompleteOjtDialog } from "@/components/tracking/CompleteOjtDialog";
 import { CompletionCell } from "@/components/tracking/CompletionCell";
 import { DateCell } from "@/components/tracking/DateCell";
+import { DeployDialog } from "@/components/tracking/DeployDialog";
+import { DeployedOnCell, TrainingPeriodCell } from "@/components/tracking/DeploymentCells";
+import { TrainingPeriodDialog } from "@/components/tracking/TrainingPeriodDialog";
 import { DtrPanel } from "@/components/tracking/DtrPanel";
 import { EvaluationPanel } from "@/components/tracking/EvaluationPanel";
 import { MoaCell, type MoaValue } from "@/components/tracking/MoaCell";
@@ -60,6 +65,8 @@ import {
   formatStudentName,
 } from "@/components/tracking/StudentColumns";
 import { ColumnsMenu, useHiddenColumns } from "@/components/tracking/ColumnsMenu";
+import { TrackingCards } from "@/components/tracking/TrackingCards";
+import { ScrollShadow, SummaryStrip } from "@/components/tracking/TrackingLayout";
 import { HeaderLink } from "@/components/tracking/HeaderLink";
 import { WeeklyPanel } from "@/components/tracking/WeeklyPanel";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -88,6 +95,13 @@ type View = "requirements" | "weekly" | "dtr" | "midterm" | "final";
 type EmploymentField = "hiredDate" | "jobRelated" | "employabilityLevel";
 type PlacementFilter = "all" | "with" | "without";
 type OjtFilter = "all" | "completed" | "pending";
+type NeedFilter = "all" | "checking" | "invalid";
+type Density = "comfortable" | "compact";
+
+/** May requirement ba ng student na nasa status na ito */
+function hasStatus(s: TrackingStudent, status: TrackingStatus) {
+  return Object.values(s.statuses).includes(status);
+}
 
 // Dito lumalabas ang Weekly reports at DTR (gawing "post" para ilipat sa Post-deployment)
 const REPORTS_TAB: RequirementType = "pre";
@@ -113,6 +127,9 @@ const EVALUATION_KEYS: Partial<Record<View, EvaluationKey>> = {
 
 const COL = { requirement: 74, moa: 112, status: 132, completion: 300 };
 
+/** Sa Pre-deployment tab, ito lang ang mapipiling status */
+const PRE_STATUSES: PlacementKey[] = ["APPROVED", "DEPLOYED"];
+
 // Kanang bahagi ng hati sa Post-deployment
 const EMPLOYMENT_COL = {
   hired: 150,
@@ -122,10 +139,13 @@ const EMPLOYMENT_COL = {
   confidence: 100,
   predictedAt: 140,
 };
-const EMPLOYMENT_WIDTH = Object.values(EMPLOYMENT_COL).reduce(
-  (sum, w) => sum + w,
-  0,
-);
+const EMPLOYMENT_WIDTH =
+  EMPLOYMENT_COL.hired + EMPLOYMENT_COL.job + EMPLOYMENT_COL.level;
+// Prediction (model output): nakatago sa simula, ipinapakita sa Columns o sa "Prediction" na button
+const PREDICTION_WIDTH =
+  EMPLOYMENT_COL.predicted +
+  EMPLOYMENT_COL.confidence +
+  EMPLOYMENT_COL.predictedAt;
 
 // Ang hiwalay na column na naghahati sa kaliwa at kanan
 const DIVIDER_COL = 16;
@@ -340,29 +360,55 @@ export default function Tracking() {
 
   // Galing sa "Open Tracking" ng Requirements page: diretso sa evaluation
   const requested = useLocation().state as { type?: RequirementType; view?: View } | null;
-  const [type, setType] = useState<RequirementType>(requested?.type ?? "initial");
-  const [view, setView] = useState<View>(requested?.view ?? "requirements");
+  // Ang URL muna (Back/Forward, refresh), saka ang galing sa Requirements page
+  const [type, setType] = useState<RequirementType>(
+    () => requested?.type ?? readParam<RequirementType>("tab", ["initial", "pre", "post"], "initial"),
+  );
+  const [view, setView] = useState<View>(
+    () => requested?.view ?? readParam<View>("view", ["requirements", "weekly", "dtr", "midterm", "final"], "requirements"),
+  );
   const [reviewTarget, setReviewTarget] = useState<{
     student: TrackingStudent;
     requirement: TrackingRequirement;
   } | null>(null);
 
-  const [search, setSearch] = useState("");
-  // Mga column na itinago (ang Department ay nakatago sa simula)
-  const columns = useHiddenColumns(`tracking-${type}`, ["department"]);
+  const [search, setSearch] = useState(() => readText("q"));
+  // Mga column na itinago (ang Department at ang Prediction ay nakatago sa simula)
+  // Sa Pre-deployment: ang Company ay nakatago sa simula (Status lang ang nakikita)
+  const columns = useHiddenColumns(
+    `tracking-${type}`,
+    type === "pre"
+      ? ["department", "prediction", "deployedOn", "trainingPeriod", "company"]
+      : ["department", "prediction", "deployedOn", "trainingPeriod"],
+  );
   const showDepartment = !columns.isHidden("department");
   const showMoa = !columns.isHidden("moa");
   const showStatusCol = !columns.isHidden("status");
   const showCompanyCol = !columns.isHidden("company");
-  const [placementFilter, setPlacementFilter] =
-    useState<PlacementFilter>("all");
-  const [ojtFilter, setOjtFilter] = useState<OjtFilter>("all");
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [placementFilter, setPlacementFilter] = useState<PlacementFilter>(
+    () => readParam<PlacementFilter>("placement", ["all", "with", "without"], "all"),
+  );
+  const [ojtFilter, setOjtFilter] = useState<OjtFilter>(
+    () => readParam<OjtFilter>("ojt", ["all", "completed", "pending"], "all"),
+  );
+  /** Mga student na may naghihintay ng checking o ibinalik (galing sa summary chips) */
+  const [needFilter, setNeedFilter] = useState<NeedFilter>(() => readParam<NeedFilter>("need", ["all", "checking", "invalid"], "all"));
+  const [density, setDensity] = useState<Density>(
+    () => readParam<Density>("density", ["comfortable", "compact"], (localStorage.getItem("tracking-density") as Density) || "comfortable"),
+  );
+  /** Phone: card ang default; puwedeng buong table (para sa lahat ng column at aksyon) */
+  const [phoneTable, setPhoneTable] = useState(false);
+  const [page, setPage] = useState(() => readNumber("page", 1));
+  const [pageSize, setPageSize] = useState(() => readNumber("size", 10, [10, 20, 50]));
+  useUrlState(
+    { tab: type, view, q: search.trim(), placement: placementFilter, ojt: ojtFilter, need: needFilter, density, page, size: pageSize },
+    { tab: "initial", view: "requirements", placement: "all", ojt: "all", need: "all", density: "comfortable", page: 1, size: 10 },
+  );
   const [prevSemesterId, setPrevSemesterId] = useState(semesterId);
   if (prevSemesterId !== semesterId) {
     setPrevSemesterId(semesterId);
-    setPage(1);
+    // Unang pagdating ng semester: panatilihin ang page galing sa URL
+    if (prevSemesterId !== null) setPage(1);
   }
   const [pendingCell, setPendingCell] = useState<string | null>(null);
   const [pendingMoa, setPendingMoa] = useState<number | null>(null);
@@ -388,7 +434,22 @@ export default function Tracking() {
   const [addMonthOpen, setAddMonthOpen] = useState(false);
 
   const showPlacement = PLACEMENT_TYPES.includes(type);
+  // Pre-deployment tab: may Status (Approved o Deployed lang) at Company, parehong naitatago
+  const isPre = type === "pre";
+  const showPreStatus = isPre && showStatusCol;
+  const showPreCompany = isPre && showCompanyCol;
   const showCompletion = COMPLETION_TYPES.includes(type);
+  // Petsa ng pag-deploy at period of training: opsyonal na column (nakatago sa simula) sa Pre at Post
+  const showDeployedOn = (showPlacement || showCompletion) && !columns.isHidden("deployedOn");
+  const showTrainingPeriod = (showPlacement || showCompletion) && !columns.isHidden("trainingPeriod");
+  const dateCols = (showDeployedOn ? 1 : 0) + (showTrainingPeriod ? 1 : 0);
+  const dateColsWidth = (showDeployedOn ? 170 : 0) + (showTrainingPeriod ? 190 : 0);
+  /** Itatanong ang petsa at oras ng pag-deploy; afterAssign = kaka-assign lang ng company (Skip kapag isinara) */
+  const [deployAsk, setDeployAsk] = useState<{ student: TrackingStudent; afterAssign: boolean } | null>(null);
+  const [deployEdit, setDeployEdit] = useState<TrackingStudent | null>(null);
+  const [periodEdit, setPeriodEdit] = useState<TrackingStudent | null>(null);
+  /** Pinindot ang Confirm o Skip (hindi lang isinara ang dialog). Ref: binabasa ng lumang closure ng dialog */
+  const deployAskDone = useRef(false);
   const hasSubViews = type === REPORTS_TAB;
   const activeView: View = hasSubViews ? view : "requirements";
   const evaluationKey = EVALUATION_KEYS[activeView];
@@ -428,6 +489,10 @@ export default function Tracking() {
       );
     }
 
+    if (needFilter !== "all") {
+      rows = rows.filter((s) => hasStatus(s, needFilter === "checking" ? "FOR_CHECKING" : "INVALID"));
+    }
+
     if (showCompletion && ojtFilter !== "all") {
       rows = rows.filter((s) =>
         ojtFilter === "completed"
@@ -443,7 +508,7 @@ export default function Tracking() {
         .toLowerCase()
         .includes(q),
     );
-  }, [data, search, showPlacement, showCompletion, placementFilter, ojtFilter]);
+  }, [data, search, showPlacement, showCompletion, placementFilter, ojtFilter, needFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
@@ -476,7 +541,23 @@ export default function Tracking() {
           { key: "department", label: "Department" },
         ]
       : []),
+    ...(showPlacement || showCompletion
+      ? [
+          { key: "deployedOn", label: "Deployed on" },
+          { key: "trainingPeriod", label: "Period of training" },
+        ]
+      : []),
+    ...(showCompletion
+      ? [{ key: "prediction", label: "Prediction (model output)" }]
+      : []),
+    ...(isPre
+      ? [
+          { key: "status", label: "Status" },
+          { key: "company", label: "Company" },
+        ]
+      : []),
   ];
+  const showPrediction = showCompletion && !columns.isHidden("prediction");
   const tableMinWidth =
     STUDENT_COLS_WIDTH +
     SELECT_COL +
@@ -485,10 +566,16 @@ export default function Tracking() {
       ? (showMoa ? COL.moa : 0) +
         (showStatusCol ? COL.status : 0) +
         (showCompanyCol ? 180 : 0) +
-        (showDepartment ? 160 : 0)
+        (showDepartment ? 160 : 0) +
+        dateColsWidth
       : showCompletion
-        ? COL.completion + DIVIDER_COL + EMPLOYMENT_WIDTH + 24
-        : 120);
+        ? COL.completion +
+          dateColsWidth +
+          DIVIDER_COL +
+          EMPLOYMENT_WIDTH +
+          (showPrediction ? PREDICTION_WIDTH : 0) +
+          24
+        : 120 + (showPreStatus ? COL.status : 0) + (showPreCompany ? 180 : 0));
   const emptyColSpan =
     5 +
     requirementCount +
@@ -496,10 +583,11 @@ export default function Tracking() {
       ? (showMoa ? 1 : 0) +
         (showStatusCol ? 1 : 0) +
         (showCompanyCol ? 1 : 0) +
-        (showDepartment ? 1 : 0)
+        (showDepartment ? 1 : 0) +
+        dateCols
       : showCompletion
-        ? 9
-        : 1);
+        ? 6 + dateCols + (showPrediction ? 3 : 0)
+        : 1 + (showPreStatus ? 1 : 0) + (showPreCompany ? 1 : 0));
 
   const addLabel =
     activeView === "weekly"
@@ -563,10 +651,19 @@ export default function Tracking() {
     }
   }
 
+  /** I-deploy kasama ang petsa at oras (null = ngayon) */
+  async function deployNow(student: TrackingStudent, deployedAt: string | null) {
+    await changePlacement(student, "DEPLOYED", false, deployedAt);
+  }
+
   async function changePlacement(
     student: TrackingStudent,
     status: PlacementKey,
     removePlacement = false,
+    /** Galing sa DeployDialog: ang pinili, o null (Skip = ngayon) */
+    deployedAt?: string | null,
+    /** "pre" = galing sa Pre-deployment tab (Approved at Deployed lang; sinusuri din ng server) */
+    context?: "pre",
   ) {
     // Ang Deployed ay nangangailangan ng company: buksan ang pag-assign
     if (status === "DEPLOYED" && student.companyName === null) {
@@ -574,6 +671,12 @@ export default function Tracking() {
       setNotice(
         `Assign a company to ${formatStudentName(student)} to mark them as Deployed.`,
       );
+      return;
+    }
+
+    // Bagong pag-deploy: itanong muna ang petsa at oras (opsyonal)
+    if (status === "DEPLOYED" && deployedAt === undefined) {
+      setDeployAsk({ student, afterAssign: false });
       return;
     }
 
@@ -588,7 +691,7 @@ export default function Tracking() {
     try {
       const res = await api.patch<{ status: string; placementRemoved: boolean }>(
         "/coordinator/placement/status",
-        { studentId: student.id, status, removePlacement },
+        { studentId: student.id, status, removePlacement, deployedAt: deployedAt ?? null, context: context ?? null },
       );
       updateStudent(student.id, {
         status: res.data.status,
@@ -739,6 +842,23 @@ export default function Tracking() {
           </div>
 
           {activeView === "requirements" && (
+            <>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-pressed={density === "compact"}
+              title={density === "compact" ? "Show roomier rows" : "Show more rows on screen"}
+              className="max-md:hidden"
+              onClick={() => {
+                const next = density === "compact" ? "comfortable" : "compact";
+                setDensity(next);
+                localStorage.setItem("tracking-density", next);
+              }}
+            >
+              <Rows3 className="h-4 w-4" />
+              {density === "compact" ? "Compact" : "Comfortable"}
+            </Button>
             <ColumnsMenu
               options={columnOptions}
               hidden={columns.hidden}
@@ -746,6 +866,7 @@ export default function Tracking() {
               onShowAll={columns.showAll}
               onHideAll={() => columns.setHidden(columnOptions.map((o) => o.key))}
             />
+            </>
           )}
 
           {activeView === "requirements" && showPlacement && (
@@ -760,6 +881,23 @@ export default function Tracking() {
                 <EyeOff className="h-4 w-4" />
               )}
               Department
+            </Button>
+          )}
+
+          {activeView === "requirements" && showCompletion && (
+            <Button
+              type="button"
+              variant={showPrediction ? "default" : "outline"}
+              aria-pressed={showPrediction}
+              title={showPrediction ? "Hide the prediction columns" : "Show the prediction columns (model output)"}
+              onClick={() => columns.toggle("prediction")}
+            >
+              {showPrediction ? (
+                <Eye className="h-4 w-4" />
+              ) : (
+                <EyeOff className="h-4 w-4" />
+              )}
+              Prediction
             </Button>
           )}
 
@@ -860,6 +998,49 @@ export default function Tracking() {
 
       {semesterId !== null && activeView === "requirements" && (
         <>
+          {data && (data.requirements.length > 0 || showCompletion) && (
+            <SummaryStrip
+              items={[
+                {
+                  key: "checking",
+                  label: "For checking",
+                  count: allStudents.filter((s) => hasStatus(s, "FOR_CHECKING")).length,
+                  active: needFilter === "checking",
+                  tone: "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300",
+                  onClick: () => { setNeedFilter(needFilter === "checking" ? "all" : "checking"); setPage(1); },
+                },
+                {
+                  key: "invalid",
+                  label: "Invalid",
+                  count: allStudents.filter((s) => hasStatus(s, "INVALID")).length,
+                  active: needFilter === "invalid",
+                  tone: "border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300",
+                  onClick: () => { setNeedFilter(needFilter === "invalid" ? "all" : "invalid"); setPage(1); },
+                },
+                ...(showPlacement
+                  ? [{
+                      key: "nocompany",
+                      label: "No company",
+                      count: placementCounts.without,
+                      active: placementFilter === "without",
+                      tone: "border-sky-500/40 bg-sky-500/10 text-sky-800 dark:text-sky-300",
+                      onClick: () => { setPlacementFilter(placementFilter === "without" ? "all" : "without"); setPage(1); },
+                    }]
+                  : []),
+                ...(showCompletion
+                  ? [{
+                      key: "completed",
+                      label: "Completed",
+                      count: ojtCounts.completed,
+                      active: ojtFilter === "completed",
+                      tone: "border-emerald-600/40 bg-emerald-600/10 text-emerald-800 dark:text-emerald-300",
+                      onClick: () => { setOjtFilter(ojtFilter === "completed" ? "all" : "completed"); setPage(1); },
+                    }]
+                  : []),
+              ]}
+            />
+          )}
+
           {data &&
             (data.requirements.length > 0 || showCompletion) &&
             showPlacement && (
@@ -985,8 +1166,31 @@ export default function Tracking() {
 
             {data && (data.requirements.length > 0 || showCompletion) && (
               <>
+                {/* Phone: cards (o buong table kung pinili) */}
+                <div className="flex items-center justify-between gap-2 border-b px-3 py-2 md:hidden">
+                  <span className="text-xs text-muted-foreground">{phoneTable ? "Table view" : "Card view"}</span>
+                  <Button type="button" variant="outline" size="sm" onClick={() => setPhoneTable((v) => !v)}>
+                    {phoneTable ? "Show cards" : "Show full table"}
+                  </Button>
+                </div>
+                {!phoneTable && (
+                  <div className="md:hidden">
+                    <TrackingCards
+                      students={pageRows}
+                      requirements={visibleRequirements}
+                      offset={offset}
+                      onReview={(student, requirement) => setReviewTarget({ student, requirement })}
+                    />
+                  </div>
+                )}
+                <ScrollShadow className={cn(!phoneTable && "max-md:hidden")}>
                 <Table
-                  className="table-fixed text-xs"
+                  className={cn(
+                    "table-fixed text-xs",
+                    // Guhit-guhit na hilera at mas malinaw na hover
+                    "[&_tbody_tr:nth-child(even)]:bg-muted/25 [&_tbody_tr:hover]:bg-muted/50",
+                    density === "comfortable" && "[&_tbody_td]:py-1.5",
+                  )}
                   style={{ minWidth: tableMinWidth }}
                 >
                   <colgroup>
@@ -1000,21 +1204,33 @@ export default function Tracking() {
                         {showStatusCol && <col style={{ width: COL.status }} />}
                         {showCompanyCol && <col />}
                         {showDepartment && <col />}
+                        {showDeployedOn && <col style={{ width: 170 }} />}
+                        {showTrainingPeriod && <col style={{ width: 190 }} />}
                       </>
                     ) : showCompletion ? (
                       <>
                         <col style={{ width: COL.completion }} />
+                        {showDeployedOn && <col style={{ width: 170 }} />}
+                        {showTrainingPeriod && <col style={{ width: 190 }} />}
                         <col style={{ width: DIVIDER_COL }} />
                         <col style={{ width: EMPLOYMENT_COL.hired }} />
                         <col style={{ width: EMPLOYMENT_COL.job }} />
                         <col style={{ width: EMPLOYMENT_COL.level }} />
-                        <col style={{ width: EMPLOYMENT_COL.predicted }} />
-                        <col style={{ width: EMPLOYMENT_COL.confidence }} />
-                        <col style={{ width: EMPLOYMENT_COL.predictedAt }} />
+                        {showPrediction && (
+                          <>
+                            <col style={{ width: EMPLOYMENT_COL.predicted }} />
+                            <col style={{ width: EMPLOYMENT_COL.confidence }} />
+                            <col style={{ width: EMPLOYMENT_COL.predictedAt }} />
+                          </>
+                        )}
                         <col />
                       </>
                     ) : (
-                      <col /> /* sasalo sa natitirang lapad */
+                      <>
+                        {showPreStatus && <col style={{ width: COL.status }} />}
+                        {showPreCompany && <col style={{ width: 180 }} />}
+                        <col /> {/* sasalo sa natitirang lapad */}
+                      </>
                     )}
                   </colgroup>
 
@@ -1022,7 +1238,7 @@ export default function Tracking() {
                     {showCompletion && (
                       <TableRow className="hover:bg-transparent">
                         <TableHead
-                          colSpan={5 + requirementCount + 1}
+                          colSpan={5 + requirementCount + 1 + dateCols}
                           className={GROUP_LABEL}
                         >
                           Requirements &amp; OJT
@@ -1031,9 +1247,13 @@ export default function Tracking() {
                         <TableHead colSpan={3} className={GROUP_LABEL}>
                           Employment
                         </TableHead>
-                        <TableHead colSpan={4} className={GROUP_LABEL}>
-                          Prediction (model output)
-                        </TableHead>
+                        {showPrediction ? (
+                          <TableHead colSpan={4} className={GROUP_LABEL}>
+                            Prediction (model output)
+                          </TableHead>
+                        ) : (
+                          <TableHead className="h-8 p-0" />
+                        )}
                       </TableRow>
                     )}
 
@@ -1095,12 +1315,32 @@ export default function Tracking() {
                               Department
                             </TableHead>
                           )}
+                          {showDeployedOn && (
+                            <TableHead className="h-16 px-2 pb-2 align-bottom">
+                              Deployed on
+                            </TableHead>
+                          )}
+                          {showTrainingPeriod && (
+                            <TableHead className="h-16 whitespace-normal px-2 pb-2 align-bottom leading-tight">
+                              Period of training
+                            </TableHead>
+                          )}
                         </>
                       ) : showCompletion ? (
                         <>
                           <TableHead className="h-16 px-2 pb-2 align-bottom">
                             OJT status
                           </TableHead>
+                          {showDeployedOn && (
+                            <TableHead className="h-16 px-2 pb-2 align-bottom">
+                              Deployed on
+                            </TableHead>
+                          )}
+                          {showTrainingPeriod && (
+                            <TableHead className="h-16 whitespace-normal px-2 pb-2 align-bottom leading-tight">
+                              Period of training
+                            </TableHead>
+                          )}
                           <TableHead className={cn("h-16", DIVIDER_CELL)} />
                           <TableHead className="h-16 px-2 pb-2 align-bottom">
                             Hired date
@@ -1111,19 +1351,31 @@ export default function Tracking() {
                           <TableHead className="h-16 px-2 pb-2 align-bottom">
                             Employability
                           </TableHead>
-                          <TableHead className="h-16 whitespace-normal px-2 pb-2 align-bottom leading-tight">
-                            Predicted level
-                          </TableHead>
-                          <TableHead className="h-16 whitespace-normal px-2 pb-2 align-bottom leading-tight">
-                            Prediction confidence
-                          </TableHead>
-                          <TableHead className="h-16 px-2 pb-2 align-bottom">
-                            Predicted at
-                          </TableHead>
+                          {showPrediction && (
+                            <>
+                              <TableHead className="h-16 whitespace-normal px-2 pb-2 align-bottom leading-tight">
+                                Predicted level
+                              </TableHead>
+                              <TableHead className="h-16 whitespace-normal px-2 pb-2 align-bottom leading-tight">
+                                Prediction confidence
+                              </TableHead>
+                              <TableHead className="h-16 px-2 pb-2 align-bottom">
+                                Predicted at
+                              </TableHead>
+                            </>
+                          )}
                           <TableHead className="h-16 p-0" />
                         </>
                       ) : (
-                        <TableHead className="h-16 p-0" />
+                        <>
+                          {showPreStatus && (
+                            <TableHead className="h-16 px-2 pb-2 align-bottom">Status</TableHead>
+                          )}
+                          {showPreCompany && (
+                            <TableHead className="h-16 px-2 pb-2 align-bottom">Company</TableHead>
+                          )}
+                          <TableHead className="h-16 p-0" />
+                        </>
                       )}
                     </TableRow>
                   </TableHeader>
@@ -1233,6 +1485,16 @@ export default function Tracking() {
                                   )}
                                 </TableCell>
                               )}
+                              {showDeployedOn && (
+                                <TableCell className="px-2 py-0">
+                                  <DeployedOnCell student={s} onEdit={() => setDeployEdit(s)} />
+                                </TableCell>
+                              )}
+                              {showTrainingPeriod && (
+                                <TableCell className="px-2 py-0">
+                                  <TrainingPeriodCell student={s} onEdit={() => setPeriodEdit(s)} />
+                                </TableCell>
+                              )}
                             </>
                           ) : showCompletion ? (
                             <>
@@ -1244,6 +1506,16 @@ export default function Tracking() {
                                   onOpen={() => setCompleteTarget(s)}
                                 />
                               </TableCell>
+                              {showDeployedOn && (
+                                <TableCell className="px-2 py-0">
+                                  <DeployedOnCell student={s} onEdit={() => setDeployEdit(s)} />
+                                </TableCell>
+                              )}
+                              {showTrainingPeriod && (
+                                <TableCell className="px-2 py-0">
+                                  <TrainingPeriodCell student={s} onEdit={() => setPeriodEdit(s)} />
+                                </TableCell>
+                              )}
 
                               <TableCell className={DIVIDER_CELL} />
 
@@ -1300,50 +1572,75 @@ export default function Tracking() {
                                 />
                               </TableCell>
 
-                              <TableCell className="px-2 py-0">
-                                {s.predictedLevel ? (
-                                  <span
-                                    className={cn(
-                                      "inline-flex h-5 items-center rounded-md border px-1.5 text-[11px] font-medium",
-                                      LEVEL_CONFIG[s.predictedLevel].chipClass,
+                              {showPrediction && (
+                                <>
+                                  <TableCell className="px-2 py-0">
+                                    {s.predictedLevel ? (
+                                      <span
+                                        className={cn(
+                                          "inline-flex h-5 items-center rounded-md border px-1.5 text-[11px] font-medium",
+                                          LEVEL_CONFIG[s.predictedLevel].chipClass,
+                                        )}
+                                      >
+                                        {LEVEL_CONFIG[s.predictedLevel].label}
+                                      </span>
+                                    ) : (
+                                      <span className="text-muted-foreground/60">
+                                        —
+                                      </span>
                                     )}
+                                  </TableCell>
+
+                                  <TableCell className="px-2 py-0 text-muted-foreground">
+                                    {s.predictionConfidence === null
+                                      ? "—"
+                                      : `${Number(
+                                          s.predictionConfidence,
+                                        ).toLocaleString("en-PH", {
+                                          maximumFractionDigits: 2,
+                                        })}%`}
+                                  </TableCell>
+
+                                  <TableCell
+                                    className="truncate px-2 py-0 text-muted-foreground"
+                                    title={formatLongDate(s.predictedAt)}
                                   >
-                                    {LEVEL_CONFIG[s.predictedLevel].label}
-                                  </span>
-                                ) : (
-                                  <span className="text-muted-foreground/60">
-                                    —
-                                  </span>
-                                )}
-                              </TableCell>
-
-                              <TableCell className="px-2 py-0 text-muted-foreground">
-                                {s.predictionConfidence === null
-                                  ? "—"
-                                  : `${Number(
-                                      s.predictionConfidence,
-                                    ).toLocaleString("en-PH", {
-                                      maximumFractionDigits: 2,
-                                    })}%`}
-                              </TableCell>
-
-                              <TableCell
-                                className="truncate px-2 py-0 text-muted-foreground"
-                                title={formatLongDate(s.predictedAt)}
-                              >
-                                {formatLongDate(s.predictedAt)}
-                              </TableCell>
+                                    {formatLongDate(s.predictedAt)}
+                                  </TableCell>
+                                </>
+                              )}
 
                               <TableCell className="p-0" />
                             </>
                           ) : (
-                            <TableCell className="p-0" />
+                            <>
+                              {showPreStatus && (
+                                <TableCell className="px-2 py-0">
+                                  <PlacementStatusCell
+                                    status={s.status}
+                                    pending={pendingPlacement === s.id}
+                                    allowed={PRE_STATUSES}
+                                    lockedHint="Approve this student in the Initial tab first."
+                                    onChange={(next) =>
+                                      void changePlacement(s, next, false, undefined, "pre")
+                                    }
+                                  />
+                                </TableCell>
+                              )}
+                              {showPreCompany && (
+                                <TableCell className="truncate px-2 py-0" title={s.companyName ?? ""}>
+                                  {s.companyName ?? <span className="text-muted-foreground">—</span>}
+                                </TableCell>
+                              )}
+                              <TableCell className="p-0" />
+                            </>
                           )}
                         </TableRow>
                       );
                     })}
                   </TableBody>
                 </Table>
+                </ScrollShadow>
 
                 <DataTablePagination
                   page={currentPage}
@@ -1382,21 +1679,13 @@ export default function Tracking() {
           onAssigned={(assignment) => {
             // Ang may company ay Deployed na
             const target = assignTarget;
-            if (target.status !== "Completed") {
-              void api
-                .patch("/coordinator/placement/status", {
-                  studentId: target.id,
-                  status: "DEPLOYED",
-                })
-                .then(() => {
-                  updateStudent(target.id, { status: "Deployed" });
-                  return refresh();
-                })
-                .catch(() =>
-                  setActionError(
-                    "The company was assigned, but the status could not be set to Deployed.",
-                  ),
-                );
+            const st = target.status.trim().toLowerCase();
+            // Bagong pag-deploy: itanong ang petsa at oras. Ang lipat (Deployed na) ay walang bagong petsa.
+            if (st !== "completed" && st !== "deployed") {
+              setDeployAsk({
+                student: { ...target, companyName: assignment.companyName },
+                afterAssign: true,
+              });
             }
             updateStudent(assignTarget.id, {
               companyName: assignment.companyName,
@@ -1455,6 +1744,64 @@ export default function Tracking() {
           if (target) void changePlacement(target.student, target.status, true);
         }}
         onCancel={() => setPlacementConfirm(null)}
+      />
+
+      <DeployDialog
+        open={deployAsk !== null}
+        onOpenChange={(open) => {
+          if (open || !deployAsk) return;
+          const ask = deployAsk;
+          setDeployAsk(null);
+          // Kaka-assign lang ng company at isinara nang walang pinili: i-deploy pa rin (ngayon), gaya ng dati
+          if (ask.afterAssign && !deployAskDone.current) void deployNow(ask.student, null);
+          deployAskDone.current = false;
+        }}
+        who={deployAsk ? formatStudentName(deployAsk.student) : "the student"}
+        mode="deploy"
+        onConfirm={async (deployedAt) => {
+          if (!deployAsk) return;
+          deployAskDone.current = true;
+          await deployNow(deployAsk.student, deployedAt);
+        }}
+      />
+
+      <DeployDialog
+        open={deployEdit !== null}
+        onOpenChange={(open) => { if (!open) setDeployEdit(null); }}
+        who={deployEdit ? formatStudentName(deployEdit) : "the student"}
+        mode="edit"
+        initial={deployEdit?.deployedAt ?? null}
+        onConfirm={async (deployedAt) => {
+          if (!deployEdit) return;
+          try {
+            const res = await api.patch<{ deployedAt: string }>(
+              `/coordinator/students/${deployEdit.id}/deployment`,
+              { deployedAt },
+            );
+            updateStudent(deployEdit.id, { deployedAt: res.data.deployedAt });
+            setNotice(`Deploy date updated for ${formatStudentName(deployEdit)}.`);
+          } catch (err) {
+            throw new Error(getErrorMessage(err, "Couldn't save the deploy date."), { cause: err });
+          }
+        }}
+      />
+
+      <TrainingPeriodDialog
+        open={periodEdit !== null}
+        onOpenChange={(open) => { if (!open) setPeriodEdit(null); }}
+        studentName={periodEdit ? formatStudentName(periodEdit) : "the student"}
+        from={periodEdit?.startTrainingDate ?? null}
+        to={periodEdit?.endTrainingDate ?? null}
+        onSave={async (from, to) => {
+          if (!periodEdit) return;
+          try {
+            await api.patch(`/coordinator/students/${periodEdit.id}/training-period`, { from, to });
+            setNotice(`Period of training updated for ${formatStudentName(periodEdit)}.`);
+            await refresh();
+          } catch (err) {
+            throw new Error(getErrorMessage(err, "Couldn't save the period of training."), { cause: err });
+          }
+        }}
       />
 
       {completeTarget && (

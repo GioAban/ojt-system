@@ -31,12 +31,17 @@ public class PlacementStatusController {
             "APPROVED", "Approved",
             "DEPLOYED", "Deployed");
 
-    public record StatusRequest(Long studentId, String status, Boolean removePlacement) {}
+    /** deployedAt: opsyonal na petsa at oras ng pag-deploy (galing sa dialog); wala = ngayon */
+    /** context: "pre" = galing sa Pre-deployment tab, kung saan Approved at Deployed lang ang puwede */
+    public record StatusRequest(Long studentId, String status, Boolean removePlacement, String deployedAt,
+                                String context) {}
+
+    public static final String PRE_ONLY = "On the Pre-deployment tab the status can only be Approved or Deployed.";
     public record StatusResult(String status, boolean placementRemoved) {}
 
     @Autowired private CoordinatorRepository coordinatorRepository;
     @Autowired private StudentRepository studentRepository;
-    @Autowired private StudentDepartmentHistoryRepository historyRepository;
+    @Autowired private com.iodev.practicum.service.PlacementHistory placementHistory;
 
     @PatchMapping("/status")
     @Transactional
@@ -45,6 +50,8 @@ public class PlacementStatusController {
 
         String stored = STORED.get(upper(request.status()));
         if (stored == null) return bad("Status must be FOR_APPROVAL, APPROVED, or DEPLOYED.");
+        boolean pre = "pre".equalsIgnoreCase(request.context() == null ? "" : request.context().trim());
+        if (pre && stored.equals("For Approval")) return bad(PRE_ONLY);
 
         Coordinator coordinator = coordinatorRepository.findByUserEmail(authentication.getName()).orElse(null);
         if (coordinator == null) return ResponseEntity.status(403).body("Coordinator profile not found.");
@@ -56,6 +63,10 @@ public class PlacementStatusController {
         }
         if ("Completed".equalsIgnoreCase(student.getStatus())) {
             return ResponseEntity.status(409).body("This student has completed the OJT. Revert to Deployed first.");
+        }
+        // Sa Pre-deployment tab: ang For Approval (o hindi kilala) ay inaaprubahan muna sa Initial tab
+        if (pre && !"approved".equalsIgnoreCase(trim(student.getStatus())) && !"deployed".equalsIgnoreCase(trim(student.getStatus()))) {
+            return ResponseEntity.status(409).body("Approve this student in the Initial tab first.");
         }
 
         boolean removed = false;
@@ -72,17 +83,27 @@ public class PlacementStatusController {
             removed = true;
         }
 
+        if (stored.equals("Deployed") && com.iodev.practicum.service.DeployDates.entersDeployed(student.getStatus())) {
+            try {
+                com.iodev.practicum.service.DeployDates.apply(student, com.iodev.practicum.service.DeployDates
+                        .resolve(request.deployedAt(), java.time.LocalDateTime.now()));
+            } catch (com.iodev.practicum.service.ActionException e) {
+                return ResponseEntity.status(e.getStatus()).body(e.getMessage());
+            }
+        }
         student.setStatus(stored);
         studentRepository.save(student);
         return ResponseEntity.ok(new StatusResult(stored, removed));
     }
 
     private void endPlacement(Student student) {
-        Timestamp now = new Timestamp(System.currentTimeMillis());
-        List<StudentDepartmentHistory> open = historyRepository.findByStudentIdAndEndedAtIsNull(student.getId());
-        for (StudentDepartmentHistory entry : open) entry.setEndedAt(now);
-        historyRepository.saveAll(open);
+        placementHistory.end(student, new Timestamp(System.currentTimeMillis()),
+                com.iodev.practicum.service.PlacementHistory.UNASSIGNED);
         student.setDepartment(null);
+    }
+
+    private static String trim(String value) {
+        return value == null ? "" : value.trim();
     }
 
     private static String upper(String value) {
