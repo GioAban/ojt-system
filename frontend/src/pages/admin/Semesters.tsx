@@ -37,6 +37,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { useOnRefresh } from "@/lib/refresh";
 type StatusFilter = "all" | "active" | "archived";
 
 interface ConfirmAction {
@@ -122,6 +123,7 @@ export default function Semesters() {
   useEffect(() => {
     void loadSemesters();
   }, [loadSemesters]);
+  useOnRefresh(() => void loadSemesters());
 
   useEffect(() => {
     if (!notice) return;

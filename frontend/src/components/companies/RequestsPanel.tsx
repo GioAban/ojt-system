@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Check, Inbox, X } from "lucide-react";
 import api from "@/lib/api";
+import { useOnRefresh } from "@/lib/refresh";
 import { getErrorMessage } from "@/lib/errors";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
@@ -116,6 +117,9 @@ export function RequestsPanel({ semesterId, data, loading, onChanged }: Props) {
     setLink(null);
     void loadLink();
   }, [loadLink]);
+
+  // Refresh sa top nav: ang link lang (ang listahan ay galing sa page, na kumukuha na rin ulit)
+  useOnRefresh(() => void loadLink());
 
   const [busyId, setBusyId] = useState<number | null>(null);
   const [approving, setApproving] = useState<CompanyRequestRow | null>(null);

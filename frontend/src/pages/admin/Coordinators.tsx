@@ -43,6 +43,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useOnRefresh } from "@/lib/refresh";
 
 type StatusFilter = "all" | "active" | "archived";
 
@@ -122,6 +123,7 @@ export default function Coordinators() {
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
+  useOnRefresh(() => void loadAll());
 
   useEffect(() => {
     if (!notice) return;

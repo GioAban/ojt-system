@@ -18,6 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import type { SavedReportSummary } from "@/types/reports";
+import { useRefreshKey } from "@/lib/refresh";
 
 const SEARCH_DELAY = 250;
 
@@ -47,6 +48,8 @@ export default function Reports() {
   }, [query]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
+  // Refresh sa top nav: kinukuha ulit; pinapalitan ang listahan sa puwesto (walang skeleton)
+  const refreshKey = useRefreshKey();
 
   useEffect(() => {
     if (semesterId === null) return;
@@ -64,7 +67,7 @@ export default function Reports() {
       }
     })();
     return () => { cancelled = true; };
-  }, [semesterId, type, search, attempt]);
+  }, [semesterId, type, search, attempt, refreshKey]);
 
   async function duplicate(r: SavedReportSummary) {
     setBusy(true);

@@ -7,6 +7,7 @@ import { DashboardLayout } from "@/components/DashboardLayout";
 import ComingSoon from "@/pages/ComingSoon";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StudentSkillsEditor } from "@/components/skills/StudentSkillsEditor";
+import { useRefreshKey } from "@/lib/refresh";
 
 function formatHours(value: number | null) {
   if (value === null || value === undefined) return "—";
@@ -17,6 +18,7 @@ function StudentProfileView() {
   const [profile, setProfile] = useState<StudentProfile | null>(null);
   const [error, setError] = useState("");
 
+  const refreshKey = useRefreshKey();
   useEffect(() => {
     api
       .get<StudentProfile>("/student/profile")
@@ -25,7 +27,7 @@ function StudentProfileView() {
         rememberProfile(res.data);
       })
       .catch((err) => setError(getErrorMessage(err, "Failed to load your profile.")));
-  }, []);
+  }, [refreshKey]);
 
   const rows: [string, string][] = profile
     ? [

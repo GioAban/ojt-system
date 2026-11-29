@@ -57,6 +57,7 @@ import {
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useRefreshKey } from "@/lib/refresh";
 
 type Tab = "instructions" | "work";
 
@@ -373,6 +374,8 @@ export default function RequirementSubmissions({
   } | null>(null);
 
   const key = requirementId ? `${kind}:${requirementId}:${reloadToken}` : "";
+  // Refresh sa top nav: kinukuha ulit nang hindi binabago ang key (walang skeleton)
+  const refreshKey = useRefreshKey();
 
   useEffect(() => {
     if (!requirementId) return;
@@ -425,19 +428,24 @@ export default function RequirementSubmissions({
       })
       .catch((err) => {
         if (!cancelled) {
-          setState({
-            key,
-            data: null,
-            extras: {},
-            error: getErrorMessage(err, "Failed to load the student work."),
-          });
+          setState((prev) =>
+            // Pumalya ang refresh: panatilihin ang nakikitang datos
+            prev && prev.key === key && prev.data !== null
+              ? prev
+              : {
+                  key,
+                  data: null,
+                  extras: {},
+                  error: getErrorMessage(err, "Failed to load the student work."),
+                },
+          );
         }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [kind, requirementId, key]);
+  }, [kind, requirementId, key, refreshKey]);
 
   const current = state && state.key === key ? state : null;
   const loading = key !== "" && current === null;

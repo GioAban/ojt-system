@@ -9,6 +9,7 @@ import { STATE_PILL, formatDue, normType, pendingCount, workState, type WorkStat
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { TabBar, type TabDef } from "@/components/TabBar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useOnRefresh } from "@/lib/refresh";
 
 type MainTab = "INITIAL" | "PRE_DEPLOYMENT" | "POST_DEPLOYMENT";
 type PreTab = "requirement" | "weekly" | "dtr" | "midterm" | "final";
@@ -181,6 +182,7 @@ export default function StudentHome() {
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [load]);
+  useOnRefresh(load);
 
   const status = data?.studentStatus?.trim() || "For Approval";
   const note = STATUS_NOTE[status.toLowerCase()];

@@ -37,6 +37,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useOnRefresh } from "@/lib/refresh";
 
 type StatusFilter = "all" | "active" | "archived";
 
@@ -103,6 +104,7 @@ export default function Colleges() {
   useEffect(() => {
     void loadColleges();
   }, [loadColleges]);
+  useOnRefresh(() => void loadColleges());
 
   useEffect(() => {
     if (!notice) return;

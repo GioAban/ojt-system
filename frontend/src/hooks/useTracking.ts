@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import api from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { useSemester } from "@/contexts/semesterContext";
+import { useRefreshKey } from "@/lib/refresh";
 
 /** Ang semester na napili sa top nav */
 export function useSemesterSelection() {
@@ -28,6 +29,8 @@ export function useSectionData<T>(
     semesterId === null
       ? ""
       : `${path}:${semesterId}:${paramsKey}:${reloadToken}`;
+  // Refresh sa top nav: kinukuha ulit nang hindi binabago ang key (walang skeleton)
+  const refreshKey = useRefreshKey();
 
   useEffect(() => {
     if (semesterId === null) return;
@@ -43,18 +46,23 @@ export function useSectionData<T>(
       })
       .catch((err) => {
         if (!cancelled) {
-          setResult({
-            key,
-            data: null,
-            error: getErrorMessage(err, "Failed to load the data."),
-          });
+          setResult((prev) =>
+            // Pumalya ang refresh: panatilihin ang nakikitang datos
+            prev && prev.key === key && prev.data !== null
+              ? prev
+              : {
+                  key,
+                  data: null,
+                  error: getErrorMessage(err, "Failed to load the data."),
+                },
+          );
         }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [path, semesterId, paramsKey, key]);
+  }, [path, semesterId, paramsKey, key, refreshKey]);
 
   const current = result && result.key === key ? result : null;
 

@@ -6,6 +6,7 @@ import { timeAgo } from "@/lib/requirementUi";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { AnnouncementFileList, type AnnouncementFileItem } from "@/components/announcements/AnnouncementFileList";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useRefreshKey } from "@/lib/refresh";
 
 interface AnnouncementItem {
   id: number;
@@ -21,12 +22,13 @@ export default function StudentAnnouncements() {
   const [items, setItems] = useState<AnnouncementItem[] | null>(null);
   const [error, setError] = useState("");
 
+  const refreshKey = useRefreshKey();
   useEffect(() => {
     api
       .get<AnnouncementItem[]>("/student/announcements")
       .then((res) => setItems(res.data))
       .catch((err) => setError(getErrorMessage(err, "Couldn't load the announcements.")));
-  }, []);
+  }, [refreshKey]);
 
   return (
     <DashboardLayout>
