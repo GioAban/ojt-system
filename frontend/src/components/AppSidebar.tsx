@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { brand } from "@/config/brand";
-import { BrandMark } from "@/components/BrandMark";
+import { BETA, brand } from "@/config/brand";
+import { LogoTile } from "@/components/brand/Logo";
 import { usePendingCompanyRequests } from "@/hooks/usePendingCompanyRequests";
 import { CountBadge } from "@/components/companies/CountBadge";
 import {
@@ -27,8 +27,8 @@ import {
   Book,
   User,
   ClipboardMinus,
-  Archive,
   Tags,
+  ChartColumn,
   GraduationCap,
   Megaphone,
   Building2,
@@ -39,24 +39,16 @@ interface SidebarLink {
   icon: React.ElementType;
   text: string;
   link: string;
-  adminOnly?: boolean;
   /** Ipinapakita ang bilang ng pending na hiling ng students sa tabi ng label */
   showPending?: boolean;
 }
 
 const adminLinks: SidebarLink[] = [
   { icon: LayoutDashboard, text: "Dashboard", link: "/dashboard" },
-  {
-    icon: TrendingUp,
-    text: "Prediction",
-    link: "/admin/employability-prediction",
-  },
   { icon: Calendar, text: "Semester Management", link: "/admin/semesters" },
   { icon: Building, text: "Colleges", link: "/admin/colleges" },
   { icon: Book, text: "Programs", link: "/admin/programs" },
   { icon: User, text: "Coordinators", link: "/admin/coordinators" },
-  { icon: ClipboardMinus, text: "Reports", link: "/admin/reports" },
-  { icon: Archive, text: "Archives", link: "/admin/archives" },
 ];
 
 const coordinatorLinks: SidebarLink[] = [
@@ -74,27 +66,16 @@ const coordinatorLinks: SidebarLink[] = [
     link: "/coordinator/document-requirements",
   },
   { icon: Tags, text: "Tracking", link: "/coordinator/tracking" },
+  { icon: ChartColumn, text: "Analytics", link: "/coordinator/analytics" },
   {
     icon: Megaphone,
     text: "Announcements",
     link: "/coordinator/announcements",
   },
   {
-    icon: TrendingUp,
-    text: "Prediction",
-    link: "/coordinator/employability-prediction",
-  },
-
-  {
     icon: ClipboardMinus,
     text: "Reports",
     link: "/coordinator/reports",
-  },
-  {
-    icon: Archive,
-    text: "Archives",
-    link: "/coordinator/archives",
-    adminOnly: true,
   },
 ];
 
@@ -117,13 +98,8 @@ function getLinksForRole(
   switch (role) {
     case "ADMIN":
       return adminLinks;
-    case "COORDINATOR": {
-      const isAdminCoordinator =
-        localStorage.getItem("coordinatorType") === "ADMIN";
-      return coordinatorLinks.filter(
-        (item) => !item.adminOnly || isAdminCoordinator,
-      );
-    }
+    case "COORDINATOR":
+      return coordinatorLinks;
     case "STUDENT": {
       return getStudentLinks(studentHasCompany);
     }
@@ -168,12 +144,20 @@ export function AppSidebar() {
     <Sidebar>
       <SidebarHeader className="border-b p-4">
         <div className="flex items-center gap-3">
-          <BrandMark className="h-8 w-8 text-xs" />
+          <LogoTile className="h-8 w-8" />
           <div className="min-w-0 leading-tight">
-            <p className="text-sm font-bold tracking-tight">
+            <p className="flex items-center gap-1.5 text-sm font-bold tracking-tight">
               {brand.systemName}
+              {BETA.enabled && (
+                <span
+                  className="rounded-full border border-amber-500/40 bg-amber-500/10 px-1.5 py-px text-[10px] font-semibold uppercase leading-4 tracking-wide text-amber-700 dark:text-amber-300"
+                  title="This system is still being tested."
+                >
+                  {BETA.label}
+                </span>
+              )}
             </p>
-            <p className="text-xs text-muted-foreground">{brand.shortName}</p>
+            <p className="text-xs text-muted-foreground">CITE</p>
           </div>
         </div>
       </SidebarHeader>

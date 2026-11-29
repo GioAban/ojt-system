@@ -14,17 +14,22 @@ export default defineConfig({
       registerType: "prompt",
       injectRegister: false,
       selfDestroying: process.env.VITE_PWA_DISABLED === "true",
-      includeAssets: ["favicon.svg"],
+      includeAssets: ["favicon.svg", "icons/*.png"],
       manifest: {
-        name: "OJT System · Urdaneta City University",
-        short_name: "OJT System",
+        name: "CITE OJT System",
+        short_name: "CITE OJT",
         description: "OJT and practicum management for students and coordinators.",
         start_url: "/",
         scope: "/",
         display: "standalone",
         background_color: "#ffffff",
         theme_color: "#ffffff",
-        icons: [{ src: "/favicon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
+        icons: [
+          { src: "/favicon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
+          { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+          { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+          { src: "/icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+        ],
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2,webmanifest}"],
@@ -33,6 +38,9 @@ export default defineConfig({
         // Hindi kailanman sinasagot ng service worker ang API (maliban sa logo ng college sa ibaba)
         navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,
+        // Sa unang pag-install, agad hawakan ang bukas na page; kung hindi, hindi makukuha offline
+        // ang mga file na nilo-load lang kapag kailangan (hal. ang PDF library)
+        clientsClaim: true,
         runtimeCaching: [
           {
             urlPattern: ({ url, sameOrigin }) => sameOrigin && /^\/api\/public\/colleges\/\d+\/logo$/.test(url.pathname),
