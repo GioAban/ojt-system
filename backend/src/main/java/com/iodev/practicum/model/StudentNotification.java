@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 
 /** Abiso para sa student (hal. na-approve o na-decline ang hiniling na company). */
 @Entity
+@EntityListeners(com.iodev.practicum.service.StatusChangeListener.class)
 @Table(name = "student_notifications")
 public class StudentNotification {
 

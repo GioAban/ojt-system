@@ -5,8 +5,16 @@ import java.sql.Timestamp;
 import java.math.BigDecimal;
 
 @Entity
+@EntityListeners(com.iodev.practicum.service.StatusChangeListener.class)
 @Table(name = "signed_dtrs")
 public class SignedDtr {
+
+    /** Status nang i-load mula sa database; para malaman kung binago ng coordinator (hindi column) */
+    @Transient
+    private String loadedStatus;
+
+    public String loadedStatus() { return loadedStatus; }
+    public void rememberLoadedStatus(String loadedStatus) { this.loadedStatus = loadedStatus; }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

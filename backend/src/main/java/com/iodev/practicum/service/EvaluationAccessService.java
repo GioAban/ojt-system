@@ -101,6 +101,7 @@ public class EvaluationAccessService {
             public void afterCommit() {
                 try {
                     studentNotifier.evaluationOpened(requirement, ids);
+                    StatusEvents.hintStudentsNow(ids);
                 } catch (RuntimeException e) {
                     org.slf4j.LoggerFactory.getLogger(EvaluationAccessService.class)
                             .warn("Couldn't save the evaluation notifications", e);

@@ -6,8 +6,21 @@ import java.sql.Timestamp;
 import java.time.LocalDate;
 
 @Entity
+@EntityListeners(com.iodev.practicum.service.StatusChangeListener.class)
 @Table(name = "students")
 public class Student {
+
+    /** Status at department nang i-load; para malaman kung binago ng coordinator (hindi column) */
+    @Transient
+    private String loadedStatus;
+
+    @Transient
+    private Long loadedDepartmentId;
+
+    public String loadedStatus() { return loadedStatus; }
+    public void rememberLoadedStatus(String loadedStatus) { this.loadedStatus = loadedStatus; }
+    public Long loadedDepartmentId() { return loadedDepartmentId; }
+    public void rememberLoadedDepartmentId(Long loadedDepartmentId) { this.loadedDepartmentId = loadedDepartmentId; }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -60,8 +73,16 @@ public class Student {
     @Column(name = "deployed_date")
     private String deployedDate;
 
+    /** Petsa at oras ng pag-deploy (Manila time). Bago ito, deployed_date lang (petsa) ang mayroon */
+    @Column(name = "deployed_at")
+    private java.time.LocalDateTime deployedAt;
+
     @Column(name = "start_training_date")
     private String startTrainingDate;
+
+    /** Period of training "to": itinatakda ng coordinator (hiwalay sa completed_date) */
+    @Column(name = "end_training_date")
+    private LocalDate endTrainingDate;
 
     @Column(name = "completed_date")
     private String completedDate;
@@ -218,6 +239,12 @@ public class Student {
 
     public String getDeployedDate() { return deployedDate; }
     public void setDeployedDate(String deployedDate) { this.deployedDate = deployedDate; }
+
+    public java.time.LocalDateTime getDeployedAt() { return deployedAt; }
+    public void setDeployedAt(java.time.LocalDateTime deployedAt) { this.deployedAt = deployedAt; }
+
+    public LocalDate getEndTrainingDate() { return endTrainingDate; }
+    public void setEndTrainingDate(LocalDate endTrainingDate) { this.endTrainingDate = endTrainingDate; }
 
     public String getStartTrainingDate() { return startTrainingDate; }
     public void setStartTrainingDate(String startTrainingDate) { this.startTrainingDate = startTrainingDate; }

@@ -57,8 +57,12 @@ public class StudentNotificationsController {
         LocalDateTime since = LocalDateTime.now().minusDays(DAYS);
 
         List<NotificationItem> items = new ArrayList<>();
+        // Mga gawain na may naka-save nang abiso ng status: hindi na idinadagdag ang hinuhang "checked/invalid"
+        java.util.Set<String> statusSaved = new java.util.HashSet<>();
         for (StudentNotification n : feed.findTop50ByStudentIdOrderByCreatedAtDesc(s.getId())) {
             if (n.getCreatedAt().isBefore(since)) continue;
+            String[] typeParts = n.getType() == null ? new String[0] : n.getType().toLowerCase().split(":");
+            if (typeParts.length == 3 && typeParts[0].startsWith("status_")) statusSaved.add(typeParts[1] + "-" + typeParts[2]);
             items.add(new NotificationItem("n" + n.getId(), n.getType(), n.getTitle(), n.getMessage(),
                     n.getCreatedAt().toString(), n.getCreatedAt().isAfter(lastSeen), linkFor(n)));
         }
@@ -75,7 +79,7 @@ public class StudentNotificationsController {
                         "Your coordinator added this." + due, created.toString(), created.isAfter(lastSeen), link));
             }
             LocalDateTime updated = toLocal(r.updatedAt());
-            if (updated != null && updated.isAfter(since)) {
+            if (updated != null && updated.isAfter(since) && !statusSaved.contains(r.scope() + "-" + r.id())) {
                 if ("CHECKED".equals(r.statusKey())) {
                     items.add(new NotificationItem("checked-" + r.scope() + "-" + r.id(), "checked",
                             r.title() + " was checked", "Your coordinator checked your work.",
@@ -118,11 +122,13 @@ public class StudentNotificationsController {
     /** Ang type ng comment at ng nabuksang evaluation ay "<uri>:<scope>:<refId>", kaya alam kung saan dadalhin ang student */
     private static String linkFor(StudentNotification n) {
         String type = n.getType() == null ? "" : n.getType().toLowerCase();
-        if (type.startsWith("comment:") || type.startsWith("evaluation_open:")) {
+        if (type.startsWith("comment:") || type.startsWith("evaluation_open:") || type.startsWith("status_")) {
             String[] parts = type.split(":");
             if (parts.length == 3) return "/student/work/" + parts[1] + "/" + parts[2];
             return "/student/home";
         }
+        if (type.equals("company_assigned")) return "/student/company";
+        if (type.equals("approved")) return "/student/companies";
         return type.contains("company") || type.contains("request") ? "/student/companies" : null;
     }
 

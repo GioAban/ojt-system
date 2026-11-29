@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 
 /** Abiso para sa coordinator (hal. nag-turn in o nag-comment ang student). */
 @Entity
+@EntityListeners(com.iodev.practicum.service.StatusChangeListener.class)
 @Table(name = "coordinator_notifications",
         indexes = @Index(name = "idx_coord_notif_lookup", columnList = "coordinator_id,created_at"))
 public class CoordinatorNotification {
