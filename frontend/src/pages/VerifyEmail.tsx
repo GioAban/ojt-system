@@ -16,6 +16,7 @@ type Result =
   | "already_verified"
   | "replaced"
   | "expired"
+  | "manual"
   | "invalid";
 
 interface VerifyResponse {
@@ -102,6 +103,16 @@ export default function VerifyEmail() {
           <p>
             Thanks{name}! Your coordinator will now check your details and approve your account. We'll email you when
             it's ready.
+          </p>
+          <p className="text-xs">You can close this page.</p>
+        </StatusBlock>
+      )}
+
+      {phase === "manual" && (
+        <StatusBlock icon={<Hourglass className="h-7 w-7" />} title="No need for this link">
+          <p>
+            Thanks{name}! Your coordinator now verifies registrations themselves, so you don't need this link. Please wait
+            for them to verify you. We'll email you when your account is ready.
           </p>
           <p className="text-xs">You can close this page.</p>
         </StatusBlock>

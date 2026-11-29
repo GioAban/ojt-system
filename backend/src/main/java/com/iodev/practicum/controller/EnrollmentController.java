@@ -57,6 +57,7 @@ public class EnrollmentController {
     @Autowired private PrivacySettings privacySettings;
     @Autowired private RegistrationEmailService registrationEmails;
     @Autowired private EmailTokenService emailTokens;
+    @Autowired private com.iodev.practicum.service.CoordinatorNotifier notifier;
 
     /** Status ng link at detalye (college, program, semester, coordinator, course) para sa registration page */
     @GetMapping("/info")
@@ -80,6 +81,8 @@ public class EnrollmentController {
         out.put("course", courseFor(coordinator));
         out.put("semester", semesterLabel(link.getSemester()));
         out.put("coordinator", coordinator.getUser() == null ? "" : nz(coordinator.getUser().getFullname()));
+        // email = link sa email; manual = ang coordinator ang magve-verify (walang email)
+        out.put("verification", coordinator.isManualVerification() ? "manual" : "email");
         return ResponseEntity.ok(out);
     }
 
@@ -172,9 +175,16 @@ public class EnrollmentController {
 
         // Link sa email (sa background, pagkatapos ng commit). Kapag lampas sa hangganan ng address na ito,
         // walang ipinapadala pero pareho pa rin ang sagot. Ang abiso sa coordinator ay kapag na-verify na ang email.
-        registrationEmails.sendVerification(reg);
+        // Kapag mano-mano ang paraan ng coordinator, walang email: siya ang magve-verify.
+        boolean manual = coordinator.isManualVerification();
+        if (manual) {
+            notifier.toCoordinator(coordinator.getId(), "registration", "Waiting for you to verify: " + last + ", " + first,
+                    number + " registered and is waiting for you to verify them.", "/coordinator/students?tab=registrations");
+        } else {
+            registrationEmails.sendVerification(reg);
+        }
 
-        return ResponseEntity.ok(Map.of("state", "submitted"));
+        return ResponseEntity.ok(Map.of("state", "submitted", "verification", manual ? "manual" : "email"));
     }
 
     // ---------------------------------------------------------------------

@@ -1,11 +1,17 @@
 package com.iodev.practicum.controller;
 
 import com.iodev.practicum.dto.RegistrationDtos.BulkIds;
+import com.iodev.practicum.dto.RegistrationDtos.BulkItem;
+import com.iodev.practicum.dto.RegistrationDtos.BulkRejectRequest;
 import com.iodev.practicum.dto.RegistrationDtos.BulkResult;
+import com.iodev.practicum.dto.RegistrationDtos.ManualVerifyResult;
 import com.iodev.practicum.dto.RegistrationDtos.RegistrationEdit;
+import com.iodev.practicum.dto.RegistrationDtos.RegistrationPage;
 import com.iodev.practicum.dto.RegistrationDtos.RegistrationRow;
 import com.iodev.practicum.dto.RegistrationDtos.RejectRequest;
 import com.iodev.practicum.dto.RegistrationDtos.ResendResult;
+import com.iodev.practicum.mail.MailService;
+import com.iodev.practicum.mail.MailTemplates;
 import com.iodev.practicum.model.Coordinator;
 import com.iodev.practicum.model.EmailToken;
 import com.iodev.practicum.model.Student;
@@ -19,26 +25,56 @@ import com.iodev.practicum.service.EmailTokenService;
 import com.iodev.practicum.service.RegistrationEmailService;
 import com.iodev.practicum.service.RegistrationService;
 import com.iodev.practicum.service.StudentProfileService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 
 /**
- * Registrations ng coordinator: listahan (lahat ng status), pagwawasto, resend ng link, verify (isa o marami)
- * ng naghihintay ng approval, reject, at revoke ng account na nagawa na.
+ * Registrations ng coordinator: listahan (lahat ng status, o isang pahina na may hinahanap), pagwawasto, resend
+ * ng link, mano-manong verify ng email (isa o marami), approve (isa o marami), reject (isa o marami), at revoke.
+ * Ang bulk ay may sagot para sa bawat id at sariling transaction bawat isa: walang nilalaktawan nang tahimik.
  */
 @RestController
 @RequestMapping("/api/coordinator/student-management/registrations")
 public class RegistrationController {
+
+    private static final Logger log = LoggerFactory.getLogger(RegistrationController.class);
+
+    private static final int BULK_MAX = 500;
+    /** Gaano katagal hinihintay ang "account ready" na email bago sabihing hindi ito naipadala */
+    private static final long MAIL_WAIT_SECONDS = 15;
+    private static final String SOMETHING_WRONG = "Something went wrong. Please try again.";
+
+    /** Mga grupo ng tab at ang mga status nila */
+    private static final Map<String, List<String>> GROUPS = new LinkedHashMap<>();
+    static {
+        GROUPS.put("EMAIL", List.of(StudentRegistration.EMAIL_PENDING));
+        GROUPS.put("APPROVAL", List.of(StudentRegistration.PENDING));
+        GROUPS.put("CREATED", List.of(StudentRegistration.VERIFIED));
+        GROUPS.put("CLOSED", List.of(StudentRegistration.REJECTED, StudentRegistration.REVOKED));
+    }
 
     @Autowired private CoordinatorRepository coordinatorRepository;
     @Autowired private StudentRegistrationRepository registrations;
@@ -48,6 +84,8 @@ public class RegistrationController {
     @Autowired private EmailTokenService emailTokens;
     @Autowired private EmailTokenRepository tokenRepository;
     @Autowired private StudentManagementRepository students;
+    @Autowired private MailService mail;
+    @Autowired private PlatformTransactionManager transactionManager;
 
     @GetMapping
     @Transactional(readOnly = true)
@@ -60,6 +98,43 @@ public class RegistrationController {
         List<RegistrationRow> rows = new ArrayList<>();
         for (StudentRegistration r : all) rows.add(toRow(r, sent.get(r.getId())));
         return ResponseEntity.ok(rows);
+    }
+
+    /**
+     * Isang pahina ng isang grupo (EMAIL, APPROVAL, CREATED, CLOSED), may hinahanap, at ang bilang kada grupo
+     * para sa mga chip. Ang naghihintay ay pinakaluma ang una (pila); ang tapos na ay pinakabago ang una.
+     */
+    @GetMapping("/page")
+    @Transactional(readOnly = true)
+    public ResponseEntity<?> page(@RequestParam Long semesterId,
+                                  @RequestParam(defaultValue = "APPROVAL") String group,
+                                  @RequestParam(required = false) String q,
+                                  @RequestParam(defaultValue = "0") int page,
+                                  @RequestParam(defaultValue = "25") int size,
+                                  Authentication authentication) {
+        Coordinator coordinator = current(authentication);
+        if (coordinator == null) return noProfile();
+        String key = group == null ? "APPROVAL" : group.trim().toUpperCase(Locale.ROOT);
+        List<String> statuses = GROUPS.get(key);
+        if (statuses == null) return ResponseEntity.badRequest().body("Unknown group.");
+        int pageSize = size == 10 || size == 25 || size == 50 ? size : 25;
+        Sort.Direction dir = key.equals("CREATED") || key.equals("CLOSED") ? Sort.Direction.DESC : Sort.Direction.ASC;
+        Sort sort = Sort.by(dir, "createdAt").and(Sort.by(dir, "id"));
+        String like = like(q);
+
+        Page<StudentRegistration> result = registrations.search(coordinator.getId(), semesterId, statuses, like,
+                PageRequest.of(Math.max(0, page), pageSize, sort));
+        // Lumampas ang pahina (hal. na-approve ang huling row ng huling pahina): ibalik ang huling may laman
+        if (result.getContent().isEmpty() && result.getTotalElements() > 0 && page > 0) {
+            int last = (int) ((result.getTotalElements() - 1) / pageSize);
+            result = registrations.search(coordinator.getId(), semesterId, statuses, like,
+                    PageRequest.of(last, pageSize, sort));
+        }
+        Map<Long, LocalDateTime> sent = lastLinkSent(result.getContent());
+        List<RegistrationRow> rows = new ArrayList<>();
+        for (StudentRegistration r : result.getContent()) rows.add(toRow(r, sent.get(r.getId())));
+        return ResponseEntity.ok(new RegistrationPage(rows, result.getTotalElements(), result.getNumber(), pageSize,
+                counts(coordinator.getId(), semesterId)));
     }
 
     /** Ayusin ang typo. Ang hindi pa tapos lang (hindi pa verified ang email, o hinihintay ang approval). */
@@ -110,6 +185,7 @@ public class RegistrationController {
         if (emailChanged) {
             // Ang lumang link (sa maling address) ay hindi na gagana; bagong link sa tamang address
             emailTokens.closeAll(EmailToken.REGISTRATION, r.getId(), EmailToken.VERIFY_REGISTRATION);
+            // Sa mano-manong paraan ay walang ipinapadala (sendVerification mismo ang tumatanggi)
             registrationEmails.sendVerification(r);
         }
         return ResponseEntity.ok(row(r));
@@ -126,10 +202,72 @@ public class RegistrationController {
         if (!StudentRegistration.EMAIL_PENDING.equals(r.getStatus())) {
             return ResponseEntity.status(409).body("This student already verified their email.");
         }
+        // Iisang paraan: kapag mano-mano, walang link na ipinapadala
+        if (coordinator.isManualVerification()) {
+            return ResponseEntity.status(409).body(RegistrationEmailService.MANUAL_MODE);
+        }
         boolean sent = registrationEmails.sendVerification(r);
         return ResponseEntity.ok(new ResendResult(sent, sent
                 ? "We sent a new link to " + r.getEmail() + "."
                 : "A link was sent to this email recently. Please wait a minute, or try again tomorrow if it was sent many times today."));
+    }
+
+    /**
+     * Mano-manong pag-verify ng email (hindi natanggap ng student ang link). Parehong katapusan ng pag-click
+     * sa link. Kapag nagawa ang account, pinapadalhan ang student ng "Your account is ready"; kapag pumalya
+     * ang email, nananatili ang verify at sinasabi lang sa coordinator.
+     */
+    @PostMapping("/{id}/verify-email")
+    public ResponseEntity<?> verifyEmail(@PathVariable Long id, Authentication authentication) {
+        Coordinator coordinator = current(authentication);
+        if (coordinator == null) return noProfile();
+        RegistrationEmailService.ManualResult m;
+        try {
+            m = registrationEmails.verifyManually(id, coordinator);
+        } catch (ActionException ex) {
+            return ex.toResponse();
+        }
+        Boolean emailSent = "created".equals(m.result()) ? waitFor(List.of(accountReady(m))).getFirst() : null;
+        StudentRegistration r = registrations.findById(m.registrationId()).orElse(null);
+        return ResponseEntity.ok(new ManualVerifyResult(r == null ? null : row(r), m.result(), emailSent,
+                manualMessage(m.result(), emailSent)));
+    }
+
+    /** Mano-manong verify ng mga pinili (Awaiting email). Bawat id ay may sagot; sariling transaction bawat isa. */
+    @PostMapping("/bulk-verify-email")
+    public ResponseEntity<?> bulkVerifyEmail(@RequestBody(required = false) BulkIds body, Authentication authentication) {
+        Coordinator coordinator = current(authentication);
+        if (coordinator == null) return noProfile();
+        List<Long> raw = body == null ? null : body.ids();
+        List<Long> ids = cleanIds(raw);
+        List<BulkItem> results = new ArrayList<>();
+        List<Integer> mailRows = new ArrayList<>();
+        List<CompletableFuture<Boolean>> mails = new ArrayList<>();
+        for (Long id : ids) {
+            StudentRegistration before = registrations.findById(id).orElse(null);
+            String name = before != null && before.getCoordinator().getId().equals(coordinator.getId())
+                    ? nameOf(before) : null;
+            try {
+                // verifyManually ay @Transactional: sariling transaction bawat id
+                RegistrationEmailService.ManualResult m = registrationEmails.verifyManually(id, coordinator);
+                if ("created".equals(m.result())) {
+                    mailRows.add(results.size());
+                    mails.add(accountReady(m));
+                }
+                results.add(new BulkItem(id, name, true, statusFor(m.result()), resultNote(m.result()), null));
+            } catch (ActionException ex) {
+                results.add(new BulkItem(id, name, false, null, ex.getMessage(), null));
+            } catch (RuntimeException ex) {
+                log.warn("Manual verify failed for registration {}", id, ex);
+                results.add(new BulkItem(id, name, false, null, SOMETHING_WRONG, null));
+            }
+        }
+        List<Boolean> sent = waitFor(mails);
+        for (int i = 0; i < mailRows.size(); i++) {
+            BulkItem b = results.get(mailRows.get(i));
+            results.set(mailRows.get(i), new BulkItem(b.id(), b.name(), b.ok(), b.status(), b.reason(), sent.get(i)));
+        }
+        return ResponseEntity.ok(summary(results, raw));
     }
 
     /** Alisin ang access ng account na nagawa na; naka-archive ang student at sinasabihan sa email */
@@ -168,28 +306,15 @@ public class RegistrationController {
         return ResponseEntity.ok(row(r));
     }
 
-    /** I-verify ang mga pinili; ang may problema (hal. kaparehong ID) ay nilalaktawan */
+    /** I-approve ang mga pinili (Needs approval). Bawat id ay may sagot; sariling transaction bawat isa. */
     @PostMapping("/bulk-verify")
-    @Transactional
-    public ResponseEntity<?> bulkVerify(@RequestBody BulkIds body, Authentication authentication) {
+    public ResponseEntity<?> bulkVerify(@RequestBody(required = false) BulkIds body, Authentication authentication) {
         Coordinator coordinator = current(authentication);
         if (coordinator == null) return noProfile();
-        int done = 0, skipped = 0;
-        List<String> problems = new ArrayList<>();
-        if (body != null && body.ids() != null) {
-            for (Long id : body.ids().stream().filter(Objects::nonNull).distinct().limit(500).toList()) {
-                StudentRegistration r = own(id, coordinator);
-                if (r == null) continue;
-                try {
-                    registrationService.verify(r);
-                    done++;
-                } catch (ActionException ex) {
-                    skipped++;
-                    problems.add(r.getLastname() + ", " + r.getFirstname() + ": " + ex.getMessage());
-                }
-            }
-        }
-        return ResponseEntity.ok(new BulkResult(done, skipped, problems));
+        return ResponseEntity.ok(bulk(body == null ? null : body.ids(), coordinator, r -> {
+            registrationService.verify(r);
+            return r.getStatus();
+        }));
     }
 
     @PostMapping("/{id}/reject")
@@ -208,7 +333,162 @@ public class RegistrationController {
         return ResponseEntity.ok(row(r));
     }
 
+    /** I-reject ang mga pinili (Awaiting email o Needs approval), iisang dahilan. Bawat id ay may sagot. */
+    @PostMapping("/bulk-reject")
+    public ResponseEntity<?> bulkReject(@RequestBody(required = false) BulkRejectRequest body,
+                                        Authentication authentication) {
+        Coordinator coordinator = current(authentication);
+        if (coordinator == null) return noProfile();
+        String reason = body == null ? null : body.reason();
+        return ResponseEntity.ok(bulk(body == null ? null : body.ids(), coordinator, r -> {
+            registrationService.reject(r, reason);
+            return r.getStatus();
+        }));
+    }
+
     // ---------------------------------------------------------------------
+
+    /**
+     * Ginagawa ang action sa bawat id, sariling transaction bawat isa (ang pagkabigo ng isa ay hindi
+     * nagbabalik sa mga nagawa na). Ang hindi kanya o wala na ay "Registration not found."
+     */
+    private BulkResult bulk(List<Long> raw, Coordinator coordinator, Function<StudentRegistration, String> action) {
+        TransactionTemplate tx = new TransactionTemplate(transactionManager);
+        tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        List<BulkItem> results = new ArrayList<>();
+        for (Long id : cleanIds(raw)) {
+            BulkItem item;
+            try {
+                item = tx.execute(status -> {
+                    StudentRegistration r = registrations.findForUpdate(id).orElse(null);
+                    if (r == null || !r.getCoordinator().getId().equals(coordinator.getId())) {
+                        return new BulkItem(id, null, false, null, "Registration not found.", null);
+                    }
+                    String name = nameOf(r);
+                    try {
+                        return new BulkItem(id, name, true, action.apply(r), null, null);
+                    } catch (ActionException ex) {
+                        status.setRollbackOnly();
+                        return new BulkItem(id, name, false, null, ex.getMessage(), null);
+                    }
+                });
+            } catch (RuntimeException ex) {
+                log.warn("Bulk action failed for registration {}", id, ex);
+                item = new BulkItem(id, null, false, null, SOMETHING_WRONG, null);
+            }
+            results.add(item);
+        }
+        return summary(results, raw);
+    }
+
+    /** Walang null, walang ulit, hanggang BULK_MAX */
+    private static List<Long> cleanIds(List<Long> raw) {
+        if (raw == null) return List.of();
+        return raw.stream().filter(Objects::nonNull).distinct().limit(BULK_MAX).toList();
+    }
+
+    private static BulkResult summary(List<BulkItem> results, List<Long> raw) {
+        List<BulkItem> all = new ArrayList<>(results);
+        long distinct = raw == null ? 0 : raw.stream().filter(Objects::nonNull).distinct().count();
+        if (distinct > results.size()) {
+            // Hindi tahimik: sinasabi kung ilan ang lampas sa hangganan
+            all.add(new BulkItem(null, null, false, null,
+                    (distinct - results.size()) + " more were not processed (max " + BULK_MAX + " at a time).", null));
+        }
+        int done = 0, skipped = 0, emailsNotSent = 0;
+        List<String> problems = new ArrayList<>();
+        for (BulkItem b : all) {
+            if (b.ok()) {
+                done++;
+            } else {
+                skipped++;
+                problems.add(b.name() == null ? b.reason() : b.name() + ": " + b.reason());
+            }
+            if (Boolean.FALSE.equals(b.emailSent())) emailsNotSent++;
+        }
+        return new BulkResult(done, skipped, problems, all, emailsNotSent);
+    }
+
+    /** "Your account is ready" sa student pagkatapos ng mano-manong verify (pagkatapos ng commit) */
+    private CompletableFuture<Boolean> accountReady(RegistrationEmailService.ManualResult m) {
+        try {
+            return mail.sendTracked(m.emailTo(),
+                    MailTemplates.accountReady(m.college(), m.firstName(), mail.webUrl("/login")));
+        } catch (RuntimeException e) {
+            log.warn("Couldn't queue the account-ready email for registration {}", m.registrationId(), e);
+            return CompletableFuture.completedFuture(false);
+        }
+    }
+
+    /** Hinihintay ang mga email (may hangganan); ang pumalya o hindi natapos ay false. Hindi nagbabato. */
+    private static List<Boolean> waitFor(List<CompletableFuture<Boolean>> mails) {
+        List<Boolean> out = new ArrayList<>();
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(MAIL_WAIT_SECONDS);
+        for (CompletableFuture<Boolean> f : mails) {
+            try {
+                long left = Math.max(0, deadline - System.nanoTime());
+                out.add(Boolean.TRUE.equals(f.get(left, TimeUnit.NANOSECONDS)));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                out.add(false);
+            } catch (Exception e) {
+                out.add(false);
+            }
+        }
+        return out;
+    }
+
+    private static String statusFor(String result) {
+        return "created".equals(result) ? StudentRegistration.VERIFIED : StudentRegistration.PENDING;
+    }
+
+    /** Maikling paliwanag kapag hindi nagawa agad ang account */
+    private static String resultNote(String result) {
+        return switch (result) {
+            case "awaiting_approval" -> "Moved to Needs approval.";
+            case "taken" -> "Moved to Needs approval: the Student ID is already used. Fix it or reject.";
+            default -> null;
+        };
+    }
+
+    private static String manualMessage(String result, Boolean emailSent) {
+        return switch (result) {
+            case "created" -> Boolean.FALSE.equals(emailSent)
+                    ? "Email verified and the account was created, but we couldn't send the \"account ready\" email. "
+                            + "Let the student know they can log in."
+                    : "Email verified. The account was created and we emailed the student.";
+            case "awaiting_approval" -> "Email verified. The registration is now in Needs approval.";
+            case "taken" -> "Email verified, but the Student ID is already used. It's now in Needs approval: fix it or reject.";
+            default -> "Email verified.";
+        };
+    }
+
+    private static String nameOf(StudentRegistration r) {
+        return r.getLastname() + ", " + r.getFirstname();
+    }
+
+    /** Bilang kada grupo ng tab */
+    private Map<String, Long> counts(Long coordinatorId, Long semesterId) {
+        Map<String, Long> out = new LinkedHashMap<>();
+        GROUPS.keySet().forEach(k -> out.put(k, 0L));
+        for (Object[] row : registrations.countByStatus(coordinatorId, semesterId)) {
+            String status = (String) row[0];
+            long n = ((Number) row[1]).longValue();
+            GROUPS.forEach((k, statuses) -> {
+                if (statuses.contains(status)) out.merge(k, n, Long::sum);
+            });
+        }
+        return out;
+    }
+
+    /** "%cruz%" (lowercase; inaalis ang % _ \ galing sa user); null kapag walang hinahanap */
+    static String like(String q) {
+        if (q == null) return null;
+        String v = q.trim().toLowerCase(Locale.ROOT).replaceAll("[%_\\\\]", "").replaceAll("\\s+", " ");
+        if (v.isEmpty()) return null;
+        if (v.length() > 100) v = v.substring(0, 100);
+        return "%" + v + "%";
+    }
 
     /** Ang registration kung pag-aari ng coordinator na ito; null kung hindi */
     private StudentRegistration own(Long id, Coordinator coordinator) {
@@ -229,7 +509,8 @@ public class RegistrationController {
                 r.getDecidedAt() == null ? null : r.getDecidedAt().toString(),
                 r.getEmailVerifiedAt() != null,
                 linkSentAt == null ? null : linkSentAt.toString(),
-                r.getStudentId());
+                r.getStudentId(),
+                r.getManuallyVerifiedAt() == null ? null : r.getManuallyVerifiedAt().toString());
     }
 
     private Map<Long, LocalDateTime> lastLinkSent(List<StudentRegistration> list) {

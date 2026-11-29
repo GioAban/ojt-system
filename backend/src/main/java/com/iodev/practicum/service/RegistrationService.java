@@ -255,9 +255,15 @@ public class RegistrationService {
     public static final String VERIFY_EMAIL_FIRST =
             "Please verify your email first. Open the link we sent to your email to finish registering.";
 
+    /** Mensahe sa login kapag mano-mano ang pag-verify at hindi pa ito nagagawa ng coordinator */
+    public static final String WAITING_FOR_COORDINATOR =
+            "Your registration is waiting for your coordinator to verify you. Please check again later.";
+
     /** Ang mensaheng ipinapakita sa login kapag hindi pa verified o na-reject */
     public static String loginMessage(StudentRegistration r) {
         if (StudentRegistration.EMAIL_PENDING.equals(r.getStatus())) {
+            // Mano-mano ang pag-verify ng coordinator: walang link na bubuksan (at walang Resend sa login)
+            if (r.getCoordinator() != null && r.getCoordinator().isManualVerification()) return WAITING_FOR_COORDINATOR;
             return VERIFY_EMAIL_FIRST;
         }
         if (StudentRegistration.PENDING.equals(r.getStatus())) {

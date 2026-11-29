@@ -16,6 +16,8 @@ interface Props {
   state: EnrollmentLinkState | null;
   failed: boolean;
   onChange: (state: EnrollmentLinkState) => void;
+  /** Mano-mano ang pag-verify (Settings): walang hiwalay na approval, ang coordinator na mismo ang tumitingin */
+  manualVerification?: boolean;
 }
 
 function todayIso() {
@@ -26,16 +28,18 @@ function todayIso() {
 }
 
 /** "Also require my approval": switch na may maikling paliwanag */
-function ApprovalSwitch({ checked, disabled, onChange }: { checked: boolean; disabled: boolean; onChange: (on: boolean) => void }) {
+function ApprovalSwitch({ checked, disabled, manual, onChange }: { checked: boolean; disabled: boolean; manual?: boolean; onChange: (on: boolean) => void }) {
   return (
     <div className="flex items-start gap-3 rounded-lg border bg-muted/30 p-3">
       <div className="min-w-0 flex-1">
         <p id="approval-switch-label" className="text-sm font-medium">Also require my approval</p>
         <p id="approval-switch-hint" className="mt-0.5 text-xs text-muted-foreground">
-          {checked
-            ? "On: after a student verifies their email, you approve the account in Needs approval."
-            : "Off: the account is created as soon as the student verifies their email. You can still revoke it."}{" "}
-          Turning this on is recommended when the link is shared in public groups.
+          {manual
+            ? "Not needed: you verify each student yourself (Settings → Student registration)."
+            : <>{checked
+              ? "On: after a student verifies their email, you approve the account in Needs approval."
+              : "Off: the account is created as soon as the student verifies their email. You can still revoke it."}{" "}
+              Turning this on is recommended when the link is shared in public groups.</>}
         </p>
       </div>
       <button
@@ -66,7 +70,7 @@ function ApprovalSwitch({ checked, disabled, onChange }: { checked: boolean; dis
 }
 
 /** Registration link at QR ng coordinator para sa semester na ito: bukas/sarado, due date, at bilang ng nag-register */
-export function EnrollmentLinkCard({ semesterId, state, failed, onChange }: Props) {
+export function EnrollmentLinkCard({ semesterId, state, failed, onChange, manualVerification = false }: Props) {
   const [dueDate, setDueDate] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [confirmRegen, setConfirmRegen] = useState(false);
@@ -232,8 +236,9 @@ export function EnrollmentLinkCard({ semesterId, state, failed, onChange }: Prop
           </div>
 
           <ApprovalSwitch
-            checked={state.requireApproval}
-            disabled={saving}
+            checked={state.requireApproval && !manualVerification}
+            disabled={saving || manualVerification}
+            manual={manualVerification}
             onChange={(on) =>
               void save(
                 { requireApproval: on },
@@ -246,7 +251,7 @@ export function EnrollmentLinkCard({ semesterId, state, failed, onChange }: Prop
 
           <dl className="grid grid-cols-3 gap-2 text-center">
             {[
-              { label: "Awaiting email", value: state.awaitingEmail ?? 0, tone: "" },
+              { label: manualVerification ? "To verify" : "Awaiting email", value: state.awaitingEmail ?? 0, tone: "" },
               { label: "Needs approval", value: state.pending, tone: state.pending > 0 ? "text-amber-600 dark:text-amber-400" : "" },
               { label: "Accounts", value: state.verified, tone: "" },
             ].map((c) => (

@@ -1,6 +1,8 @@
 package com.iodev.practicum.repository;
 
 import com.iodev.practicum.model.StudentRegistration;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Lock;
@@ -57,16 +59,47 @@ public interface StudentRegistrationRepository extends JpaRepository<StudentRegi
     @Query("select r from StudentRegistration r where r.id = :id")
     Optional<StudentRegistration> findForUpdate(@Param("id") Long id);
 
-    /** Binubura ang hindi na-verify na registration na mas luma sa :cutoff (7 araw) */
+    /**
+     * Binubura ang hindi na-verify na registration na mas luma sa :cutoff (7 araw). Hindi kasama ang mga coordinator
+     * na mano-manong nagve-verify (sila ang nagre-reject), at ang kakalipat lang sa email: binibigyan ng bagong 7 araw.
+     */
     @Modifying
-    @Query("delete from StudentRegistration r where r.status = 'EMAIL_PENDING' and r.createdAt < :cutoff")
+    @Query("delete from StudentRegistration r where r.status = 'EMAIL_PENDING' and r.createdAt < :cutoff "
+            + "and r.coordinator.id in (select c.id from Coordinator c where "
+            + "(c.registrationVerification is null or c.registrationVerification <> 'MANUAL') "
+            + "and (c.registrationVerificationChangedAt is null or c.registrationVerificationChangedAt < :cutoff))")
     int deleteUnverifiedBefore(@Param("cutoff") LocalDateTime cutoff);
+
+    /** Lahat ng naghihintay pa (EMAIL_PENDING) ng coordinator, sa lahat ng semester; para sa pagpalit ng paraan */
+    @Query("select r from StudentRegistration r where r.coordinator.id = :coordinatorId "
+            + "and r.status = 'EMAIL_PENDING' order by r.createdAt")
+    List<StudentRegistration> findWaitingFor(@Param("coordinatorId") Long coordinatorId);
 
     /** Para sa login: ang pinakabagong hindi pa tapos o rejected na may ganitong email o Student ID */
     @Query("select r from StudentRegistration r where r.status in ('EMAIL_PENDING', 'PENDING', 'REJECTED') "
             + "and (lower(r.email) = lower(:identifier) or lower(r.studentNumber) = lower(:identifier)) "
             + "order by r.createdAt desc")
     List<StudentRegistration> findForLogin(@Param("identifier") String identifier);
+
+    /**
+     * Isang pahina ng registrations ayon sa status at hinahanap (pangalan, Student ID, email, course/section).
+     * Ang :q ay naka-lowercase na at may % sa magkabilang dulo; null = walang hinahanap. Ang order ay sa Pageable.
+     */
+    @Query(value = "select r from StudentRegistration r where r.coordinator.id = :coordinatorId "
+            + "and r.semester.id = :semesterId and r.status in :statuses and (:q is null "
+            + "or lower(r.lastname) like :q or lower(r.firstname) like :q "
+            + "or lower(concat(r.lastname, ', ', r.firstname)) like :q "
+            + "or lower(concat(r.firstname, ' ', r.lastname)) like :q "
+            + "or lower(r.studentNumber) like :q or lower(r.email) like :q or lower(r.course) like :q)",
+            countQuery = "select count(r) from StudentRegistration r where r.coordinator.id = :coordinatorId "
+            + "and r.semester.id = :semesterId and r.status in :statuses and (:q is null "
+            + "or lower(r.lastname) like :q or lower(r.firstname) like :q "
+            + "or lower(concat(r.lastname, ', ', r.firstname)) like :q "
+            + "or lower(concat(r.firstname, ' ', r.lastname)) like :q "
+            + "or lower(r.studentNumber) like :q or lower(r.email) like :q or lower(r.course) like :q)")
+    Page<StudentRegistration> search(@Param("coordinatorId") Long coordinatorId, @Param("semesterId") Long semesterId,
+                                     @Param("statuses") List<String> statuses, @Param("q") String q,
+                                     Pageable pageable);
 
     @Query("select r.status, count(r) from StudentRegistration r "
             + "where r.coordinator.id = :coordinatorId and r.semester.id = :semesterId group by r.status")
