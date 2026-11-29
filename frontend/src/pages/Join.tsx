@@ -1,7 +1,10 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { Eye, EyeOff, LinkIcon, ShieldCheck } from "lucide-react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import axios from "axios";
+import { BadgeCheck, Eye, EyeOff, LinkIcon, ShieldCheck } from "lucide-react";
 import api from "@/lib/api";
+import { startSession, type AuthData } from "@/lib/authSession";
+import { GoogleButton } from "@/components/auth/GoogleButton";
 import { getErrorMessage, getFieldErrors } from "@/lib/errors";
 import { GENDERS, YEARS, validEmail, validNumber } from "@/lib/students";
 import { tidyInitial, tidyName } from "@/lib/names";
@@ -11,7 +14,14 @@ import { Button } from "@/components/ui/button";
 import { CheckEmailPanel } from "@/components/join/CheckEmailPanel";
 import { WaitingPanel } from "@/components/join/WaitingPanel";
 import { PrivacySheet } from "@/components/privacy/PrivacySheet";
-import { DRAFT_MINUTES, clearJoinDraft, loadJoinDraft, saveJoinDraft } from "@/lib/joinDraft";
+import {
+  DRAFT_MINUTES,
+  clearJoinDraft,
+  draftGoogleExpired,
+  loadJoinDraft,
+  saveJoinDraft,
+  type JoinGoogle,
+} from "@/lib/joinDraft";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { RequiredMark } from "@/components/ui/label";
@@ -46,6 +56,8 @@ interface Form {
   privacyAccepted: boolean;
   /** Honeypot: nakatago sa tao; kapag may laman, bot ito */
   website: string;
+  /** Galing sa "Continue with Google": verified na email, walang password (Batch 10) */
+  google: JoinGoogle | null;
 }
 
 type Errors = Partial<Record<keyof Form, string>>;
@@ -62,7 +74,10 @@ const EMPTY: Form = {
   confirmPassword: "",
   privacyAccepted: false,
   website: "",
+  google: null,
 };
+
+const TAP_AGAIN = "Your Google sign-in expired. Tap Continue with Google again.";
 
 function formatDue(iso: string) {
   const d = new Date(`${iso}T00:00:00`);
@@ -80,6 +95,9 @@ function validate(f: Form): Errors {
   if (!f.firstname.trim()) e.firstname = "First name is required.";
   if (!f.year) e.year = "Year is required.";
   if (!f.gender) e.gender = "Choose your sex at birth.";
+  if (!f.privacyAccepted) e.privacyAccepted = "Please read and accept the Privacy Notice.";
+  // Google: verified na ang email at walang password
+  if (f.google) return e;
   const m = validEmail(f.email);
   if (m) e.email = m;
   if (f.password.length < 8) e.password = "Password must be at least 8 characters.";
@@ -87,7 +105,6 @@ function validate(f: Form): Errors {
   else if (f.password.trim().toLowerCase() === f.studentNumber.trim().toLowerCase())
     e.password = "Don't use your Student ID as your password.";
   if (!e.password && f.confirmPassword !== f.password) e.confirmPassword = "Passwords don't match.";
-  if (!f.privacyAccepted) e.privacyAccepted = "Please read and accept the Privacy Notice.";
   return e;
 }
 
@@ -168,15 +185,19 @@ function StateCard({ icon, title, children }: { icon: ReactNode; title: string; 
 export default function Join() {
   const [params] = useSearchParams();
   const token = params.get("token") ?? "";
+  const navigate = useNavigate();
 
   const [phase, setPhase] = useState<Phase>(token ? "checking" : "invalid");
   const [info, setInfo] = useState<Info | null>(null);
   const [attempt, setAttempt] = useState(0);
   // Ibinabalik ang tinype (hindi kasama ang password) pagbalik mula sa Privacy Notice, Back, o refresh
+  // Basahin bago ang draft: expired na ba ang Google ticket na naka-save (para sa mensahe)
+  const [googleExpired, setGoogleExpired] = useState(() => draftGoogleExpired(token));
   const [restored] = useState(() => loadJoinDraft(token));
   const [form, setForm] = useState<Form>(() => (restored ? { ...EMPTY, ...restored } : EMPTY));
   const [privacyOpen, setPrivacyOpen] = useState(false);
-  const [submittedMode, setSubmittedMode] = useState<"email" | "manual">("email");
+  const [submittedMode, setSubmittedMode] = useState<"email" | "manual" | "approval">("email");
+  const [alreadyRegistered, setAlreadyRegistered] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -212,6 +233,47 @@ export default function Join() {
     if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }));
   }
 
+  /** Pagkatapos ng Google: ipinapasa ang ID token sa server; ang sagot ay ticket, email at pangalan */
+  async function startGoogle(credential: string, nonce: string) {
+    setFormError("");
+    setAlreadyRegistered(false);
+    try {
+      const res = await api.post<{ ticket: string; expiresAt: string; email: string; firstname: string; lastname: string }>(
+        "/enroll/google",
+        { token, credential, nonce },
+      );
+      const g = res.data;
+      setGoogleExpired(false);
+      setForm((f) => ({
+        ...f,
+        google: { ticket: g.ticket, email: g.email, expiresAt: g.expiresAt },
+        email: g.email,
+        password: "",
+        confirmPassword: "",
+        // Pangalan galing sa Google; puwedeng baguhin. Hindi pinapalitan ang na-type na.
+        firstname: f.firstname.trim() ? f.firstname : tidyName(g.firstname ?? ""),
+        lastname: f.lastname.trim() ? f.lastname : tidyName(g.lastname ?? ""),
+      }));
+      setErrors((e) => ({ ...e, email: undefined, password: undefined, confirmPassword: undefined }));
+    } catch (err) {
+      if (axios.isAxiosError(err) && err.response?.status === 409) {
+        const data = err.response.data as { signInWithGoogle?: boolean } | undefined;
+        if (data?.signInWithGoogle) {
+          setAlreadyRegistered(true);
+          throw new Error("You already have an account with this email. Sign in with Google on the login page.", {
+            cause: err,
+          });
+        }
+      }
+      throw new Error(getErrorMessage(err, "Google sign-in didn't work. Please try again."), { cause: err });
+    }
+  }
+
+  function switchGoogleAccount() {
+    setForm((f) => ({ ...f, google: null, email: "" }));
+    setAlreadyRegistered(false);
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     setFormError("");
@@ -225,18 +287,38 @@ export default function Join() {
     }
     setSaving(true);
     try {
-      const res = await api.post<{ state: string; verification?: "email" | "manual" }>("/enroll/register", {
-        token,
-        ...form,
-        lastname: tidyName(form.lastname),
-        firstname: tidyName(form.firstname),
-        middleInitial: tidyInitial(form.middleInitial),
-      });
+      const { google, ...fields } = form;
+      const res = await api.post<{ state: string; verification?: "email" | "manual"; auth?: AuthData }>(
+        "/enroll/register",
+        {
+          token,
+          ...fields,
+          ...(google ? { email: "", password: "", confirmPassword: "", googleTicket: google.ticket } : {}),
+          lastname: tidyName(form.lastname),
+          firstname: tidyName(form.firstname),
+          middleInitial: tidyInitial(form.middleInitial),
+        },
+      );
       clearJoinDraft(token);
-      setSubmittedMode(res.data?.verification === "manual" || info?.verification === "manual" ? "manual" : "email");
+      // Google, walang approval: naka-login na at diretso sa app (kumpletuhin ang profile)
+      if (res.data?.state === "created" && res.data.auth) {
+        startSession(res.data.auth);
+        navigate("/student/home", { replace: true });
+        return;
+      }
+      if (res.data?.state === "approval") setSubmittedMode("approval");
+      else setSubmittedMode(res.data?.verification === "manual" || info?.verification === "manual" ? "manual" : "email");
       setPhase("done");
       window.scrollTo({ top: 0 });
     } catch (err) {
+      // Expired o nagamit na ang Google ticket: pindutin ulit ang Google button (naiiwan ang iba)
+      const code = axios.isAxiosError(err) ? (err.response?.data as { code?: string } | undefined)?.code : undefined;
+      if (code && code.startsWith("GOOGLE_")) {
+        setForm((f) => ({ ...f, google: null, email: "" }));
+        setFormError(TAP_AGAIN);
+        window.scrollTo({ top: 0 });
+        return;
+      }
       const fields = getFieldErrors(err) as Errors;
       setErrors(fields);
       // Isang beses lang ipapakita ang mensahe: sa field kung may field, kung wala ay sa itaas ng button
@@ -298,10 +380,14 @@ export default function Join() {
             </div>
           )}
 
-          {phase === "done" && info && submittedMode === "manual" && (
+          {phase === "done" && info && (submittedMode === "manual" || submittedMode === "approval") && (
             <div className="flex flex-col gap-4">
               <PortalHeader info={info} />
-              <WaitingPanel firstName={tidyName(form.firstname)} coordinator={info.coordinator} />
+              <WaitingPanel
+                firstName={tidyName(form.firstname)}
+                coordinator={info.coordinator}
+                variant={submittedMode === "approval" ? "approval" : "manual"}
+              />
             </div>
           )}
 
@@ -328,16 +414,51 @@ export default function Join() {
                 <h1 className="text-lg font-semibold">Create your account</h1>
                 <p className="text-sm text-muted-foreground">
                   Fields with <span className="text-destructive">*</span> are required.{" "}
-                  {info.verification === "manual"
-                    ? "Your coordinator will check your details before your account is created."
-                    : "We'll send a link to your email to verify it, so use an email you can open now."}
+                  {form.google
+                    ? "Google already verified your email, so there's no email link to open."
+                    : info.verification === "manual"
+                      ? "Your coordinator will check your details before your account is created."
+                      : "We'll send a link to your email to verify it, so use an email you can open now."}
                   {info.dueDate ? ` Open until ${formatDue(info.dueDate)}.` : ""}
                 </p>
               </div>
 
-              {restored && (
+              {form.google ? (
+                <div className="flex flex-col gap-2 rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm" role="status">
+                  <p className="flex items-start gap-2">
+                    <BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                    <span>
+                      Signed in with Google as <span className="break-all font-medium">{form.google.email}</span>. No
+                      password needed: you'll sign in with Google.
+                    </span>
+                  </p>
+                  <button type="button" onClick={switchGoogleAccount}
+                    className="self-start text-primary underline underline-offset-2 pointer-coarse:py-1">
+                    Use another account
+                  </button>
+                </div>
+              ) : (
+                <GoogleButton purpose="register" onCredential={startGoogle} />
+              )}
+
+              {alreadyRegistered && !form.google && (
+                <p className="rounded-lg bg-muted px-3 py-2 text-sm">
+                  <Link to="/login" className="font-medium text-primary underline underline-offset-2">
+                    Go to login
+                  </Link>{" "}
+                  and choose Sign in with Google.
+                </p>
+              )}
+
+              {googleExpired && !form.google && !formError && (
+                <p role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
+                  {TAP_AGAIN} We kept the rest of what you typed.
+                </p>
+              )}
+
+              {restored && !googleExpired && (
                 <p role="status" className="rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm">
-                  We kept what you typed. Enter your password again.
+                  {form.google ? "We kept what you typed." : "We kept what you typed. Enter your password again."}
                 </p>
               )}
 
@@ -456,21 +577,33 @@ export default function Join() {
                   id="join-email"
                   label="Email"
                   required
-                  hint="You'll log in with this email or your Student ID."
+                  hint={form.google ? "Verified by Google. You can't change it here." : "You'll log in with this email or your Student ID."}
                   error={errors.email}
                 >
-                  <Input
-                    id="join-email"
-                    type="email"
-                    inputMode="email"
-                    autoComplete="email"
-                    value={form.email}
-                    maxLength={255}
-                    placeholder="you@gmail.com"
-                    onChange={(e) => set("email", e.target.value)}
-                    {...describe("email")}
-                  />
+                  {form.google ? (
+                    <div className="relative">
+                      <Input id="join-email" type="email" value={form.google.email} readOnly aria-readonly="true"
+                        className="bg-muted pr-28 font-medium" />
+                      <span className="absolute inset-y-0 right-2 flex items-center gap-1 text-xs font-medium text-primary">
+                        <BadgeCheck className="h-4 w-4" aria-hidden="true" /> Verified
+                      </span>
+                    </div>
+                  ) : (
+                    <Input
+                      id="join-email"
+                      type="email"
+                      inputMode="email"
+                      autoComplete="email"
+                      value={form.email}
+                      maxLength={255}
+                      placeholder="you@gmail.com"
+                      onChange={(e) => set("email", e.target.value)}
+                      {...describe("email")}
+                    />
+                  )}
                 </Field>
+                {!form.google && (
+                  <>
                 <Field id="join-password" label="Password" required hint="At least 8 characters." error={errors.password}>
                   <div className="relative">
                     <Input
@@ -502,6 +635,8 @@ export default function Join() {
                     {...describe("confirmPassword")}
                   />
                 </Field>
+                  </>
+                )}
               </fieldset>
 
               <div

@@ -448,7 +448,15 @@ export function PendingRegistrationsTab({ semesterId, visible, onPendingChange, 
     }
     return (
       <div className="flex flex-col items-start gap-1">
-        <span className={cn("whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium", b.className)}>{b.label}</span>
+        <span className="flex flex-wrap items-center gap-1">
+          <span className={cn("whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium", b.className)}>{b.label}</span>
+          {r.provider === "GOOGLE" && (
+            <span className="whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium text-muted-foreground"
+              title="Registered with Google. Google already verified this email.">
+              Google
+            </span>
+          )}
+        </span>
         {r.status === "PENDING" && !r.emailVerified && (
           <span className="flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400" title="This registration was made before email verification existed.">
             <MailWarning className="h-3.5 w-3.5" /> Email not checked

@@ -7,6 +7,8 @@ export type RegistrationGroup = "EMAIL" | "APPROVAL" | "CREATED" | "CLOSED";
 export type RegistrationPageRow = RegistrationRow & {
   /** Kailan vine-verify ng coordinator ang email nang mano-mano; null = hindi */
   manuallyVerifiedAt?: string | null;
+  /** GOOGLE = "Continue with Google" (verified na ng Google ang email; walang link at walang Verify manually) */
+  provider?: "PASSWORD" | "GOOGLE";
 };
 
 /** GET /registrations/page */

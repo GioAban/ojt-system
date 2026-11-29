@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Eye, EyeOff, KeyRound, Loader2, MailCheck } from "lucide-react";
 import api from "@/lib/api";
@@ -17,10 +17,12 @@ interface Props {
   onSubmit: (identifier: string, password: string, shared: boolean) => Promise<void>;
   /** Maikling paalala sa itaas (hal. nag-expire ang login habang may hindi pa naipapadala) */
   notice?: string;
+  /** "Sign in with Google" (Batch 10); shared = naka-check ang "This is a shared computer" */
+  google?: (shared: boolean) => ReactNode;
 }
 
 /** Ang login form (walang sariling card; ang LoginLayout ang nagbibigay ng puwesto): Email o Student ID + password */
-export function LoginForm({ onSubmit, notice }: Props) {
+export function LoginForm({ onSubmit, notice, google }: Props) {
   const [identifier, setIdentifier] = useState("");
   const [shared, setShared] = useState(false);
   const [password, setPassword] = useState("");
@@ -64,7 +66,9 @@ export function LoginForm({ onSubmit, notice }: Props) {
         </p>
       )}
 
-      <form onSubmit={submit} noValidate className="mt-5 flex flex-col gap-4">
+      {google && <div className="mt-5">{google(shared)}</div>}
+
+      <form onSubmit={submit} noValidate className={google ? "mt-1 flex flex-col gap-4" : "mt-5 flex flex-col gap-4"}>
         <label className="flex flex-col gap-1.5 text-sm">
           <span className="font-medium">Email or Student ID<RequiredMark /></span>
           <Input

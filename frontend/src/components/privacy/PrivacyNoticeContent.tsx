@@ -36,6 +36,14 @@ export function PrivacyNoticeContent() {
           <li>Evaluations from your supervisor and coordinator</li>
           <li>Files you upload for requirements</li>
         </ul>
+        {/* Batch 10: idinagdag nang hindi binabago ang notice version (hindi pinapa-acknowledge ulit ang dating student) */}
+        <p>
+          If you choose <span className="font-medium text-foreground">Continue with Google</span> or{" "}
+          <span className="font-medium text-foreground">Sign in with Google</span>, Google sends us your name, your email
+          address, and a Google account ID. We use them only to create your account and to sign you in. We don't receive
+          your Google password, contacts, photos or any other Google data, and we don't post anything to your Google
+          account.
+        </p>
         <p className="font-medium text-foreground">About company supervisors</p>
         <ul className="list-disc space-y-1 pl-5">
           <li>Name, position, contact number and email</li>
@@ -82,6 +90,7 @@ export function PrivacyNoticeContent() {
           <li>Passwords are stored hashed, never as plain text</li>
           <li>Connections to the system use HTTPS</li>
           <li>Uploaded requirement files open only through private, time-limited links</li>
+          <li>If you sign in with Google, we keep only your Google account ID to recognise your account. We don't keep any Google sign-in tokens.</li>
         </ul>
       </Section>
 
