@@ -1,3 +1,4 @@
+import { Suspense, lazy } from "react";
 import { Navigate, Route, RouterProvider, createBrowserRouter, createRoutesFromElements } from "react-router-dom";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
@@ -9,7 +10,7 @@ import Login from "@/pages/Login";
 import Register from "@/pages/Register";
 import Dashboard from "@/pages/Dashboard";
 import StudentHome from "@/pages/StudentHome";
-import ComingSoon from "@/pages/ComingSoon";
+import SettingsPage from "@/pages/Settings";
 import Semesters from "@/pages/admin/Semesters";
 import Colleges from "@/pages/admin/Colleges";
 import Programs from "@/pages/admin/Programs";
@@ -36,6 +37,9 @@ import StudentAnnouncements from "@/pages/student/Announcements";
 import StudentProgress from "@/pages/student/Progress";
 import CoordinatorReports from "@/pages/coordinator/Reports";
 import CoordinatorReportEditor from "@/pages/coordinator/ReportEditor";
+
+// Analytics: hiwalay na chunk (kasama ang recharts), kaya hindi ito dina-download ng ibang role
+const CoordinatorAnalytics = lazy(() => import("@/pages/coordinator/Analytics"));
 
 // Data router: kailangan ng useBlocker (hal. babala bago umalis sa report na may hindi pa naisusulat na pagbabago)
 const router = createBrowserRouter(
@@ -104,10 +108,28 @@ const router = createBrowserRouter(
           path="/settings"
           element={
             <ProtectedRoute>
-              <ComingSoon title="Settings" />
+              <SettingsPage />
             </ProtectedRoute>
           }
         />
+        {/* Mga lumang link na wala nang page (Archives, Prediction, director Reports): sa dashboard */}
+        {[
+          "/admin/archives",
+          "/coordinator/archives",
+          "/admin/employability-prediction",
+          "/coordinator/employability-prediction",
+          "/admin/reports",
+        ].map((path) => (
+          <Route
+            key={path}
+            path={path}
+            element={
+              <ProtectedRoute>
+                <Navigate to="/dashboard" replace />
+              </ProtectedRoute>
+            }
+          />
+        ))}
 
         {/* Director */}
         <Route
@@ -152,6 +174,18 @@ const router = createBrowserRouter(
         />
 
         {/* Coordinator */}
+        <Route
+          path="/coordinator/analytics"
+          element={
+            <ProtectedRoute>
+              <RoleRoute roles={["COORDINATOR"]}>
+                <Suspense fallback={<p className="p-6 text-sm text-muted-foreground">Loading analytics...</p>}>
+                  <CoordinatorAnalytics />
+                </Suspense>
+              </RoleRoute>
+            </ProtectedRoute>
+          }
+        />
         <Route
           path="/coordinator/tracking"
           element={

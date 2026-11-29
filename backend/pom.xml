@@ -105,6 +105,12 @@
 			<groupId>software.amazon.awssdk</groupId>
 			<artifactId>sesv2</artifactId>
 		</dependency>
+		<!-- Excel export ng Analytics at "Backup my data" (SXSSF: streaming, maliit ang memory) -->
+		<dependency>
+			<groupId>org.apache.poi</groupId>
+			<artifactId>poi-ooxml</artifactId>
+			<version>5.4.1</version>
+		</dependency>
 	</dependencies>
 	<build>
 		<plugins>
