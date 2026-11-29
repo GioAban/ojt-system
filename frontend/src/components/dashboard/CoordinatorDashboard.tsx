@@ -1,9 +1,8 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   AlertTriangle,
   BadgeCheck,
-  Briefcase,
   Building,
   Building2,
   CalendarClock,
@@ -16,6 +15,7 @@ import {
   UserX,
   Users,
 } from "lucide-react";
+import { TodoCard } from "@/components/dashboard/TodoCard";
 import api from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { useSemester } from "@/contexts/semesterContext";
@@ -27,6 +27,18 @@ import { StudentList } from "@/components/dashboard/StudentList";
 import { BarList, Meter, StackedBar, type Segment } from "@/components/dashboard/charts";
 import type { CoordinatorDashboard as Data, Timeliness } from "@/types/dashboard";
 import { cn } from "@/lib/utils";
+import { useRefreshKey } from "@/lib/refresh";
+
+/** Mga chart ng gawain ngayong semester: hiwalay na chunk, naglo-load pagkatapos ng unang labas ng Dashboard */
+const DashboardActivity = lazy(() => import("@/components/dashboard/DashboardActivity"));
+
+function ActivitySkeleton() {
+  return (
+    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-busy="true" aria-label="Loading activity charts">
+      {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-72 rounded-xl" />)}
+    </div>
+  );
+}
 
 /** Pareho ng nasa backend (CoordinatorDashboardController) */
 const LOW = 40;
@@ -80,6 +92,8 @@ export function CoordinatorDashboard() {
   const [nonce, setNonce] = useState(0);
   const [result, setResult] = useState<Result | null>(null);
   const key = `${semesterId}:${nonce}`;
+  // Refresh sa top nav: kinukuha ulit nang hindi binabago ang key (walang skeleton)
+  const refreshKey = useRefreshKey();
 
   // Kumukuha lang kapag binuksan ang page, nagpalit ng semester, o pinindot ang Refresh (walang polling)
   useEffect(() => {
@@ -105,7 +119,7 @@ export function CoordinatorDashboard() {
     return () => {
       alive = false;
     };
-  }, [semesterId, key]);
+  }, [semesterId, key, refreshKey]);
 
   const current = result && result.semesterId === semesterId ? result : null;
   const data = current?.data;
@@ -166,7 +180,13 @@ export function CoordinatorDashboard() {
 
       {!data && (loading || !loaded) && <DashboardSkeleton />}
 
+      {semesterId !== null && <TodoCard semesterId={semesterId} />}
       {data && <DashboardBody data={data} />}
+      {data && semesterId !== null && data.totals.students > 0 && (
+        <Suspense fallback={<ActivitySkeleton />}>
+          <DashboardActivity semesterId={semesterId} />
+        </Suspense>
+      )}
     </div>
   );
 }
@@ -496,53 +516,6 @@ function DashboardBody({ data }: { data: Data }) {
               <BarList label="Student status" items={data.status.map((b) => ({ label: b.label, value: b.count }))} />
             </Section>
 
-            <Section
-              title="Gender"
-              icon={Users}
-              info={<p>Students grouped by the gender on their profile. “Not set” means it's empty.</p>}
-            >
-              <BarList label="Gender" items={data.gender.map((b) => ({ label: b.label, value: b.count }))} />
-            </Section>
-
-            <Section
-              title="Top companies"
-              icon={Building2}
-              info={
-                <>
-                  <p>The five companies with the most of your students, counted through each student's department.</p>
-                  <p>“Departments” is the number of approved departments the company has.</p>
-                </>
-              }
-            >
-              {data.topCompanies.length === 0 ? (
-                <EmptyNote>No student is placed in a company yet.</EmptyNote>
-              ) : (
-                <BarList
-                  label="Top companies"
-                  showPercent={false}
-                  items={data.topCompanies.map((c) => ({
-                    label: c.name,
-                    value: c.students,
-                    note: `${c.departments} dept${c.departments === 1 ? "" : "s"}`,
-                  }))}
-                />
-              )}
-            </Section>
-
-            {data.employability.length > 0 && (
-              <Section
-                title="Predicted employability"
-                icon={Briefcase}
-                info={
-                  <p>
-                    Students grouped by their predicted employability level. Only students who already have a
-                    prediction are counted.
-                  </p>
-                }
-              >
-                <BarList label="Predicted employability" items={data.employability.map((b) => ({ label: b.label, value: b.count }))} />
-              </Section>
-            )}
           </div>
         </>
       )}

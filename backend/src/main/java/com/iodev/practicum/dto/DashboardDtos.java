@@ -51,11 +51,8 @@ public final class DashboardDtos {
             Deployment deployment,
             List<InactiveRow> inactive,
             int inactiveCount,
-            List<Count> gender,
             List<Count> status,
             List<Count> progressBuckets,
-            List<CompanyRow> topCompanies,
             Submissions submissions,
-            Hours hours,
-            List<Count> employability) {}
+            Hours hours) {}
 }

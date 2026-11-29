@@ -22,6 +22,7 @@ import com.iodev.practicum.service.StudentProgressService;
 import com.iodev.practicum.service.StudentProgressService.Category;
 import com.iodev.practicum.service.StudentProgressService.Snapshot;
 import com.iodev.practicum.service.StudentWorkService;
+import com.iodev.practicum.service.SubmissionTimeliness;
 import com.iodev.practicum.util.EvaluationAccess;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -68,9 +69,7 @@ public class CoordinatorDashboardController {
     @Autowired private DtrDraftRepository dtrDraftRepository;
     @Autowired private WeeklyReportDraftRepository weeklyDraftRepository;
     @Autowired private StudentProgressService progress;
-
-    /** Status at huling pagbabago ng isang (student, requirement/buwan) */
-    private record Cell(String status, Timestamp updatedAt) {}
+    @Autowired private SubmissionTimeliness timeliness;
 
     @GetMapping
     @Transactional(readOnly = true)
@@ -111,13 +110,6 @@ public class CoordinatorDashboardController {
             }
         }
 
-        List<DocumentRequirement> requirements = new ArrayList<>();
-        for (String type : StudentProgressService.REQ_TYPES) requirements.addAll(snap.reqs().getOrDefault(type, List.of()));
-        Map<String, Cell> reqCells = cells(requirements.isEmpty() || studentIds.isEmpty() ? List.of()
-                : attachmentRepository.findTimeline(requirements.stream().map(DocumentRequirement::getId).toList()));
-        Map<String, Cell> dtrCells = cells(snap.dtrs().isEmpty() || studentIds.isEmpty() ? List.of()
-                : signedDtrRepository.findTimeline(snap.dtrs().stream().map(MonthlyDtr::getId).toList()));
-
         LocalDateTime now = LocalDateTime.now();
         Timestamp inactiveSince = Timestamp.valueOf(now.minusDays(INACTIVE_DAYS));
 
@@ -126,11 +118,8 @@ public class CoordinatorDashboardController {
         List<UnassignedRow> unassigned = new ArrayList<>();
         List<InactiveRow> inactive = new ArrayList<>();
         List<NamedRow> withoutDuration = new ArrayList<>();
-        Map<String, Integer> gender = new LinkedHashMap<>();
         Map<String, Integer> status = new LinkedHashMap<>();
-        Map<String, Integer> employability = new LinkedHashMap<>();
         int[] buckets = new int[4];
-        Map<Long, Integer> studentsByCompany = new HashMap<>();
         BigDecimal rendered = BigDecimal.ZERO;
         BigDecimal required = BigDecimal.ZERO;
         int progressSum = 0;
@@ -162,10 +151,7 @@ public class CoordinatorDashboardController {
                 almost.add(new AlmostDoneRow(s.getId(), name, overall, remaining));
             }
 
-            if (assigned) {
-                Company c = s.getDepartment().getCompany();
-                if (c != null) studentsByCompany.merge(c.getId(), 1, Integer::sum);
-            } else {
+            if (!assigned) {
                 unassigned.add(new UnassignedRow(s.getId(), name, st.isEmpty() ? "For Approval" : st));
             }
 
@@ -176,10 +162,7 @@ public class CoordinatorDashboardController {
                 }
             }
 
-            gender.merge(label(s.getGender(), "Not set"), 1, Integer::sum);
             status.merge(statusLabel(st), 1, Integer::sum);
-            String level = s.getPredictedEmployabilityLevel();
-            if (level != null && !level.isBlank()) employability.merge(label(level, ""), 1, Integer::sum);
         }
 
         attention.sort(Comparator.comparingInt(AttentionRow::overall).thenComparing(AttentionRow::name));
@@ -187,18 +170,8 @@ public class CoordinatorDashboardController {
         inactive.sort(Comparator.comparing(InactiveRow::lastActivity, Comparator.nullsFirst(Comparator.naturalOrder()))
                 .thenComparing(InactiveRow::name));
 
-        // Top companies ayon sa dami ng student
-        Map<Long, Integer> deptsByCompany = new HashMap<>();
-        for (Department d : departments) deptsByCompany.merge(d.getCompany().getId(), 1, Integer::sum);
-        List<CompanyRow> topCompanies = companies.stream()
-                .filter(c -> studentsByCompany.getOrDefault(c.getId(), 0) > 0)
-                .map(c -> new CompanyRow(c.getId(), c.getName(), studentsByCompany.get(c.getId()),
-                        deptsByCompany.getOrDefault(c.getId(), 0)))
-                .sorted(Comparator.comparingInt(CompanyRow::students).reversed().thenComparing(CompanyRow::name))
-                .limit(5)
-                .toList();
-
-        Submissions submissions = submissions(students, requirements, snap.dtrs(), reqCells, dtrCells, slotUpload, now);
+        // Kasarian, top companies at predicted employability: nasa Analytics na (Batch 9)
+        Submissions submissions = submissions(timeliness.items(semesterId, students, snap, slotUpload, now));
 
         Dashboard body = new Dashboard(
                 new SemesterInfo(semester.getId(), semester.getSemester()),
@@ -210,55 +183,32 @@ public class CoordinatorDashboardController {
                 unassigned,
                 new Deployment(students.size() - unassigned.size(), unassigned.size()),
                 inactive, inactive.size(),
-                counts(gender, List.of()),
                 counts(status, STATUS_ORDER),
                 List.of(new Count("0–25%", buckets[0]), new Count("26–50%", buckets[1]),
                         new Count("51–75%", buckets[2]), new Count("76–100%", buckets[3])),
-                topCompanies,
                 submissions,
-                new Hours(rendered.stripTrailingZeros(), required.stripTrailingZeros(), withoutDuration.size(), limit(withoutDuration)),
-                counts(employability, List.of()));
+                new Hours(rendered.stripTrailingZeros(), required.stripTrailingZeros(), withoutDuration.size(), limit(withoutDuration)));
         return ResponseEntity.ok(body);
     }
 
     // ---------------------------------------------------------------------
 
     /**
-     * On time / late / missing / hindi pa due, bawat student at bawat requirement o buwan ng DTR na may due date.
-     * Ang "late" ay batay sa pinakahuling upload (walang hiwalay na oras ng pag-turn in).
-     * Post requirements at DTR ay binibilang lang sa Deployed o Completed (hindi pa nila ito makikita bago noon).
+     * Buod ng on time / late / missing / hindi pa due. Ang pagbibilang ay nasa SubmissionTimeliness, ang parehong
+     * ginagamit ng Analytics ("On time vs late"), kaya pareho ang bilang ng dalawang page.
      */
-    private Submissions submissions(List<Student> students, List<DocumentRequirement> requirements, List<MonthlyDtr> dtrs,
-                                    Map<String, Cell> reqCells, Map<String, Cell> dtrCells,
-                                    Map<String, Timestamp> slotUpload, LocalDateTime now) {
+    static Submissions submissions(List<SubmissionTimeliness.Item> items) {
         int[] req = new int[4];
         int[] dtr = new int[4];
         Map<String, Integer> missingBy = new LinkedHashMap<>();
-        Timestamp nowTs = Timestamp.valueOf(now);
-
-        for (Student s : students) {
-            String st = s.getStatus() == null ? "" : s.getStatus().trim();
-            boolean deployed = "Deployed".equalsIgnoreCase(st) || "Completed".equalsIgnoreCase(st);
-
-            for (DocumentRequirement r : requirements) {
-                if ("post".equalsIgnoreCase(r.getType()) && !deployed) continue;
-                if (EvaluationAccess.isClosed(s, r)) continue;
-                Cell cell = reqCells.get(s.getId() + "-" + r.getId());
-                int k = classify(cell, slotUpload.get(s.getId() + "-" + StudentWorkService.REQUIREMENT + "-" + r.getId()),
-                        r.getDueDate(), nowTs);
-                req[k]++;
-                if (k == 2) missingBy.merge("requirement|" + r.getTitle(), 1, Integer::sum);
-            }
-            if (!deployed) continue;
-            for (MonthlyDtr d : dtrs) {
-                Cell cell = dtrCells.get(s.getId() + "-" + d.getId());
-                int k = classify(cell, slotUpload.get(s.getId() + "-" + StudentWorkService.DTR + "-" + d.getId()),
-                        d.getDueDate(), nowTs);
-                dtr[k]++;
-                if (k == 2) missingBy.merge("dtr|DTR " + d.getMonth(), 1, Integer::sum);
-            }
+        for (SubmissionTimeliness.Item i : items) {
+            int[] t = SubmissionTimeliness.DTR.equals(i.kind()) ? dtr : req;
+            t[0] += i.onTime();
+            t[1] += i.late();
+            t[2] += i.missing();
+            t[3] += i.notYetDue();
+            if (i.missing() > 0) missingBy.merge(i.kind() + "|" + i.title(), i.missing(), Integer::sum);
         }
-
         List<MissingItem> most = missingBy.entrySet().stream()
                 .sorted(Map.Entry.<String, Integer>comparingByValue().reversed())
                 .limit(3)
@@ -269,18 +219,6 @@ public class CoordinatorDashboardController {
                 .toList();
         return new Submissions(new Timeliness(req[0], req[1], req[2], req[3]),
                 new Timeliness(dtr[0], dtr[1], dtr[2], dtr[3]), most);
-    }
-
-    /** 0 = on time, 1 = late, 2 = missing, 3 = hindi pa due */
-    private static int classify(Cell cell, Timestamp lastUpload, Timestamp due, Timestamp now) {
-        String st = cell == null ? "ASSIGNED" : cell.status();
-        boolean turnedIn = st.equals("CHECKED") || st.equals("FOR_CHECKING");
-        if (turnedIn) {
-            if (due == null) return 0;
-            Timestamp at = lastUpload != null ? lastUpload : cell.updatedAt();
-            return at != null && at.after(due) ? 1 : 0;
-        }
-        return due != null && due.before(now) ? 2 : 3;
     }
 
     /** Hanggang dalawang maikling dahilan, mula sa pinakamahinang bahagi ng progress */
@@ -307,18 +245,6 @@ public class CoordinatorDashboardController {
         }
         if (unchecked > 0) out.add(plural(unchecked, "requirement") + " not checked yet");
         return out.size() > 2 ? out.subList(0, 2) : out;
-    }
-
-    private static Map<String, Cell> cells(List<Object[]> rows) {
-        Map<String, Cell> out = new HashMap<>();
-        for (Object[] row : rows) {
-            Cell next = new Cell(StudentProgressService.normalize((String) row[2]), (Timestamp) row[3]);
-            out.merge(id(row[0]) + "-" + id(row[1]), next, (a, b) -> {
-                String st = StudentProgressService.strongest(a.status(), b.status());
-                return new Cell(st, later(a.updatedAt(), b.updatedAt()));
-            });
-        }
-        return out;
     }
 
     private static List<Count> counts(Map<String, Integer> map, List<String> order) {

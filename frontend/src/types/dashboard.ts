@@ -60,10 +60,8 @@ export interface CoordinatorDashboard {
   deployment: { assigned: number; unassigned: number };
   inactive: InactiveRow[];
   inactiveCount: number;
-  gender: DashboardCount[];
   status: DashboardCount[];
   progressBuckets: DashboardCount[];
-  topCompanies: { id: number; name: string; students: number; departments: number }[];
   submissions: { requirements: Timeliness; dtr: Timeliness; mostMissing: MissingItem[] };
   hours: {
     rendered: number;
@@ -71,5 +69,4 @@ export interface CoordinatorDashboard {
     studentsWithoutDuration: number;
     withoutDuration: { id: number; name: string }[];
   };
-  employability: DashboardCount[];
 }
