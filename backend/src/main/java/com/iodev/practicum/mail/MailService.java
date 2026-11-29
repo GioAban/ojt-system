@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Locale;
 import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -100,20 +101,62 @@ public class MailService {
         }
     }
 
-    private void submit(Runnable job, MailMessage m) {
+    /**
+     * Kagaya ng send, pero may Future na nagsasabi kung naipadala (true) o hindi (false: pumalya ang provider,
+     * puno ang pila, o na-rollback ang transaction). Hindi kailanman nagbabato. Para sa mga screen na kailangang
+     * sabihin sa user na hindi naipadala ang email.
+     */
+    public CompletableFuture<Boolean> sendTracked(String to, MailContent content) {
+        CompletableFuture<Boolean> done = new CompletableFuture<>();
+        if (to == null || to.isBlank()) {
+            done.complete(false);
+            return done;
+        }
+        MailMessage message;
+        try {
+            message = templates.render(to.trim(), content);
+        } catch (RuntimeException e) {
+            log.warn("Couldn't prepare an email to {}: {}", mask(to), e.toString());
+            done.complete(false);
+            return done;
+        }
+        Runnable job = () -> done.complete(deliver(message));
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    if (status == STATUS_COMMITTED) {
+                        if (!submit(job, message)) done.complete(false);
+                    } else {
+                        done.complete(false);
+                    }
+                }
+            });
+        } else if (!submit(job, message)) {
+            done.complete(false);
+        }
+        return done;
+    }
+
+    private boolean submit(Runnable job, MailMessage m) {
         try {
             executor.execute(job);
+            return true;
         } catch (RejectedExecutionException e) {
             log.warn("Email queue is full; dropped '{}' to {}", m.subject(), mask(m.to()));
+            return false;
         }
     }
 
-    private void deliver(MailMessage m) {
+    /** true = tinanggap ng provider */
+    private boolean deliver(MailMessage m) {
         try {
             String id = provider.send(m, fromHeader, replyTo);
             if (id != null) log.info("Email sent: '{}' to {} (message id {})", m.subject(), mask(m.to()), id);
+            return true;
         } catch (Exception e) {
             log.warn("Couldn't send '{}' to {}: {}", m.subject(), mask(m.to()), e.toString());
+            return false;
         }
     }
 

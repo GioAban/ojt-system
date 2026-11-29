@@ -42,7 +42,13 @@ public final class RegistrationDtos {
             /* Kailan huling naipadala ang verification link; null = wala */
             String linkSentAt,
             /* Ang Student na nagawa (para sa Revoke) */
-            Long studentId) {}
+            Long studentId,
+            /* Kailan vine-verify ng coordinator ang email nang mano-mano; null = hindi */
+            String manuallyVerifiedAt) {}
+
+    /** Isang pahina ng Registrations tab; counts = bilang kada grupo (EMAIL, APPROVAL, CREATED, CLOSED) */
+    public record RegistrationPage(List<RegistrationRow> items, long total, int page, int size,
+                                   java.util.Map<String, Long> counts) {}
 
     /** Pagwawasto ng coordinator bago i-verify; null = huwag galawin. Ang email ay sa hindi pa verified lang. */
     public record RegistrationEdit(
@@ -62,8 +68,22 @@ public final class RegistrationDtos {
 
     public record BulkIds(List<Long> ids) {}
 
-    /** done = nagawa, skipped = nilaktawan, problems = maikling dahilan bawat nilaktawan */
-    public record BulkResult(int done, int skipped, List<String> problems) {}
+    public record BulkRejectRequest(List<Long> ids, String reason) {}
+
+    /**
+     * Resulta ng isang id sa bulk: ok + bagong status, o ang dahilan kung bakit hindi.
+     * emailSent: para sa mano-manong verify (null = walang email na kailangan).
+     */
+    public record BulkItem(Long id, String name, boolean ok, String status, String reason, Boolean emailSent) {}
+
+    /**
+     * done = nagawa, skipped = hindi nagawa, problems = "Pangalan: dahilan" (para sa lumang UI),
+     * results = bawat id (walang nilalaktawan nang tahimik), emailsNotSent = ilang "account ready" na email ang pumalya.
+     */
+    public record BulkResult(int done, int skipped, List<String> problems, List<BulkItem> results, int emailsNotSent) {}
+
+    /** Sagot ng mano-manong verify ng isang registration */
+    public record ManualVerifyResult(RegistrationRow row, String result, Boolean emailSent, String message) {}
 
     /** Mga field na kinukumpleto ng student pagkatapos ma-verify */
     public record CompleteProfileRequest(

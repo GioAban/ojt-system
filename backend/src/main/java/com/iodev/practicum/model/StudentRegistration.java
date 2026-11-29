@@ -97,6 +97,14 @@ public class StudentRegistration {
     @Column(name = "email_verified_at")
     private LocalDateTime emailVerifiedAt;
 
+    /** Kailan vine-verify ng coordinator ang email nang mano-mano (hindi dumating ang link); null = hindi */
+    @Column(name = "manually_verified_at")
+    private LocalDateTime manuallyVerifiedAt;
+
+    /** users.id ng coordinator na nag-verify nang mano-mano */
+    @Column(name = "manually_verified_by")
+    private Long manuallyVerifiedBy;
+
     public StudentRegistration() {}
 
     public Long getId() { return id; }
@@ -139,4 +147,8 @@ public class StudentRegistration {
     public void setDecidedAt(LocalDateTime decidedAt) { this.decidedAt = decidedAt; }
     public LocalDateTime getEmailVerifiedAt() { return emailVerifiedAt; }
     public void setEmailVerifiedAt(LocalDateTime emailVerifiedAt) { this.emailVerifiedAt = emailVerifiedAt; }
+    public LocalDateTime getManuallyVerifiedAt() { return manuallyVerifiedAt; }
+    public void setManuallyVerifiedAt(LocalDateTime manuallyVerifiedAt) { this.manuallyVerifiedAt = manuallyVerifiedAt; }
+    public Long getManuallyVerifiedBy() { return manuallyVerifiedBy; }
+    public void setManuallyVerifiedBy(Long manuallyVerifiedBy) { this.manuallyVerifiedBy = manuallyVerifiedBy; }
 }
