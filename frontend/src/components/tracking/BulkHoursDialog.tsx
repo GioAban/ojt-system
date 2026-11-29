@@ -2,6 +2,7 @@ import { useState } from "react";
 import { getErrorMessage } from "@/lib/errors";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
@@ -64,6 +65,7 @@ export function BulkHoursDialog({ onOpenChange, count, onSubmit }: Props) {
           <section className="flex flex-col gap-1.5">
             <label htmlFor="bulk-hours-all" className="text-sm font-medium">
               Hours rendered
+              <RequiredMark />
             </label>
             <Input
               id="bulk-hours-all"

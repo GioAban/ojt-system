@@ -71,7 +71,7 @@ export function ResetPasswordDialog({
           </DialogHeader>
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="reset-password">New password</Label>
+            <Label htmlFor="reset-password" required>New password</Label>
             <Input
               id="reset-password"
               type="password"
@@ -82,7 +82,7 @@ export function ResetPasswordDialog({
           </div>
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="reset-confirm">Confirm password</Label>
+            <Label htmlFor="reset-confirm" required>Confirm password</Label>
             <Input
               id="reset-confirm"
               type="password"

@@ -268,7 +268,7 @@ export function RequirementFormDialog({
                 </div>
 
                 <div className="flex flex-col gap-2">
-                  <Label htmlFor="req-title">Title</Label>
+                  <Label htmlFor="req-title" required>Title</Label>
                   <Input
                     id="req-title"
                     maxLength={255}
@@ -299,7 +299,7 @@ export function RequirementFormDialog({
             {kind === "weekly" && (
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="flex flex-col gap-2">
-                  <Label htmlFor="req-from">From</Label>
+                  <Label htmlFor="req-from" required>From</Label>
                   <Input
                     id="req-from"
                     type="date"
@@ -309,7 +309,7 @@ export function RequirementFormDialog({
                   />
                 </div>
                 <div className="flex flex-col gap-2">
-                  <Label htmlFor="req-to">To</Label>
+                  <Label htmlFor="req-to" required>To</Label>
                   <Input
                     id="req-to"
                     type="date"
@@ -323,7 +323,7 @@ export function RequirementFormDialog({
 
             {kind === "dtr" && (
               <div className="flex flex-col gap-2 [&>div]:w-full">
-                <Label htmlFor="req-month">Month</Label>
+                <Label htmlFor="req-month" required>Month</Label>
                 <NativeSelect
                   id="req-month"
                   className="w-full"

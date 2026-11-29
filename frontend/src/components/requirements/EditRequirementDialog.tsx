@@ -17,6 +17,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import { RequiredMark } from "@/components/ui/label";
 
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
@@ -213,7 +214,7 @@ export function EditRequirementDialog({
             {kind === "document" && (
               <>
                 <div>
-                  <label className={FIELD_LABEL} htmlFor="req-title">Title</label>
+                  <label className={FIELD_LABEL} htmlFor="req-title">Title<RequiredMark /></label>
                   <Input id="req-title" value={name} maxLength={255} disabled={builtIn} onChange={(e) => setName(e.target.value)} />
                   {builtIn && (
                     <p className="mt-1 text-xs text-muted-foreground">Built-in requirements can't be renamed.</p>
@@ -236,11 +237,11 @@ export function EditRequirementDialog({
             {kind === "weekly" && (
               <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
                 <div>
-                  <label className={FIELD_LABEL} htmlFor="req-from">Week starts</label>
+                  <label className={FIELD_LABEL} htmlFor="req-from">Week starts<RequiredMark /></label>
                   <Input id="req-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
                 </div>
                 <div>
-                  <label className={FIELD_LABEL} htmlFor="req-to">Week ends</label>
+                  <label className={FIELD_LABEL} htmlFor="req-to">Week ends<RequiredMark /></label>
                   <Input id="req-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
                 </div>
               </div>
@@ -248,7 +249,7 @@ export function EditRequirementDialog({
 
             {kind === "dtr" && (
               <div>
-                <label className={FIELD_LABEL} htmlFor="req-month">Month</label>
+                <label className={FIELD_LABEL} htmlFor="req-month">Month<RequiredMark /></label>
                 <NativeSelect id="req-month" value={month} onChange={(e) => setMonth(e.target.value)}>
                   {MONTHS.map((m) => (
                     <NativeSelectOption key={m} value={m}>{m}</NativeSelectOption>

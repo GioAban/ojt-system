@@ -93,7 +93,7 @@ export function AddRequirementDialog({
           </div>
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="requirement-title">Title</Label>
+            <Label htmlFor="requirement-title" required>Title</Label>
             <Input
               id="requirement-title"
               maxLength={255}

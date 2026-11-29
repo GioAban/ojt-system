@@ -96,7 +96,7 @@ export function AddMonthDialog({
           </DialogHeader>
 
           <div className="flex flex-col gap-2 [&>div]:w-full">
-            <Label htmlFor="dtr-month">Month</Label>
+            <Label htmlFor="dtr-month" required>Month</Label>
             <NativeSelect
               id="dtr-month"
               className="w-full"

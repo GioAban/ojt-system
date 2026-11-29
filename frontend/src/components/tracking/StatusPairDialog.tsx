@@ -19,6 +19,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/label";
 
 export interface PairValues {
   status: TrackingStatus;
@@ -119,7 +120,7 @@ export function StatusPairDialog({
         <div className="flex flex-col gap-4">
           {weekly ? (
             <section className="flex flex-col gap-1.5">
-              <h3 className="text-sm font-medium">Evaluation</h3>
+              <h3 className="text-sm font-medium">Evaluation{status === "CHECKED" && <RequiredMark />}</h3>
               <div className="grid grid-cols-2 gap-1.5">
                 {[...RATING_ORDER].reverse().map((option) => (
                   <Button
@@ -156,6 +157,8 @@ export function StatusPairDialog({
             <section className="flex flex-col gap-1.5">
               <label htmlFor="pair-hours" className="text-sm font-medium">
                 Hours rendered
+                {/* Kailangan lang kapag Checked */}
+                {status === "CHECKED" && <RequiredMark />}
               </label>
               <Input
                 id="pair-hours"

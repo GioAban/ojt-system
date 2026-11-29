@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { AuthShell, StatusBlock } from "@/components/auth/AuthShell";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/label";
 
 type Phase = "checking" | "valid" | "expired" | "used" | "invalid" | "error" | "done";
 
@@ -111,7 +112,7 @@ export default function ResetPassword() {
             </div>
           </div>
           <label className="flex flex-col gap-1.5 text-sm">
-            <span className="font-medium">New password</span>
+            <span className="font-medium">New password<RequiredMark /></span>
             <div className="relative">
               <Input
                 type={show ? "text" : "password"}
@@ -133,7 +134,7 @@ export default function ResetPassword() {
             </div>
           </label>
           <label className="flex flex-col gap-1.5 text-sm">
-            <span className="font-medium">Confirm new password</span>
+            <span className="font-medium">Confirm new password<RequiredMark /></span>
             <Input
               type={show ? "text" : "password"}
               autoComplete="new-password"

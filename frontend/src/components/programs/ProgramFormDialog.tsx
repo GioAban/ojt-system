@@ -118,7 +118,7 @@ export function ProgramFormDialog({
 
           <DialogBody className="flex flex-col gap-4">
             <div className="flex flex-col gap-2 [&>div]:w-full">
-              <Label htmlFor="program-college">College</Label>
+              <Label htmlFor="program-college" required>College</Label>
               <NativeSelect
                 id="program-college"
                 className="w-full"
@@ -135,7 +135,7 @@ export function ProgramFormDialog({
             </div>
 
             <div className="flex flex-col gap-2">
-              <Label htmlFor="program-name">Program name</Label>
+              <Label htmlFor="program-name" required>Program name</Label>
               <Input
                 id="program-name"
                 maxLength={255}
@@ -146,7 +146,7 @@ export function ProgramFormDialog({
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-2">
-                <Label htmlFor="program-abbreviation">Abbreviation</Label>
+                <Label htmlFor="program-abbreviation" required>Abbreviation</Label>
                 <Input
                   id="program-abbreviation"
                   maxLength={20}
@@ -156,7 +156,7 @@ export function ProgramFormDialog({
               </div>
 
               <div className="flex flex-col gap-2">
-                <Label htmlFor="program-hours">Training hours</Label>
+                <Label htmlFor="program-hours" required>Training hours</Label>
                 <Input
                   id="program-hours"
                   inputMode="decimal"
@@ -169,7 +169,7 @@ export function ProgramFormDialog({
             </div>
 
             <div className="flex flex-col gap-2">
-              <Label htmlFor="program-head">Program head</Label>
+              <Label htmlFor="program-head" required>Program head</Label>
               <Input
                 id="program-head"
                 maxLength={45}

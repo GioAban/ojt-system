@@ -227,7 +227,7 @@ export function BulkStatusDialog({
       onSubmit={() => onSubmit(ids, status)}
     >
       <div className="flex flex-col gap-2">
-        <Label>Requirements</Label>
+        <Label required>Requirements</Label>
         <ItemChecklist
           items={requirements.map((r) => ({ id: r.id, label: r.title }))}
           selected={ids}
@@ -237,7 +237,7 @@ export function BulkStatusDialog({
       </div>
 
       <div className="flex flex-col gap-2">
-        <Label>Status</Label>
+        <Label required>Status</Label>
         <OptionButtons
           value={status}
           options={STATUS_OPTIONS}
@@ -290,7 +290,7 @@ export function BulkRatingDialog({
       onSubmit={() => onSubmit(ids, rating)}
     >
       <div className="flex flex-col gap-2">
-        <Label>Weeks</Label>
+        <Label required>Weeks</Label>
         <ItemChecklist
           items={weeks.map((w) => ({
             id: w.id,
@@ -303,7 +303,7 @@ export function BulkRatingDialog({
       </div>
 
       <div className="flex flex-col gap-2">
-        <Label>Evaluation</Label>
+        <Label required>Evaluation</Label>
         <OptionButtons
           value={rating}
           options={RATING_OPTIONS}
@@ -355,7 +355,7 @@ export function BulkHoursDialog({
       onSubmit={() => onSubmit(Number(dtrId), parsed)}
     >
       <div className="flex flex-col gap-2 [&>div]:w-full">
-        <Label htmlFor="bulk-month">Month</Label>
+        <Label htmlFor="bulk-month" required>Month</Label>
         <NativeSelect
           id="bulk-month"
           className="w-full"
@@ -371,7 +371,7 @@ export function BulkHoursDialog({
       </div>
 
       <div className="flex flex-col gap-2">
-        <Label htmlFor="bulk-hours">Hours rendered</Label>
+        <Label htmlFor="bulk-hours" required>Hours rendered</Label>
         <Input
           id="bulk-hours"
           inputMode="decimal"
@@ -427,7 +427,7 @@ export function BulkDateDialog({
       onSubmit={() => onSubmit(date || null)}
     >
       <div className="flex flex-col gap-2">
-        <Label htmlFor="bulk-date">{label}</Label>
+        <Label htmlFor="bulk-date" required>{label}</Label>
         <Input
           id="bulk-date"
           type="date"

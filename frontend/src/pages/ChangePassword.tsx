@@ -6,6 +6,7 @@ import { notify } from "@/lib/notify";
 import { markPasswordOk } from "@/lib/studentSession";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/label";
 
 /** Ipinipilit sa student pagkatapos mag-login gamit ang temporary password */
 export default function ChangePassword() {
@@ -49,16 +50,16 @@ export default function ChangePassword() {
           </p>
         </div>
         <label className="flex flex-col gap-1 text-sm">
-          <span className="font-medium">Temporary password</span>
+          <span className="font-medium">Temporary password<RequiredMark /></span>
           <Input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} autoFocus />
         </label>
         <label className="flex flex-col gap-1 text-sm">
-          <span className="font-medium">New password</span>
+          <span className="font-medium">New password<RequiredMark /></span>
           <Input type="password" autoComplete="new-password" maxLength={72} value={next} onChange={(e) => setNext(e.target.value)} />
           <span className="text-xs text-muted-foreground">At least 8 characters.</span>
         </label>
         <label className="flex flex-col gap-1 text-sm">
-          <span className="font-medium">Confirm new password</span>
+          <span className="font-medium">Confirm new password<RequiredMark /></span>
           <Input type="password" autoComplete="new-password" maxLength={72} value={confirm} onChange={(e) => setConfirm(e.target.value)} />
         </label>
         {error && <p className="text-sm text-destructive">{error}</p>}

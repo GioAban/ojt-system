@@ -94,7 +94,7 @@ export function SemesterFormDialog({
 
           <DialogBody className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
-              <Label>Term</Label>
+              <Label required>Term</Label>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                 {TERMS.map((value) => (
                   <Button
@@ -110,7 +110,7 @@ export function SemesterFormDialog({
             </div>
 
             <div className="flex flex-col gap-2">
-              <Label htmlFor="semester-year">Start year</Label>
+              <Label htmlFor="semester-year" required>Start year</Label>
               <Input
                 id="semester-year"
                 inputMode="numeric"

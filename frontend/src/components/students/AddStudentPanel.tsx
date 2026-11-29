@@ -11,6 +11,7 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
+import { RequiredMark } from "@/components/ui/label";
 
 interface Props {
   semesterId: number;
@@ -20,16 +21,21 @@ interface Props {
 
 function Field({
   label,
+  required = false,
   error,
   children,
 }: {
   label: string;
+  required?: boolean;
   error?: string;
   children: React.ReactNode;
 }) {
   return (
     <label className="flex flex-col gap-1 text-sm">
-      <span className="font-medium">{label}</span>
+      <span className="font-medium">
+        {label}
+        {required && <RequiredMark />}
+      </span>
       {children}
       {error && <span className="text-xs text-destructive">{error}</span>}
     </label>
@@ -85,19 +91,19 @@ export function AddStudentPanel({ semesterId, onClose, onCreated }: Props) {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Field label="Student number *" error={errors.studentNumber}>
+        <Field label="Student number" required error={errors.studentNumber}>
           <Input value={form.studentNumber} onChange={(e) => set("studentNumber", e.target.value)} autoFocus />
         </Field>
-        <Field label="Last name *" error={errors.lastname}>
+        <Field label="Last name" required error={errors.lastname}>
           <Input value={form.lastname} onChange={(e) => set("lastname", e.target.value)} />
         </Field>
-        <Field label="First name *" error={errors.firstname}>
+        <Field label="First name" required error={errors.firstname}>
           <Input value={form.firstname} onChange={(e) => set("firstname", e.target.value)} />
         </Field>
         <Field label="Middle initial">
           <Input value={form.middleInitial} maxLength={3} onChange={(e) => set("middleInitial", e.target.value)} />
         </Field>
-        <Field label="Gender *" error={errors.gender}>
+        <Field label="Gender" required error={errors.gender}>
           <NativeSelect value={form.gender} onChange={(e) => set("gender", e.target.value)}>
             <NativeSelectOption value="">Select</NativeSelectOption>
             {GENDERS.map((g) => (

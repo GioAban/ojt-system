@@ -8,6 +8,7 @@ import { useCooldown } from "@/hooks/useCooldown";
 import { AuthShell, StatusBlock } from "@/components/auth/AuthShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/label";
 
 /** Forgot password: laging parehong sagot, may account man o wala ang email */
 export default function ForgotPassword() {
@@ -77,7 +78,7 @@ export default function ForgotPassword() {
             </div>
           </div>
           <label className="flex flex-col gap-1.5 text-sm">
-            <span className="font-medium">Email</span>
+            <span className="font-medium">Email<RequiredMark /></span>
             <Input
               type="email"
               inputMode="email"

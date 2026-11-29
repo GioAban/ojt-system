@@ -49,7 +49,7 @@ export default function Register() {
         <CardContent>
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="programId">Program ID</Label>
+              <Label htmlFor="programId" required>Program ID</Label>
               <Input
                 id="programId"
                 name="programId"
@@ -60,7 +60,7 @@ export default function Register() {
               />
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="employeeNumber">Student/Employee Number</Label>
+              <Label htmlFor="employeeNumber" required>Student/Employee Number</Label>
               <Input
                 id="employeeNumber"
                 name="employeeNumber"
@@ -70,7 +70,7 @@ export default function Register() {
               />
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="fullname">Full Name</Label>
+              <Label htmlFor="fullname" required>Full Name</Label>
               <Input
                 id="fullname"
                 name="fullname"
@@ -80,7 +80,7 @@ export default function Register() {
               />
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email" required>Email</Label>
               <Input
                 id="email"
                 name="email"
@@ -91,7 +91,7 @@ export default function Register() {
               />
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="password">Password</Label>
+              <Label htmlFor="password" required>Password</Label>
               <Input
                 id="password"
                 name="password"

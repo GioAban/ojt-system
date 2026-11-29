@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { RequiredMark } from "@/components/ui/label";
 
 const BASE = "/coordinator/company-requests/link-requests";
 
@@ -490,7 +491,7 @@ function ReviewBody({ request, natures, onClose, onChanged }: SheetProps & { req
         )}
         {mode === "merge" && (
           <div className="mb-3 flex flex-col gap-2">
-            <label htmlFor="lr-merge" className="text-sm font-medium">Merge into</label>
+            <label htmlFor="lr-merge" className="text-sm font-medium">Merge into<RequiredMark /></label>
             <NativeSelect id="lr-merge" className="w-full" value={mergeInto} onChange={(e) => setMergeInto(e.target.value)}>
               {companyDupes.map((d) => <NativeSelectOption key={d.id} value={String(d.id)}>{d.name}</NativeSelectOption>)}
             </NativeSelect>

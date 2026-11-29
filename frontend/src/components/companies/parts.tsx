@@ -161,13 +161,9 @@ interface FieldProps {
 export function Field({ label, htmlFor, required, error, hint, className, children }: FieldProps) {
   return (
     <div className={cn("flex flex-col gap-2 [&>div]:w-full", className)}>
-      <Label htmlFor={htmlFor}>
+      <Label htmlFor={htmlFor} required={required}>
         {label}
-        {required ? (
-          <span className="text-destructive"> *</span>
-        ) : (
-          <span className="font-normal text-muted-foreground"> (optional)</span>
-        )}
+        {!required && <span className="font-normal text-muted-foreground"> (optional)</span>}
       </Label>
       {children}
       {error ? (

@@ -92,7 +92,7 @@ export function AddWeekDialog({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="week-from">From</Label>
+              <Label htmlFor="week-from" required>From</Label>
               <Input
                 id="week-from"
                 type="date"
@@ -101,7 +101,7 @@ export function AddWeekDialog({
               />
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="week-to">To</Label>
+              <Label htmlFor="week-to" required>To</Label>
               <Input
                 id="week-to"
                 type="date"

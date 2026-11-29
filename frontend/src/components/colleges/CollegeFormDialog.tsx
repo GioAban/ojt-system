@@ -139,7 +139,7 @@ export function CollegeFormDialog({
 
           <DialogBody className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="college-name">College name</Label>
+              <Label htmlFor="college-name" required>College name</Label>
               <Input
                 id="college-name"
                 maxLength={255}
@@ -149,7 +149,7 @@ export function CollegeFormDialog({
             </div>
 
             <div className="flex flex-col gap-2">
-              <Label htmlFor="college-abbreviation">Abbreviation</Label>
+              <Label htmlFor="college-abbreviation" required>Abbreviation</Label>
               <Input
                 id="college-abbreviation"
                 maxLength={20}
@@ -159,7 +159,7 @@ export function CollegeFormDialog({
             </div>
 
             <div className="flex flex-col gap-2">
-              <Label htmlFor="college-dean">Dean</Label>
+              <Label htmlFor="college-dean" required>Dean</Label>
               <Input
                 id="college-dean"
                 maxLength={45}

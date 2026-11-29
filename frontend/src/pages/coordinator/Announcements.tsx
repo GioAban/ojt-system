@@ -25,6 +25,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { RequiredMark } from "@/components/ui/label";
 
 const BASE = "/coordinator/announcements";
 const ACCEPT = ".pdf,.png,.jpg,.jpeg,.gif,.webp";
@@ -159,7 +160,7 @@ function AnnouncementForm({
         </label>
 
         <label className="flex flex-col gap-1 text-sm">
-          <span className="font-medium">Message</span>
+          <span className="font-medium">Message<RequiredMark /></span>
           <textarea
             value={message}
             onChange={(e) => setMessage(e.target.value)}

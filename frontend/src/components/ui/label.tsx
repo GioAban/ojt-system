@@ -1,7 +1,25 @@
 import * as React from "react"
 import { cn } from "cn"
 
-function Label({ className, ...props }: React.ComponentProps<"label">) {
+/** Pulang * sa tabi ng kailangang field (iisang itsura sa lahat ng form). Binabasa ng screen reader bilang "required". */
+function RequiredMark() {
+  return (
+    <>
+      <span aria-hidden="true" className="text-destructive"> *</span>
+      <span className="sr-only"> (required)</span>
+    </>
+  )
+}
+
+function Label({
+  className,
+  required = false,
+  children,
+  ...props
+}: React.ComponentProps<"label"> & {
+  /** Kailangang field: may pulang * sa dulo ng label */
+  required?: boolean
+}) {
   return (
     <label
       data-slot="label"
@@ -10,8 +28,18 @@ function Label({ className, ...props }: React.ComponentProps<"label">) {
         className
       )}
       {...props}
-    />
+    >
+      {required ? (
+        // Iisang item sa flex, para nakadikit ang * sa teksto
+        <span>
+          {children}
+          <RequiredMark />
+        </span>
+      ) : (
+        children
+      )}
+    </label>
   )
 }
 
-export { Label }
+export { Label, RequiredMark }
