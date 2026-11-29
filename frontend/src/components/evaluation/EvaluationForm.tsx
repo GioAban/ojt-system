@@ -30,6 +30,10 @@ interface RatingRowProps {
 
 /** Midterm: limang malalaking button. Kapag pinindot ulit ang napili, mabubura ito. */
 function RatingRow({ criterion, index, readOnly, onScore }: RatingRowProps) {
+  // Ibang pinakamataas (itinakda ng coordinator): numero ang ilalagay, hindi ang limang button
+  if (criterion.maxScore && criterion.maxScore !== 5) {
+    return <NumberRatingRow criterion={criterion} index={index} readOnly={readOnly} onScore={onScore} />;
+  }
   return (
     <li className="flex flex-col gap-2 border-b py-3 last:border-b-0 sm:flex-row sm:items-center sm:justify-between">
       <span className="min-w-0 text-sm">
@@ -64,6 +68,48 @@ function RatingRow({ criterion, index, readOnly, onScore }: RatingRowProps) {
   );
 }
 
+/** Midterm na may ibang pinakamataas: buong bilang mula 1 hanggang max */
+function NumberRatingRow({ criterion, index, readOnly, onScore }: RatingRowProps) {
+  const max = criterion.maxScore ?? 5;
+  const shown = criterion.score === null ? "" : String(criterion.score);
+  const [text, setText] = useState(shown);
+  const [prevShown, setPrevShown] = useState(shown);
+  if (prevShown !== shown) {
+    setPrevShown(shown);
+    if (text === "" || Number(text) !== criterion.score) setText(shown);
+  }
+  const parsed = text.trim() === "" ? null : Number(text);
+  const invalid = parsed !== null && (!Number.isInteger(parsed) || parsed < 1 || parsed > max);
+  return (
+    <li className="grid grid-cols-[minmax(0,1fr)_6rem] items-center gap-2 border-b py-2.5 last:border-b-0">
+      <label htmlFor={`rating-${criterion.id}`} className="min-w-0 text-sm">
+        {index}. {criterion.name} <span className="text-muted-foreground">(1–{max})</span>
+      </label>
+      <Input
+        id={`rating-${criterion.id}`}
+        inputMode="numeric"
+        disabled={readOnly}
+        aria-invalid={invalid}
+        value={text}
+        placeholder={`1–${max}`}
+        className="h-11 text-center"
+        onChange={(e) => {
+          const next = e.target.value;
+          setText(next);
+          const n = next.trim() === "" ? null : Number(next);
+          if (n === null) onScore(null);
+          else if (Number.isInteger(n) && n >= 1 && n <= max) onScore(n);
+        }}
+      />
+      {invalid && (
+        <p role="alert" className="col-span-2 text-xs text-destructive">
+          Enter a whole number from 1 to {max}. This value isn't saved.
+        </p>
+      )}
+    </li>
+  );
+}
+
 interface GradeRowProps {
   criterion: EvaluationCriterion;
   index: number;
@@ -81,8 +127,9 @@ function GradeRow({ criterion, index, readOnly, onScore }: GradeRowProps) {
     if (text === "" || Number(text) !== criterion.score) setText(shown);
   }
 
+  const max = criterion.maxScore && criterion.maxScore > 0 ? criterion.maxScore : 100;
   const parsed = text.trim() === "" ? null : Number(text);
-  const invalid = parsed !== null && (!Number.isFinite(parsed) || parsed < 0 || parsed > 100 || !/^\d+(\.\d{0,2})?$/.test(text.trim()));
+  const invalid = parsed !== null && (!Number.isFinite(parsed) || parsed < 0 || parsed > max || !/^\d+(\.\d{0,2})?$/.test(text.trim()));
 
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_5.5rem_4rem] items-center gap-2 border-b py-2.5 last:border-b-0">
@@ -95,22 +142,22 @@ function GradeRow({ criterion, index, readOnly, onScore }: GradeRowProps) {
         disabled={readOnly}
         aria-invalid={invalid}
         value={text}
-        placeholder="0–100"
+        placeholder={`0–${max}`}
         className="h-11 text-center"
         onChange={(e) => {
           const next = e.target.value;
           setText(next);
           const n = next.trim() === "" ? null : Number(next);
           if (n === null) onScore(null);
-          else if (Number.isFinite(n) && n >= 0 && n <= 100 && /^\d+(\.\d{0,2})?$/.test(next.trim())) onScore(n);
+          else if (Number.isFinite(n) && n >= 0 && n <= max && /^\d+(\.\d{0,2})?$/.test(next.trim())) onScore(n);
         }}
       />
       <span className="text-right text-sm tabular-nums text-muted-foreground">
-        {pointsOf(criterion.score, criterion.weight).toFixed(2)}
+        {pointsOf(criterion.score, criterion.weight, criterion.maxScore).toFixed(2)}
       </span>
       {invalid && (
         <p role="alert" className="col-span-3 text-xs text-destructive">
-          Enter a grade from 0 to 100, with up to 2 decimals. This value isn't saved.
+          Enter a grade from 0 to {max}, with up to 2 decimals. This value isn't saved.
         </p>
       )}
     </li>

@@ -6,12 +6,16 @@ export function isSignedCopyName(name: string) {
   return /\.(pdf|png|jpe?g|webp)$/i.test(name);
 }
 
+/**
+ * Midterm na rating, pataas (1 hanggang 5). Ang value ang iniimbak, hindi ang puwesto sa listahan,
+ * kaya hindi nagbabago ang kahulugan ng mga dating score kapag binago ang pagkakasunod-sunod.
+ */
 export const RATINGS = [
-  { value: 5, label: "Excellent" },
-  { value: 4, label: "Very Good" },
-  { value: 3, label: "Good" },
-  { value: 2, label: "Fair" },
   { value: 1, label: "Poor" },
+  { value: 2, label: "Fair" },
+  { value: 3, label: "Good" },
+  { value: 4, label: "Very Good" },
+  { value: 5, label: "Excellent" },
 ];
 
 /** Ang pinakamababang grade ng bawat band; walang band ang mas mababa sa 65 */
@@ -28,16 +32,22 @@ export function bandFor(grade: number) {
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-export function pointsOf(score: number | null, weight: number | null) {
+/** Midterm: rating mismo. Final: grade ÷ max × weight (sa max na 100, grade × weight ÷ 100 gaya ng dati) */
+export function pointsOf(score: number | null, weight: number | null, max?: number | null) {
   if (score === null) return 0;
-  return weight === null ? score : round2((score * weight) / 100);
+  return weight === null ? score : round2((score * weight) / (max && max > 0 ? max : 100));
+}
+
+/** Pinakamataas na score ng criterion, o ang default */
+export function maxOf(key: EvaluationFormData["key"], max: number | null | undefined) {
+  return max && max > 0 ? max : key === "MIDTERM_EVALUATION" ? 5 : 100;
 }
 
 /** Pareho ang kuwenta sa server; dito para makita agad habang nagta-type */
 export function totalsOf(form: EvaluationFormData) {
-  const sum = round2(form.criteria.reduce((total, c) => total + pointsOf(c.score, c.weight), 0));
+  const sum = round2(form.criteria.reduce((total, c) => total + pointsOf(c.score, c.weight, c.maxScore), 0));
   if (form.key === "MIDTERM_EVALUATION") {
-    const max = form.criteria.length * 5;
+    const max = form.criteria.reduce((total, c) => total + maxOf(form.key, c.maxScore), 0);
     return { total: sum, max, percent: max === 0 ? 0 : round2((sum / max) * 100) };
   }
   return { total: sum, max: 100, percent: sum };

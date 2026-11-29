@@ -8,7 +8,12 @@ export interface EvaluationCriterion {
   /** Final lang: bahagi nito sa 100 */
   weight: number | null;
   score: number | null;
+  /** Pinakamataas na score (Midterm default 5, Final default 100) */
+  maxScore?: number | null;
 }
+
+/** Ano ang gagawin ng student: signed copy lang, lahat ng score, o gaya ng dati (null) */
+export type EvaluationMode = "SIGNED_COPY" | "ENCODE" | null;
 
 export interface EvaluationFormData {
   key: "MIDTERM_EVALUATION" | "FINAL_EVALUATION";
@@ -35,6 +40,7 @@ export interface EvaluationFormData {
   editedBy: string | null;
   editedAt: string | null;
   editable: boolean;
+  mode?: EvaluationMode;
 }
 
 export interface EvaluationReviewData {

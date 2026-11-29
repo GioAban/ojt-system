@@ -11,6 +11,7 @@ import {
   Pencil,
   Plus,
   Search,
+  Settings2,
 } from "lucide-react";
 import api from "@/lib/api";
 import { postBulk } from "@/lib/bulk";
@@ -28,6 +29,7 @@ import type {
   WeeklyItem,
 } from "@/types/requirements";
 import { DashboardLayout } from "@/components/DashboardLayout";
+import { EvaluationSettingsDialog } from "@/components/evaluation/EvaluationSettingsDialog";
 import { PageHeader } from "@/components/PageHeader";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { EditRequirementDialog } from "@/components/requirements/EditRequirementDialog";
@@ -158,6 +160,7 @@ interface EvaluationActionsProps {
   onOpen: () => void;
   onEdit: () => void;
   onClose: () => void;
+  onSettings: () => void;
 }
 
 /** Status at mga button ng isang evaluation; galing ang status sa mga bukas na student */
@@ -166,6 +169,7 @@ function EvaluationActions({
   onOpen,
   onEdit,
   onClose,
+  onSettings,
 }: EvaluationActionsProps) {
   const open = item.openCount ?? 0;
   const total = item.studentCount ?? 0;
@@ -213,6 +217,10 @@ function EvaluationActions({
           Close evaluation
         </Button>
       )}
+      <Button type="button" variant="outline" size="sm" onClick={onSettings}>
+        <Settings2 className="h-3.5 w-3.5" />
+        Settings
+      </Button>
     </>
   );
 }
@@ -238,6 +246,7 @@ export default function Requirements() {
     opening: boolean;
   } | null>(null);
   const [closing, setClosing] = useState<DocumentItem | null>(null);
+  const [settingsFor, setSettingsFor] = useState<{ key: "MIDTERM_EVALUATION" | "FINAL_EVALUATION"; title: string } | null>(null);
   const [confirm, setConfirm] = useState<ConfirmTarget | null>(null);
   const [confirming, setConfirming] = useState(false);
 
@@ -633,6 +642,7 @@ export default function Requirements() {
                           setBuiltIn({ item: section.items[0], opening: false })
                         }
                         onClose={() => setClosing(section.items[0])}
+                        onSettings={() => setSettingsFor({ key: section.key, title: section.title })}
                       />
                     )
                   }
@@ -698,6 +708,16 @@ export default function Requirements() {
           item={form.item}
           existingMonths={existingMonths}
           onSaved={(message) => notify.success(message)}
+        />
+      )}
+
+      {settingsFor && semesterId !== null && (
+        <EvaluationSettingsDialog
+          open
+          onOpenChange={(o) => { if (!o) setSettingsFor(null); }}
+          semesterId={semesterId}
+          evaluationKey={settingsFor.key}
+          title={settingsFor.title}
         />
       )}
 
