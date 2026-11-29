@@ -1,135 +1,108 @@
 import type { ReactNode } from "react";
-import {
-  ClipboardCheck,
-  FileText,
-  Clock,
-  Building2,
-  Users,
-  BellRing,
-} from "lucide-react";
-import { CoordinatorDirectory } from "./CoordinatorDirectory";
+import { BellRing, Building2, ClipboardCheck, FileText } from "lucide-react";
+import { BETA } from "@/config/brand";
+import { cn } from "@/lib/utils";
+import { LogoTile } from "@/components/brand/Logo";
 
-const FEATURES = [
-  { icon: Building2, title: "Company placement", text: "Track your host company, supervisor and deployment details." },
-  { icon: Clock, title: "Hours & attendance", text: "Log daily hours and see your progress toward the required OJT hours." },
-  { icon: FileText, title: "Documents & reports", text: "Submit requirements, journals and reports in one place." },
-  { icon: ClipboardCheck, title: "Evaluations", text: "View supervisor and coordinator evaluations as they are released." },
-  { icon: Users, title: "Coordinator support", text: "Your OJT coordinator manages your class, account and requirements." },
-  { icon: BellRing, title: "Updates", text: "Stay current on deadlines and announcements for your semester." },
+const INFO = [
+  { icon: Building2, title: "Placement & hours", text: "Your company, supervisor and progress toward required hours." },
+  { icon: FileText, title: "Documents & reports", text: "Requirements, weekly reports and DTR in one place." },
+  { icon: ClipboardCheck, title: "Evaluations", text: "Midterm and final evaluations as they are released." },
+  { icon: BellRing, title: "Updates", text: "Deadlines and announcements from your coordinator." },
 ];
 
-const PROGRAMS = [
-  "Bachelor of Science in Information Technology (BSIT)",
-  "Bachelor of Library and Information Science (BLIS)",
-];
+const PROGRAMS = ["BS Information Technology (BSIT)", "BS Library and Information Science (BLIS)"];
 
-/** Minimalist na login page: logo, features, login card, CITE info, coordinators at footer */
+/** Logo ng system, pangalan at Beta; ginagamit sa mobile bar at sa info panel */
+function Brand({ className }: { className?: string }) {
+  return (
+    <div className={cn("flex items-center gap-3", className)}>
+      <LogoTile className="h-10 w-10" />
+      <div className="min-w-0 leading-tight">
+        <p className="flex items-center gap-1.5 text-sm font-semibold">
+          CITE OJT System
+          {BETA.enabled && (
+            <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-1.5 py-px text-[10px] font-semibold uppercase leading-4 tracking-wide text-amber-700 dark:text-amber-300">
+              {BETA.label}
+            </span>
+          )}
+        </p>
+        <p className="text-xs text-muted-foreground">College of Information and Technology Education</p>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Login page, isang screen sa desktop: sa kaliwa ang maikling impormasyon ng CITE, sa kanan ang form.
+ * Sa phone: maliit na bar, ang form muna (kita agad ang Sign in), saka ang impormasyon sa ibaba.
+ * Walang kailangang network para ma-render (mga larawan ay same-origin at naka-precache).
+ */
 export function LoginLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-dvh overflow-x-clip bg-background text-foreground">
-      <header className="border-b">
-        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
-          <img src="/logos/ucu-logo.png" alt="Urdaneta City University" className="h-10 w-10 shrink-0 object-contain" />
-          <div className="min-w-0 leading-tight">
-            <p className="text-sm font-semibold">Urdaneta City University</p>
-            <p className="text-xs text-muted-foreground">College of Information and Technology Education</p>
-          </div>
-        </div>
+    <div className="flex min-h-dvh flex-col overflow-x-clip bg-background text-foreground lg:flex-row">
+      <header className="border-b px-4 py-2.5 lg:hidden">
+        <Brand />
       </header>
 
-      <main>
-        <section className="mx-auto grid max-w-6xl gap-10 px-4 py-8 sm:py-12 lg:grid-cols-[1.2fr_1fr] lg:items-center lg:gap-12 lg:py-20">
-          <div className="order-2 lg:order-none">
-            <p className="text-sm font-medium text-primary">OJT / Practicum System</p>
-            <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-4xl">
-              Your on-the-job training, organized in one place.
-            </h1>
-            <p className="mt-3 max-w-xl text-muted-foreground">
-              Built for CITE students, OJT coordinators and staff of Urdaneta City University.
+      <main className="order-1 flex flex-1 justify-center px-4 py-6 sm:px-8 sm:py-10 lg:order-2 lg:items-center lg:px-12 lg:py-8">
+        <div className="w-full max-w-sm">
+          {children}
+          {BETA.enabled && (
+            <p className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-center text-xs text-amber-800 dark:text-amber-200">
+              {BETA.loginNote}
             </p>
-            <ul className="mt-8 grid gap-5 sm:grid-cols-2">
-              {FEATURES.map(({ icon: Icon, title, text }) => (
-                <li key={title} className="flex gap-3">
-                  <Icon className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden />
-                  <div>
-                    <p className="text-sm font-medium">{title}</p>
-                    <p className="text-sm text-muted-foreground">{text}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="order-1 w-full max-w-md justify-self-center sm:rounded-2xl sm:border sm:bg-card sm:p-8 sm:shadow-sm lg:order-none">
-            <div className="mb-5 flex flex-col items-center text-center sm:mb-6">
-              <img src="/logos/cite-seal.png" alt="CITE seal" className="h-16 w-16 object-contain" />
-              <h2 className="mt-3 text-xl font-semibold">Sign in</h2>
-              <p className="text-sm text-muted-foreground">Use your Gmail or Student ID.</p>
-            </div>
-            {children}
-          </div>
-        </section>
-
-        <section className="border-t bg-muted/30">
-          <div className="mx-auto grid max-w-6xl gap-10 px-4 py-10 sm:py-14 lg:grid-cols-2">
-            <div>
-              <div className="flex items-center gap-3">
-                <img src="/logos/cite-seal.png" alt="" className="h-12 w-12 object-contain" />
-                <h2 className="text-2xl font-semibold tracking-tight">About CITE</h2>
-              </div>
-              <p className="mt-4 text-muted-foreground">
-                The College of Information and Technology Education (CITE) of Urdaneta City University prepares
-                students for careers in computing and information science through quality instruction, research and
-                community engagement.
-              </p>
-              <h3 className="mt-6 text-sm font-semibold">Programs</h3>
-              <ul className="mt-2 list-disc pl-5 text-sm text-muted-foreground">
-                {PROGRAMS.map((p) => (
-                  <li key={p}>{p}</li>
-                ))}
-              </ul>
-              <h3 className="mt-6 text-sm font-semibold">Contact</h3>
-              <p className="mt-2 text-sm text-muted-foreground">
-                cite@ucu.edu.ph · (075) 204 9020 local 2120
-                <br />
-                San Vicente West, Urdaneta City, Pangasinan
-              </p>
-              <p className="mt-3 text-xs text-muted-foreground">
-                Source: <a className="underline" href="https://ucu.edu.ph" target="_blank" rel="noreferrer">ucu.edu.ph</a>.
-                Please confirm vision, mission and goals with the college.
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-4 rounded-2xl border bg-card p-5 sm:p-6">
-              <img src="/logos/ucu-60-years.png" alt="UCU 60 years" className="h-24 w-auto self-start object-contain" />
-              <h2 className="text-xl font-semibold tracking-tight">Urdaneta City University</h2>
-              <p className="text-sm text-muted-foreground">
-                Founded in 1966 as Urdaneta Community College by Dr. Pedro T. Orata, the institution became a city
-                university in 2006 and continues to serve Pangasinan and nearby provinces from its campus in San
-                Vicente West, Urdaneta City.
-              </p>
-            </div>
-          </div>
-        </section>
-
-        <CoordinatorDirectory />
+          )}
+        </div>
       </main>
 
-      <footer className="border-t">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-xs text-muted-foreground">
-          <div className="flex items-center gap-3">
-            <img src="/logos/ucu-logo.png" alt="" className="h-8 w-8 object-contain" />
-            <img src="/logos/cite-seal.png" alt="" className="h-8 w-8 object-contain" />
-            <img src="/logos/ucu-60-years.png" alt="" className="h-8 w-auto object-contain" />
-          </div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      <aside className="order-2 border-t bg-muted/40 px-4 py-8 sm:px-8 lg:order-1 lg:flex lg:w-[45%] lg:max-w-2xl lg:flex-col lg:justify-between lg:gap-8 lg:border-r 2xl:justify-center 2xl:gap-16 lg:border-t-0 lg:px-12 lg:py-10">
+        <div>
+          <Brand className="hidden lg:flex" />
+          <h2 className="text-xl font-semibold tracking-tight lg:mt-10 lg:text-3xl">Your OJT, organized in one place.</h2>
+          <p className="mt-2 max-w-md text-sm text-muted-foreground lg:text-base">
+            Track your placement, hours, documents and evaluations from deployment to completion.
+          </p>
+          <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-1 lg:gap-3.5 xl:grid-cols-2 xl:gap-5">
+            {INFO.map(({ icon: Icon, title, text }) => (
+              <li key={title} className="flex gap-3">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+                  <Icon className="h-4 w-4" aria-hidden />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">{title}</p>
+                  <p className="text-sm text-muted-foreground">{text}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="mt-8 flex flex-col gap-4 text-sm lg:mt-0">
+          <p className="text-muted-foreground">
+            CITE prepares students for careers in computing and information science.
+          </p>
+          <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-[auto_1fr]">
+            <dt className="font-medium">Programs</dt>
+            <dd className="text-muted-foreground">{PROGRAMS.join(" · ")}</dd>
+            <dt className="font-medium">Contact</dt>
+            <dd className="text-muted-foreground">
+              <a href="mailto:cite@ucu.edu.ph" className="underline-offset-2 hover:text-foreground hover:underline">
+                cite@ucu.edu.ph
+              </a>{" "}
+              · (075) 204 9020 local 2120
+              <br />
+              San Vicente West, Urdaneta City, Pangasinan
+            </dd>
+          </dl>
+          <p className="flex flex-wrap gap-x-3 gap-y-1 border-t pt-4 text-xs text-muted-foreground">
             <a href="/privacy" className="underline underline-offset-2 hover:text-foreground">
               Privacy Notice
             </a>
-            <p>© {new Date().getFullYear()} Urdaneta City University · CITE OJT System</p>
-          </div>
+            <span>© {new Date().getFullYear()} CITE OJT System</span>
+          </p>
         </div>
-      </footer>
+      </aside>
     </div>
   );
 }

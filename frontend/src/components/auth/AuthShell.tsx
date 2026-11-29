@@ -1,19 +1,29 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
+import { LogoTile } from "@/components/brand/Logo";
 
-/** Pampublikong page na walang login (verify email, forgot/reset password): logo, isang card, mobile first */
+/**
+ * Pampublikong page na walang login (verify email, forgot/reset password): logo ng system, isang card, mobile first.
+ * Kapareho ng login page: CITE lang ang pagkakakilanlan.
+ */
 export function AuthShell({ label, children, footer }: { label: string; children: ReactNode; footer?: ReactNode }) {
   return (
-    <main className="min-h-dvh bg-muted/30">
-      <div className="mx-auto w-full max-w-md px-4 pb-10 pt-6 sm:pt-16">
-        <Link to="/login" className="mb-4 flex items-center justify-center gap-2">
-          <img src="/logos/ucu-logo.png" alt="" className="h-8 w-8 object-contain" />
-          <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">OJT System · {label}</span>
+    <main className="flex min-h-dvh flex-col bg-muted/40">
+      <div className="mx-auto w-full max-w-md flex-1 px-4 pb-6 pt-6 sm:pt-16">
+        <Link to="/login" className="mb-4 flex items-center justify-center gap-2 rounded-md">
+          <LogoTile className="h-8 w-8 rounded-md" />
+          <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">CITE OJT System · {label}</span>
         </Link>
         <div className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">{children}</div>
         {footer && <div className="mt-4 text-center text-sm text-muted-foreground">{footer}</div>}
       </div>
+      <p className="flex flex-wrap justify-center gap-x-3 gap-y-1 px-4 pb-6 text-xs text-muted-foreground">
+        <a href="/privacy" className="underline underline-offset-2 hover:text-foreground">
+          Privacy Notice
+        </a>
+        <span>© {new Date().getFullYear()} CITE OJT System</span>
+      </p>
     </main>
   );
 }
