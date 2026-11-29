@@ -28,3 +28,6 @@ database/RDS PASSWORD.txt
 *.pem
 *.key
 backend/local-run.sh
+# Lokal na tala (may credentials ang readme.md); sa ugat lang ng repo, hindi ang ibang README
+/readme.md
+/SETUP-v29.txt
