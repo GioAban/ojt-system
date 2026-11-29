@@ -224,6 +224,15 @@ public class RegistrationEmailService {
         return result("created", r);
     }
 
+    /**
+     * Registration gamit ang Google: verified na ng Google ang email, kaya walang link at walang mano-manong
+     * pag-verify (anuman ang paraan ng coordinator). Sumusunod pa rin sa "Also require my approval" ng link.
+     * Ang r ay bagong save na EMAIL_PENDING. Sagot: created, awaiting_approval, o taken.
+     */
+    public String completeGoogleRegistration(StudentRegistration r) {
+        return completeEmailVerification(r, true, false).result();
+    }
+
     /** Ang sagot kapag nagamit na ang link o tapos na ang registration */
     private VerifyResult afterTheFact(StudentRegistration r) {
         return switch (r.getStatus()) {

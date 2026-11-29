@@ -510,7 +510,8 @@ public class RegistrationController {
                 r.getEmailVerifiedAt() != null,
                 linkSentAt == null ? null : linkSentAt.toString(),
                 r.getStudentId(),
-                r.getManuallyVerifiedAt() == null ? null : r.getManuallyVerifiedAt().toString());
+                r.getManuallyVerifiedAt() == null ? null : r.getManuallyVerifiedAt().toString(),
+                r.getAuthProvider());
     }
 
     private Map<Long, LocalDateTime> lastLinkSent(List<StudentRegistration> list) {

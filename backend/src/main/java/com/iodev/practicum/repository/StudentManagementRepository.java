@@ -40,6 +40,11 @@ public interface StudentManagementRepository extends JpaRepository<Student, Long
     @Query("select s from Student s where lower(s.email) = lower(:email)")
     List<Student> findByEmail(@Param("email") String email);
 
+    /** Ang student na naka-link sa Google account na ito (Batch 10) */
+    java.util.Optional<Student> findByGoogleSub(String googleSub);
+
+    boolean existsByGoogleSub(String googleSub);
+
     /** Mga student na may account at ganitong Student ID; pinakabagong semester ang una */
     @Query("select s from Student s where lower(s.studentNumber) = lower(:number) "
             + "and s.email is not null and s.email <> '' and (s.isArchived is null or s.isArchived = false) "

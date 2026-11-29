@@ -1,14 +1,25 @@
 package com.iodev.practicum.controller;
 
+import com.iodev.practicum.dto.AuthResponse;
+import com.iodev.practicum.dto.RegistrationDtos.GoogleStartRequest;
 import com.iodev.practicum.dto.RegistrationDtos.RegisterRequest;
 import com.iodev.practicum.model.College;
 import com.iodev.practicum.model.Coordinator;
 import com.iodev.practicum.model.EnrollmentLink;
 import com.iodev.practicum.model.Program;
+import com.iodev.practicum.model.GoogleRegistrationTicket;
 import com.iodev.practicum.model.Semester;
+import com.iodev.practicum.model.Student;
 import com.iodev.practicum.model.StudentRegistration;
 import com.iodev.practicum.repository.StudentRegistrationRepository;
 import com.iodev.practicum.repository.EnrollmentLinkRepository;
+import com.iodev.practicum.repository.StudentManagementRepository;
+import com.iodev.practicum.security.JwtUtil;
+import com.iodev.practicum.service.RateLimiter;
+import com.iodev.practicum.service.google.GoogleAuthException;
+import com.iodev.practicum.service.google.GoogleAuthService;
+import com.iodev.practicum.service.google.GoogleIdentity;
+import com.iodev.practicum.service.google.GoogleSignInService;
 import com.iodev.practicum.service.ActionException;
 import com.iodev.practicum.model.EmailToken;
 import com.iodev.practicum.service.EmailTokenService;
@@ -58,6 +69,12 @@ public class EnrollmentController {
     @Autowired private RegistrationEmailService registrationEmails;
     @Autowired private EmailTokenService emailTokens;
     @Autowired private com.iodev.practicum.service.CoordinatorNotifier notifier;
+    @Autowired private GoogleAuthService googleAuth;
+    @Autowired private StudentManagementRepository students;
+    @Autowired private RateLimiter limiter;
+    @Autowired private JwtUtil jwtUtil;
+
+    private static final long TEN_MINUTES = 10 * 60_000;
 
     /** Status ng link at detalye (college, program, semester, coordinator, course) para sa registration page */
     @GetMapping("/info")
@@ -84,6 +101,72 @@ public class EnrollmentController {
         // email = link sa email; manual = ang coordinator ang magve-verify (walang email)
         out.put("verification", coordinator.isManualVerification() ? "manual" : "email");
         return ResponseEntity.ok(out);
+    }
+
+    /**
+     * "Continue with Google" (Batch 10): sinusuri ang Google ID token at ibinabalik ang ticket (15 minuto, isang
+     * beses lang) kasama ang pangalan at email na galing sa Google. 409 kapag ginagamit na ang email o ang Google
+     * account; signInWithGoogle = true kapag student account na ito (puwede nang mag-Sign in with Google).
+     */
+    @PostMapping("/google")
+    @Transactional
+    public ResponseEntity<?> google(@RequestBody(required = false) GoogleStartRequest r, HttpServletRequest http) {
+        try {
+            googleAuth.requireEnabled();
+            if (!limiter.allow("ip:google-reg:" + http.getRemoteAddr(), 120, TEN_MINUTES)) {
+                throw GoogleAuthException.tooMany();
+            }
+            EnrollmentLink link = r == null || r.token() == null || r.token().isBlank() ? null
+                    : links.findByToken(r.token().trim()).orElse(null);
+            ResponseEntity<?> closed = linkProblem(link);
+            if (closed != null) return closed;
+
+            GoogleIdentity id = googleAuth.verify(r.credential(), r.nonce());
+            if (!limiter.allow("sub:google-reg:" + id.sub(), 10, TEN_MINUTES)) {
+                throw GoogleAuthException.tooMany();
+            }
+            ResponseEntity<?> taken = googleTaken(id.email(), id.sub());
+            if (taken != null) return taken;
+
+            GoogleAuthService.Issued t = googleAuth.issueTicket(link.getId(), id);
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("ticket", t.ticket());
+            out.put("expiresAt", t.expiresAt().atZone(java.time.ZoneId.systemDefault()).toInstant().toString());
+            out.put("email", id.email());
+            out.put("firstname", id.givenName() == null ? "" : id.givenName());
+            out.put("lastname", id.familyName() == null ? "" : id.familyName());
+            return ResponseEntity.ok(out);
+        } catch (GoogleAuthException e) {
+            return ResponseEntity.status(e.getStatus()).body(e.body());
+        }
+    }
+
+    /** 409 kapag may account na ang email o ang Google account; null = puwede */
+    private ResponseEntity<?> googleTaken(String email, String sub) {
+        boolean student = students.emailExists(email) || students.existsByGoogleSub(sub);
+        if (student || registrationService.emailTaken(email, null) || registrations.googleSubActive(sub)) {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("message", RegistrationService.EMAIL_TAKEN);
+            body.put("fieldErrors", Map.of("email", RegistrationService.EMAIL_TAKEN));
+            body.put("signInWithGoogle", student);
+            return ResponseEntity.status(409).body(body);
+        }
+        return null;
+    }
+
+    /** Parehong pagsusuri ng link sa /google at /register; null = bukas */
+    private ResponseEntity<?> linkProblem(EnrollmentLink link) {
+        if (link == null) {
+            return ResponseEntity.status(410).body("This link isn't valid. Ask your coordinator for the correct one.");
+        }
+        String status = statusOf(link);
+        if (status.equals("closed")) {
+            return ResponseEntity.status(410).body("Registration is closed. Please contact your coordinator.");
+        }
+        if (status.equals("expired")) {
+            return ResponseEntity.status(410).body("The registration deadline has passed. Please contact your coordinator.");
+        }
+        return null;
     }
 
     /** Magparehistro. Sagot: {state: "submitted"} o error na may fieldErrors */
@@ -116,6 +199,18 @@ public class EnrollmentController {
             return ResponseEntity.status(410).body("The registration deadline has passed. Please contact your coordinator.");
         }
 
+        // Google (Batch 10): ang email ay galing sa ticket, hindi sa form; walang password
+        GoogleRegistrationTicket ticket = null;
+        if (r.googleTicket() != null && !r.googleTicket().isBlank()) {
+            try {
+                ticket = googleAuth.openTicket(r.googleTicket(), link.getId());
+            } catch (GoogleAuthException e) {
+                fail(ip);
+                return ResponseEntity.status(e.getStatus()).body(e.body());
+            }
+        }
+        boolean google = ticket != null;
+
         // Pagsusuri bawat field (parehong mensahe sa form)
         FieldErrors errors = new FieldErrors();
         String number = field(errors, "studentNumber", () -> profiles.validNumber(r.studentNumber()));
@@ -124,8 +219,8 @@ public class EnrollmentController {
         String mi = field(errors, "middleInitial", () -> registrationService.initial(r.middleInitial()));
         String year = field(errors, "year", () -> registrationService.year(r.year()));
         String gender = field(errors, "gender", () -> registrationService.gender(r.gender()));
-        String email = field(errors, "email", () -> profiles.validEmail(r.email()));
-        String pw = registrationService.passwordProblem(r.password(), r.confirmPassword(), number);
+        String email = google ? ticket.getEmail() : field(errors, "email", () -> profiles.validEmail(r.email()));
+        String pw = google ? null : registrationService.passwordProblem(r.password(), r.confirmPassword(), number);
         if (pw != null) {
             errors.add(pw.startsWith("Passwords don't") ? "confirmPassword" : "password", pw);
         }
@@ -142,7 +237,19 @@ public class EnrollmentController {
             fail(ip);
             return conflict("studentNumber", RegistrationService.NUMBER_TAKEN);
         }
-        if (registrationService.emailTaken(email, null)) {
+        if (google) {
+            ResponseEntity<?> taken = googleTaken(email, ticket.getGoogleSub());
+            if (taken != null) {
+                fail(ip);
+                return taken;
+            }
+            // Isang beses lang; kapag nabigo ang natitira, babalik ito kasama ng transaction
+            try {
+                googleAuth.consumeTicket(ticket);
+            } catch (GoogleAuthException e) {
+                return ResponseEntity.status(e.getStatus()).body(e.body());
+            }
+        } else if (registrationService.emailTaken(email, null)) {
             fail(ip);
             return conflict("email", RegistrationService.EMAIL_TAKEN);
         }
@@ -167,11 +274,19 @@ public class EnrollmentController {
         reg.setGender(gender);
         reg.setCourse(courseFor(coordinator)); // galing sa program, hindi sa client
         reg.setEmail(email);
-        reg.setPasswordHash(passwordEncoder.encode(r.password()));
+        // Google: random na hash na walang tutugma (sa Google siya nagla-login)
+        reg.setPasswordHash(google ? GoogleSignInService.unusablePasswordHash(passwordEncoder)
+                : passwordEncoder.encode(r.password()));
+        if (google) {
+            reg.setAuthProvider(StudentRegistration.PROVIDER_GOOGLE);
+            reg.setGoogleSub(ticket.getGoogleSub());
+        }
         reg.setPrivacyAckAt(LocalDateTime.now());
         reg.setPrivacyAckVersion(privacySettings.getNoticeVersion());
         registrations.save(reg);
         succeed(ip);
+
+        if (google) return googleDone(reg);
 
         // Link sa email (sa background, pagkatapos ng commit). Kapag lampas sa hangganan ng address na ito,
         // walang ipinapadala pero pareho pa rin ang sagot. Ang abiso sa coordinator ay kapag na-verify na ang email.
@@ -185,6 +300,23 @@ public class EnrollmentController {
         }
 
         return ResponseEntity.ok(Map.of("state", "submitted", "verification", manual ? "manual" : "email"));
+    }
+
+    /**
+     * Tapos na ang Google registration: verified ang email, kaya account agad (at naka-login na) o naghihintay
+     * ng approval ng coordinator. Walang email na ipinapadala.
+     */
+    private ResponseEntity<?> googleDone(StudentRegistration reg) {
+        String result = registrationEmails.completeGoogleRegistration(reg);
+        if ("created".equals(result) && reg.getStudentId() != null) {
+            Student s = students.findById(reg.getStudentId()).orElse(null);
+            if (s != null) {
+                String token = jwtUtil.generateToken(s.getEmail());
+                return ResponseEntity.ok(Map.of("state", "created", "provider", "google",
+                        "auth", new AuthResponse(token, s.getEmail(), s.getFirstname() + " " + s.getLastname(), "STUDENT", null)));
+            }
+        }
+        return ResponseEntity.ok(Map.of("state", "approval", "provider", "google"));
     }
 
     // ---------------------------------------------------------------------

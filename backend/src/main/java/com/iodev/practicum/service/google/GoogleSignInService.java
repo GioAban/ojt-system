@@ -1,0 +1,137 @@
+package com.iodev.practicum.service.google;
+
+import com.iodev.practicum.model.Student;
+import com.iodev.practicum.model.StudentNotification;
+import com.iodev.practicum.model.StudentRegistration;
+import com.iodev.practicum.repository.StudentManagementRepository;
+import com.iodev.practicum.repository.StudentNotificationRepository;
+import com.iodev.practicum.repository.StudentRegistrationRepository;
+import com.iodev.practicum.service.CoordinatorNotifier;
+import com.iodev.practicum.service.RegistrationService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.security.SecureRandom;
+import java.time.LocalDateTime;
+import java.util.Base64;
+import java.util.List;
+
+/**
+ * "Sign in with Google" ng student. Hindi kailanman gumagawa ng account.
+ * 1) Student na naka-link sa sub na ito. 2) Kung wala: student na may parehong email (verified ng Google) at
+ * wala pang naka-link na Google: iuugnay (ang Google ang nagpatunay na kanya ang email; kapareho ng epekto
+ * ng "Forgot password"). Ang may ibang naka-link na Google ay hindi kailanman papalitan.
+ * 3) Kung wala pa ring student: ang mensahe ng Google registration (naghihintay / na-reject), o "Register first".
+ * Coordinator, staff at director: hindi kasama (password lang sila).
+ */
+@Service
+public class GoogleSignInService {
+
+    private static final Logger log = LoggerFactory.getLogger(GoogleSignInService.class);
+    private static final SecureRandom RANDOM = new SecureRandom();
+
+    public static final String NO_ACCOUNT_MESSAGE =
+            "No account yet. Register first using the link from your coordinator.";
+    public static final String MISMATCH_MESSAGE =
+            "This Google account isn't linked to your OJT account. Sign in with your email and password.";
+    public static final String INACTIVE_MESSAGE =
+            "Your account is no longer active. If you think this is a mistake, contact your coordinator.";
+
+    private final StudentManagementRepository students;
+    private final StudentRegistrationRepository registrations;
+    private final StudentNotificationRepository studentNotifications;
+    private final CoordinatorNotifier notifier;
+    private final PasswordEncoder passwordEncoder;
+
+    public GoogleSignInService(StudentManagementRepository students, StudentRegistrationRepository registrations,
+                               StudentNotificationRepository studentNotifications, CoordinatorNotifier notifier,
+                               PasswordEncoder passwordEncoder) {
+        this.students = students;
+        this.registrations = registrations;
+        this.studentNotifications = studentNotifications;
+        this.notifier = notifier;
+        this.passwordEncoder = passwordEncoder;
+    }
+
+    /** Ang student na puwedeng mag-login; ibinabato ang GoogleAuthException sa ibang kaso */
+    @Transactional
+    public Student signIn(GoogleIdentity id) {
+        Student s = students.findByGoogleSub(id.sub()).orElse(null);
+        if (s != null) {
+            checkActive(s);
+            return s;
+        }
+
+        List<Student> byEmail = students.findByEmail(id.email());
+        if (!byEmail.isEmpty()) {
+            Student match = byEmail.get(0);
+            if (match.getGoogleSub() != null && !match.getGoogleSub().isBlank()) {
+                log.info("Google sign-in rejected: other Google account linked");
+                throw new GoogleAuthException(409, GoogleAuthException.MISMATCH, MISMATCH_MESSAGE);
+            }
+            checkActive(match);
+            link(match, id.sub());
+            return match;
+        }
+
+        // Walang account: baka may Google registration na naghihintay o na-reject
+        StudentRegistration r = registrations.findFirstByGoogleSubOrderByIdDesc(id.sub()).orElse(null);
+        if (r != null && (StudentRegistration.PENDING.equals(r.getStatus())
+                || StudentRegistration.REJECTED.equals(r.getStatus()))) {
+            throw new GoogleAuthException(403, GoogleAuthException.BLOCKED, RegistrationService.loginMessage(r));
+        }
+        throw new GoogleAuthException(404, GoogleAuthException.NO_ACCOUNT, NO_ACCOUNT_MESSAGE);
+    }
+
+    private static void checkActive(Student s) {
+        if (!Boolean.TRUE.equals(s.getIsArchived())) return;
+        if (s.getAccessRevokedAt() != null) {
+            String reason = s.getAccessRevokeReason() == null ? "" : " Reason: " + s.getAccessRevokeReason();
+            throw new GoogleAuthException(403, GoogleAuthException.BLOCKED,
+                    "Your coordinator removed your access to the OJT System." + reason
+                            + " If you think this is a mistake, contact your coordinator.");
+        }
+        throw new GoogleAuthException(403, GoogleAuthException.BLOCKED, INACTIVE_MESSAGE);
+    }
+
+    /**
+     * Unang Google sign-in ng dati nang account. Kapag pansamantalang password pa (gawa ng coordinator), hindi na
+     * ito gagana: random na hash ang ipinapalit (walang tutugma), at puwedeng mag-set ng sariling password mamaya.
+     */
+    private void link(Student s, String sub) {
+        s.setGoogleSub(sub);
+        s.setGoogleLinkedAt(LocalDateTime.now());
+        if (Boolean.TRUE.equals(s.getMustChangePassword())) {
+            s.setPassword(unusablePasswordHash(passwordEncoder));
+            s.setTemporaryPassword(null);
+            s.setMustChangePassword(false);
+            s.setPasswordLogin(false);
+        }
+        students.save(s);
+        log.info("Google sign-in linked to student {}", s.getId());
+
+        try {
+            studentNotifications.save(new StudentNotification(s.getId(), "google_linked",
+                    "You signed in with Google",
+                    "You can now sign in with Google. If this wasn't you, contact your coordinator right away."));
+        } catch (RuntimeException e) {
+            log.warn("Couldn't save the student notification", e);
+        }
+        if (s.getCoordinator() != null) {
+            notifier.quietToCoordinator(s.getCoordinator().getId(), "registration",
+                    "Google sign-in linked: " + s.getLastname() + ", " + s.getFirstname(),
+                    s.getStudentNumber() + " now signs in with Google (same email as their account).",
+                    "/coordinator/students");
+        }
+    }
+
+    /** BCrypt ng 32 random na byte na hindi ipinapakita kahit kanino: walang password na tutugma rito */
+    public static String unusablePasswordHash(PasswordEncoder encoder) {
+        byte[] bytes = new byte[32];
+        RANDOM.nextBytes(bytes);
+        return encoder.encode(Base64.getEncoder().encodeToString(bytes));
+    }
+}

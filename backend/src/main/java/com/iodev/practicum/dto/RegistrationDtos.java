@@ -20,7 +20,15 @@ public final class RegistrationDtos {
             String password,
             String confirmPassword,
             Boolean privacyAccepted,
-            String website) {}
+            String website,
+            /* Galing sa "Continue with Google" (Batch 10): kapag meron, ang email ay galing sa ticket at walang password */
+            String googleTicket) {}
+
+    /** "Continue with Google" sa registration page: link token, Google ID token at ang nonce na galing sa amin */
+    public record GoogleStartRequest(String token, String credential, String nonce) {}
+
+    /** "Sign in with Google" sa login page */
+    public record GoogleSignInRequest(String credential, String nonce) {}
 
     /** Isang row sa Pending registrations tab */
     public record RegistrationRow(
@@ -44,7 +52,9 @@ public final class RegistrationDtos {
             /* Ang Student na nagawa (para sa Revoke) */
             Long studentId,
             /* Kailan vine-verify ng coordinator ang email nang mano-mano; null = hindi */
-            String manuallyVerifiedAt) {}
+            String manuallyVerifiedAt,
+            /* PASSWORD o GOOGLE (Batch 10) */
+            String provider) {}
 
     /** Isang pahina ng Registrations tab; counts = bilang kada grupo (EMAIL, APPROVAL, CREATED, CLOSED) */
     public record RegistrationPage(List<RegistrationRow> items, long total, int page, int size,

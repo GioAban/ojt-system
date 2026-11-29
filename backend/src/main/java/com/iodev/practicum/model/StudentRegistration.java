@@ -15,7 +15,9 @@ import java.time.LocalDateTime;
 @Table(name = "student_registrations", indexes = {
         @Index(name = "idx_student_reg_lookup", columnList = "coordinator_id,semester_id,status"),
         @Index(name = "idx_student_reg_email", columnList = "email"),
-        @Index(name = "idx_student_reg_number", columnList = "semester_id,student_number")
+        @Index(name = "idx_student_reg_number", columnList = "semester_id,student_number"),
+        // Hindi unique: ang REJECTED na Google registration ay hindi dapat humarang sa muling pagpaparehistro
+        @Index(name = "idx_student_reg_google_sub", columnList = "google_sub")
 })
 public class StudentRegistration {
 
@@ -24,6 +26,10 @@ public class StudentRegistration {
     public static final String REJECTED = "REJECTED";
     public static final String EMAIL_PENDING = "EMAIL_PENDING";
     public static final String REVOKED = "REVOKED";
+
+    /** Paano nag-register (Batch 10): PASSWORD = form na may password; GOOGLE = "Continue with Google" */
+    public static final String PROVIDER_PASSWORD = "PASSWORD";
+    public static final String PROVIDER_GOOGLE = "GOOGLE";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -105,6 +111,14 @@ public class StudentRegistration {
     @Column(name = "manually_verified_by")
     private Long manuallyVerifiedBy;
 
+    @Column(name = "auth_provider", nullable = false, length = 10,
+            columnDefinition = "VARCHAR(10) NOT NULL DEFAULT 'PASSWORD'")
+    private String authProvider = PROVIDER_PASSWORD;
+
+    /** Ang "sub" ng Google account (GOOGLE lang); null = PASSWORD */
+    @Column(name = "google_sub", length = 255)
+    private String googleSub;
+
     public StudentRegistration() {}
 
     public Long getId() { return id; }
@@ -151,4 +165,9 @@ public class StudentRegistration {
     public void setManuallyVerifiedAt(LocalDateTime manuallyVerifiedAt) { this.manuallyVerifiedAt = manuallyVerifiedAt; }
     public Long getManuallyVerifiedBy() { return manuallyVerifiedBy; }
     public void setManuallyVerifiedBy(Long manuallyVerifiedBy) { this.manuallyVerifiedBy = manuallyVerifiedBy; }
+    public String getAuthProvider() { return authProvider == null ? PROVIDER_PASSWORD : authProvider; }
+    public void setAuthProvider(String authProvider) { this.authProvider = authProvider; }
+    public boolean isGoogle() { return PROVIDER_GOOGLE.equals(getAuthProvider()); }
+    public String getGoogleSub() { return googleSub; }
+    public void setGoogleSub(String googleSub) { this.googleSub = googleSub; }
 }

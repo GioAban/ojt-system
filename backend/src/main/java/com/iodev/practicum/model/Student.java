@@ -7,7 +7,10 @@ import java.time.LocalDate;
 
 @Entity
 @EntityListeners(com.iodev.practicum.service.StatusChangeListener.class)
-@Table(name = "students")
+@Table(name = "students", indexes = {
+        // Isang Google account, isang student (maraming NULL ang puwede sa MySQL)
+        @Index(name = "uk_students_google_sub", columnList = "google_sub", unique = true)
+})
 public class Student {
 
     /** Status at department nang i-load; para malaman kung binago ng coordinator (hindi column) */
@@ -178,6 +181,17 @@ public class Student {
     @Column(name = "password_changed_at")
     private java.time.LocalDateTime passwordChangedAt;
 
+    /** Ang "sub" ng Google account na naka-link (Batch 10); null = walang Google sign-in */
+    @Column(name = "google_sub", length = 255)
+    private String googleSub;
+
+    @Column(name = "google_linked_at")
+    private java.time.LocalDateTime googleLinkedAt;
+
+    /** false = nag-register gamit ang Google at wala pang sariling password (random ang naka-save, walang tutugma) */
+    @Column(name = "password_login", nullable = false, columnDefinition = "TINYINT(1) NOT NULL DEFAULT 1")
+    private Boolean passwordLogin = true;
+
     @org.hibernate.annotations.CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private Timestamp createdAt;
@@ -341,6 +355,13 @@ public class Student {
     public void setAccessRevokeReason(String accessRevokeReason) { this.accessRevokeReason = accessRevokeReason; }
     public java.time.LocalDateTime getPasswordChangedAt() { return passwordChangedAt; }
     public void setPasswordChangedAt(java.time.LocalDateTime passwordChangedAt) { this.passwordChangedAt = passwordChangedAt; }
+
+    public String getGoogleSub() { return googleSub; }
+    public void setGoogleSub(String googleSub) { this.googleSub = googleSub; }
+    public java.time.LocalDateTime getGoogleLinkedAt() { return googleLinkedAt; }
+    public void setGoogleLinkedAt(java.time.LocalDateTime googleLinkedAt) { this.googleLinkedAt = googleLinkedAt; }
+    public boolean isPasswordLogin() { return passwordLogin == null || passwordLogin; }
+    public void setPasswordLogin(boolean passwordLogin) { this.passwordLogin = passwordLogin; }
 
     public Timestamp getCreatedAt() { return createdAt; }
     public void setCreatedAt(Timestamp createdAt) { this.createdAt = createdAt; }

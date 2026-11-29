@@ -54,6 +54,13 @@ public interface StudentRegistrationRepository extends JpaRepository<StudentRegi
 
     Optional<StudentRegistration> findFirstByStudentIdOrderByIdDesc(Long studentId);
 
+    /** Pinakabagong Google registration ng Google account na ito (para sa mensahe sa Google sign-in) */
+    Optional<StudentRegistration> findFirstByGoogleSubOrderByIdDesc(String googleSub);
+
+    /** May naghihintay o nagawa nang registration ang Google account na ito */
+    @Query("select count(r) > 0 from StudentRegistration r where r.googleSub = :sub and r.status in ('PENDING', 'VERIFIED')")
+    boolean googleSubActive(@Param("sub") String sub);
+
     /** Naka-lock habang vine-verify, para hindi makagawa ng dalawang account kapag dalawang beses na-click */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from StudentRegistration r where r.id = :id")

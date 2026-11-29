@@ -160,6 +160,10 @@ public class RegistrationService {
         if (emailTaken(r.getEmail(), r.getId())) {
             throw ActionException.conflict(AccountEmailService.IN_USE + " Reject this registration.");
         }
+        // Isang Google account, isang student
+        if (r.isGoogle() && r.getGoogleSub() != null && students.existsByGoogleSub(r.getGoogleSub())) {
+            throw ActionException.conflict("This Google account already has an account. Reject this registration.");
+        }
 
         Student s = new Student();
         s.setCoordinator(r.getCoordinator());
@@ -177,6 +181,12 @@ public class RegistrationService {
         s.setIsVerified(true);
         s.setIsArchived(false);
         s.setMustChangePassword(false); // siya mismo ang pumili ng password
+        if (r.isGoogle()) {
+            // Google ang paraan ng pag-login; random ang password_hash (walang tutugma) hanggang mag-set siya
+            s.setGoogleSub(r.getGoogleSub());
+            s.setGoogleLinkedAt(LocalDateTime.now());
+            s.setPasswordLogin(false);
+        }
         s.setPrivacyAckAt(r.getPrivacyAckAt());
         s.setPrivacyAckVersion(r.getPrivacyAckVersion());
         s.setProfileRequired(true);
