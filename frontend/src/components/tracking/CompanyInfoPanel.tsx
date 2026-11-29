@@ -400,6 +400,7 @@ export function CompanyInfoPanel({
                         <TableCell className={CELL}>
                           <EditableCell
                             label="Contact number"
+                            placeholder="One or more numbers"
                             maxLength={CONTACT_MAX}
                             value={s.contactNumber}
                             validate={phone}

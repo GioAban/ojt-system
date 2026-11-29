@@ -9,13 +9,35 @@ export interface ColumnOption {
 }
 
 const PREFIX = "ojt-hidden-columns:";
+/** Mga column na nakatago sa simula na naibigay na sa user (para maitago rin ang mga column na idinagdag pagkatapos) */
+const SEEN_PREFIX = "ojt-seen-hidden-defaults:";
+/** Mga dating nakatago sa simula bago nagkaroon ng SEEN_PREFIX; hindi na ibabalik sa pagkakatago */
+const LEGACY_DEFAULTS = ["department"];
+
+function readList(key: string): string[] | null {
+  const raw = window.localStorage.getItem(key);
+  if (raw === null) return null;
+  const parsed: unknown = JSON.parse(raw);
+  return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === "string") : null;
+}
 
 function read(storageKey: string, fallback: string[]): Set<string> {
   try {
-    const raw = window.localStorage.getItem(PREFIX + storageKey);
-    if (raw === null) return new Set(fallback);
-    const parsed: unknown = JSON.parse(raw);
-    return new Set(Array.isArray(parsed) ? parsed.filter((v) => typeof v === "string") : fallback);
+    const stored = readList(PREFIX + storageKey);
+    if (stored === null) {
+      window.localStorage.setItem(SEEN_PREFIX + storageKey, JSON.stringify(fallback));
+      return new Set(fallback);
+    }
+    // May naka-save na: ang bagong column na nakatago sa simula (hindi pa nakikita ng user) ay itatago rin
+    const seen = new Set(readList(SEEN_PREFIX + storageKey) ?? LEGACY_DEFAULTS);
+    const hidden = new Set(stored);
+    const fresh = fallback.filter((k) => !seen.has(k));
+    if (fresh.length > 0) {
+      for (const k of fresh) hidden.add(k);
+      write(storageKey, hidden);
+    }
+    window.localStorage.setItem(SEEN_PREFIX + storageKey, JSON.stringify([...new Set([...seen, ...fallback])]));
+    return hidden;
   } catch {
     return new Set(fallback);
   }

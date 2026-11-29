@@ -54,10 +54,6 @@ export function CompleteOjtDialog({
       setError("Please enter the completion date.");
       return;
     }
-    if (date > todayIso()) {
-      setError("The completion date can't be in the future.");
-      return;
-    }
 
     setSaving(true);
     setError("");
@@ -116,11 +112,10 @@ export function CompleteOjtDialog({
           </DialogHeader>
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="ojt-completed-date">Date completed</Label>
+            <Label htmlFor="ojt-completed-date" required>Date completed</Label>
             <Input
               id="ojt-completed-date"
               type="date"
-              max={todayIso()}
               value={date}
               onChange={(e) => setDate(e.target.value)}
               disabled={confirmRevert}

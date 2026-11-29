@@ -378,7 +378,6 @@ function completedDateField(source: ReportSource, studentId: number): FieldSpec 
   const s = indexOf(source).students.get(studentId);
   if (!s || s.status.trim().toLowerCase() !== "completed") return null;
   const live = s.endDate.slice(0, 10);
-  const start = (s.startDate || "").slice(0, 10);
   return {
     type: "field",
     key: changeKey("student", s.id, "completedDate"), target: "student", id: s.id, field: "completedDate", refId: null,
@@ -386,10 +385,8 @@ function completedDateField(source: ReportSource, studentId: number): FieldSpec 
     validate: (v) => {
       if (!v) return "Please enter the completion date.";
       const bad = validDate(v);
-      if (bad) return bad;
-      if (v > today()) return "The completion date can't be in the future.";
-      if (start && v < start) return `The completion date can't be earlier than the start date (${start}).`;
-      return null;
+      // Anumang petsa ang puwede (kahit sa hinaharap o bago ang start)
+      return bad;
     },
     show: (v) => formatLongDate(v),
   };
