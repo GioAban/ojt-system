@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CalendarClock, Check, CloudOff, Download, Eraser, Eye, Loader2, Plus, Printer, Trash2 } from "lucide-react";
+import axios from "axios";
 import api from "@/lib/api";
 import { notify } from "@/lib/notify";
+import { useOnRefresh } from "@/lib/refresh";
+import { downloadPagesPdf, preloadPdfLibs, showPdfError } from "@/lib/paperExport";
 import { Button } from "@/components/ui/button";
 import { PaperPreview } from "@/components/paper/PaperPreview";
 import { collegeLogoSrc } from "@/components/colleges/CollegeLogo";
@@ -21,6 +24,8 @@ import {
 } from "@/lib/dtrDraftStore";
 
 interface ServerDetail {
+  /** Checked na ng coordinator: babasahin lang */
+  locked?: boolean;
   header: DtrHeader;
   draft: { content: string; clientUpdatedAt: number } | null;
 }
@@ -29,7 +34,7 @@ interface SaveResult {
   draft: { content: string; clientUpdatedAt: number };
 }
 
-type Status = "local" | "syncing" | "synced" | "offline" | "error";
+type Status = "local" | "syncing" | "synced" | "offline" | "error" | "locked";
 
 const MAX_ROWS = 31;
 const DEFAULT_SCHEDULE: DtrSchedule = { amIn: "08:00", amOut: "12:00", pmIn: "13:00", pmOut: "17:00" };
@@ -105,6 +110,7 @@ const STATUS_TEXT: Record<Status, string> = {
   synced: "Saved on this device and in your account",
   offline: "Offline: saved on this device, will sync when you're back online",
   error: "Saved on this device. Couldn't reach the server, will retry",
+  locked: "Checked by your coordinator. It can't be changed anymore.",
 };
 
 function ReadOnly({ label, value }: { label: string; value: string }) {
@@ -127,9 +133,19 @@ function DtrEditorBody({
   refId, onClose, onHoursChange,
 }: { refId: string; onClose: () => void; onHoursChange?: (hours: number) => void }) {
   const key = `dtr:${refId}`;
+  // Kunin na ang PDF library habang bukas ang editor (gagana pa rin ang Download PDF kahit may bagong deploy)
+  useEffect(() => preloadPdfLibs(), []);
   const [header, setHeader] = useState<DtrHeader | null>(null);
   const [content, setContent] = useState<DtrContent | null>(null);
   const [status, setStatus] = useState<Status>("local");
+  // Checked na ng coordinator: hindi na mababago (ang kopya sa device ay hindi binubura)
+  const [locked, setLocked] = useState(false);
+  const lockedRef = useRef(false);
+  const lock = useCallback(() => {
+    lockedRef.current = true;
+    setLocked(true);
+    setStatus("locked");
+  }, []);
   const [loadError, setLoadError] = useState("");
   const [pdfBusy, setPdfBusy] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
@@ -157,7 +173,7 @@ function DtrEditorBody({
 
   const push = useCallback(async () => {
     const c = contentRef.current;
-    if (!c || !dirtyRef.current) return;
+    if (!c || !dirtyRef.current || lockedRef.current) return;
     if (!navigator.onLine) { setStatus("offline"); return; }
     const sent = stampRef.current;
     setStatus("syncing");
@@ -189,12 +205,15 @@ function DtrEditorBody({
         window.clearTimeout(pushTimer.current);
         pushTimer.current = window.setTimeout(() => void push(), 800);
       }
-    } catch {
+    } catch (err) {
+      // 409 = Checked na ng coordinator habang nag-e-edit
+      if (axios.isAxiosError(err) && err.response?.status === 409) { lock(); return; }
       setStatus(navigator.onLine ? "error" : "offline");
     }
-  }, [persist, refId]);
+  }, [persist, refId, lock]);
 
   const update = useCallback((next: DtrContent) => {
+    if (lockedRef.current) return;
     contentRef.current = next;
     stampRef.current = Date.now();
     dirtyRef.current = true;
@@ -270,6 +289,8 @@ function DtrEditorBody({
       dirtyRef.current = dirty;
       setContent(normalized);
       setStatus(dirty ? "local" : "synced");
+      // Checked na: hindi na ipapadala (push ay humihinto), pero ang kopya sa device ay hindi binubura
+      if (server.locked) lock();
       await persist(dirty);
       if (dirty) void push();
     })();
@@ -289,6 +310,22 @@ function DtrEditorBody({
       window.clearTimeout(pushTimer.current);
     };
   }, [push]);
+
+  // Refresh sa top nav: ang galing lang sa system (header: pangalan, company, supervisor, atbp.) ang kinukuha ulit.
+  // Hindi ginagalaw ang tinatype (content); ipinapadala lang ang hindi pa na-save.
+  useOnRefresh(() => {
+    if (dirtyRef.current) void push();
+    api
+      .get<ServerDetail>(`/student/dtr-draft/${refId}`)
+      .then((res) => {
+        headerRef.current = res.data.header;
+        setHeader(res.data.header);
+        if (res.data.locked) lock();
+      })
+      .catch(() => {
+        // mananatili ang nakikita
+      });
+  });
 
   // Siguradong na-save sa device bago isara ang tab
   useEffect(() => {
@@ -359,29 +396,13 @@ function DtrEditorBody({
     if (!root || !header) return;
     setPdfBusy(true);
     try {
-      const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas-pro"), import("jspdf")]);
-      const pageW = 215.9;
-      const pageH = 330.2; // long bond 8.5 x 13 in
-      const pdf = new jsPDF({ unit: "mm", format: [pageW, pageH] });
-      const pages = Array.from(root.querySelectorAll<HTMLElement>(".dtr-page"));
-      for (let i = 0; i < pages.length; i++) {
-        const canvas = await html2canvas(pages[i], {
-          scale: 2, backgroundColor: "#ffffff", useCORS: true,
-          onclone: (doc) => {
-            const el = doc.getElementById("dtr-print-root");
-            if (el) { el.style.position = "static"; el.style.left = "0"; el.style.top = "0"; }
-          },
-        });
-        let w = pageW;
-        let h = (canvas.height * pageW) / canvas.width;
-        if (h > pageH) { w = (pageW * pageH) / h; h = pageH; }
-        if (i > 0) pdf.addPage([pageW, pageH]);
-        pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", (pageW - w) / 2, 0, w, h);
-      }
-      pdf.save(`DTR-${(header.monthLabel || "draft").replace(/\s+/g, "-")}.pdf`);
+      // Long bond 8.5 x 13 in, sakto sa lapad
+      await downloadPagesPdf(
+        { rootId: "dtr-print-root", pageClass: "dtr-page", widthMm: 215.9, heightMm: 330.2, orientation: "portrait", fit: "contain" },
+        `DTR-${(header.monthLabel || "draft").replace(/\s+/g, "-")}.pdf`,
+      );
     } catch (err) {
-      console.error("DTR PDF failed", err);
-      notify.error("Couldn't create the PDF. If you're offline, open this page online once first, or use Print and choose Save as PDF.");
+      showPdfError(err, "DTR");
     } finally {
       setPdfBusy(false);
     }
@@ -407,7 +428,7 @@ function DtrEditorBody({
         <Button type="button" onClick={() => setShowPreview(true)}>
           <Eye className="mr-1 h-4 w-4" /> Preview, print or download
         </Button>
-        <Button type="button" variant="ghost" className="text-destructive hover:text-destructive sm:ml-auto" onClick={() => setConfirmClear(true)}>
+        <Button type="button" variant="ghost" className="text-destructive hover:text-destructive sm:ml-auto" disabled={locked} onClick={() => setConfirmClear(true)}>
           <Eraser className="mr-1 h-4 w-4" /> Clear
         </Button>
       </div>
@@ -416,6 +437,13 @@ function DtrEditorBody({
         {STATUS_TEXT[status]}
       </p>
 
+      {locked && (
+        <p role="status" className="mt-4 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm">
+          Your coordinator checked this. It's now locked and can't be changed. You can still preview, print or download it.
+        </p>
+      )}
+      {/* Checked na: lahat ng field sa loob ay hindi na mababago */}
+      <fieldset disabled={locked} className="m-0 min-w-0 border-0 p-0">
       <h3 className="mb-2 mt-5 text-sm font-semibold">DTR details</h3>
       <dl className="grid gap-x-6 gap-y-3 rounded-lg border bg-background p-3 sm:grid-cols-2">
         <ReadOnly label="Student" value={content.studentName} />
@@ -524,6 +552,8 @@ function DtrEditorBody({
           <Input id="dtr-supervisorPosition" className="mt-1" value={content.supervisorPosition ?? ""} onChange={(e) => setField("supervisorPosition", e.target.value)} />
         </div>
       </div>
+
+      </fieldset>
 
       <p className="mt-5 rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">
         Next: open the preview to print it or save a PDF, have your supervisor sign each day, then upload the signed copy in "Your work".

@@ -24,6 +24,9 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useRefreshKey } from "@/lib/refresh";
+import { useStreamHint } from "@/lib/eventStream";
+import { cn } from "@/lib/utils";
 
 interface Item {
   label: string;
@@ -39,9 +42,18 @@ interface Category {
   unit: string;
   items: Item[];
 }
+/** Isang hakbang sa timeline (galing sa server, /student/progress/me → journey) */
+interface JourneyStep {
+  key: string;
+  label: string;
+  state: "done" | "current" | "todo";
+  date: string | null;
+  detail: string | null;
+}
 interface MeData {
   overall: number;
   categories: Category[];
+  journey?: JourneyStep[];
 }
 interface ClassRow {
   label: string;
@@ -67,9 +79,75 @@ const STATE_ICON = {
   ),
 };
 
+/** "2026-07-01" o "2026-07-01T08:30" → "Jul 1, 2026" / "Jul 1, 2026, 8:30 AM" */
+function journeyDate(value: string) {
+  const hasTime = value.length > 10 && value.includes("T");
+  const d = new Date(hasTime ? value : `${value.slice(0, 10)}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return value;
+  return d.toLocaleString("en-US", {
+    month: "short", day: "numeric", year: "numeric",
+    ...(hasTime ? { hour: "numeric", minute: "2-digit" } : {}),
+  });
+}
+
+/** Timeline: saan na ang student, mula pagrehistro hanggang matapos ang OJT */
+function Journey({ steps }: { steps: JourneyStep[] }) {
+  return (
+    <section className="rounded-xl border bg-card p-4" aria-labelledby="journey-title">
+      <h2 id="journey-title" className="mb-3 font-semibold">Your OJT journey</h2>
+      <ol className="flex flex-col">
+        {steps.map((s, i) => {
+          const last = i === steps.length - 1;
+          return (
+            <li key={s.key} className="relative flex gap-3 pb-4 last:pb-0">
+              {!last && (
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "absolute left-[9px] top-5 h-[calc(100%-1rem)] w-0.5",
+                    s.state === "done" ? "bg-emerald-500/60" : "bg-border",
+                  )}
+                />
+              )}
+              <span className="relative z-10 mt-0.5 shrink-0" aria-hidden="true">
+                {s.state === "done" ? (
+                  <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                ) : s.state === "current" ? (
+                  <Clock className="h-5 w-5 text-primary" />
+                ) : (
+                  <Circle className="h-5 w-5 text-muted-foreground/50" />
+                )}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p
+                  className={cn(
+                    "text-sm leading-5",
+                    s.state === "current" ? "font-semibold" : s.state === "todo" ? "text-muted-foreground" : "font-medium",
+                  )}
+                >
+                  {s.label}
+                  <span className="sr-only">
+                    {s.state === "done" ? " (done)" : s.state === "current" ? " (current step)" : " (not yet)"}
+                  </span>
+                </p>
+                {(s.date || s.detail) && (
+                  <p className="break-words text-xs text-muted-foreground">
+                    {[s.date ? journeyDate(s.date) : null, s.detail].filter(Boolean).join(" · ")}
+                  </p>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
 function MyProgress({ data }: { data: MeData }) {
   return (
     <div className="flex flex-col gap-4">
+      {data.journey && data.journey.length > 0 && <Journey steps={data.journey} />}
       <div className="rounded-xl border bg-card p-4">
         <p className="mb-2 text-sm font-medium">Overall progress</p>
         <SegmentedProgress
@@ -254,6 +332,11 @@ export default function StudentProgress() {
   const [cls, setCls] = useState<ClassData | null>(null);
   const [error, setError] = useState("");
 
+  const refreshKey = useRefreshKey();
+  // Nagbago ang status (hal. na-approve o nailagay sa company): kunin ulit ang sarili kong progress
+  useStreamHint(() => {
+    api.get<MeData>("/student/progress/me").then((r) => setMe(r.data)).catch(() => undefined);
+  });
   useEffect(() => {
     api
       .get<MeData>("/student/progress/me")
@@ -267,7 +350,7 @@ export default function StudentProgress() {
       .catch((e) =>
         setError(getErrorMessage(e, "Couldn't load class progress.")),
       );
-  }, []);
+  }, [refreshKey]);
 
   const loading = (
     <div className="flex flex-col gap-3">

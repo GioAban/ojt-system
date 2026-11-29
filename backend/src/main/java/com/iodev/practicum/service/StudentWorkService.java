@@ -159,6 +159,15 @@ public class StudentWorkService {
         return out;
     }
 
+    /** Mensahe kapag Checked na: hindi na mababago ng student (iisang wording sa lahat) */
+    public static final String LOCKED_MESSAGE = "This was already checked by your coordinator, so it can't be changed.";
+
+    /** Checked na ng coordinator ang gawain: naka-lock para sa student hanggang ibalik (Invalid o Assigned) */
+    public boolean isLocked(Student s, String scope, Long refId) {
+        Row row = find(s, scope, refId);
+        return row != null && "CHECKED".equals(row.statusKey());
+    }
+
     public Row find(Student s, String scope, Long refId) {
         if (!validScope(scope)) return null;
         for (Row r : rows(s)) {

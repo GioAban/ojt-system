@@ -48,7 +48,8 @@ public class StudentDtrDraftController {
 
     public record DraftData(String content, Long clientUpdatedAt) {}
 
-    public record Detail(Header header, DraftData draft) {}
+    /** locked = Checked na ng coordinator: babasahin lang, hindi na ise-save */
+    public record Detail(Header header, DraftData draft, boolean locked) {}
 
     public record SaveRequest(String content, Long clientUpdatedAt) {}
 
@@ -69,7 +70,8 @@ public class StudentDtrDraftController {
 
         DtrDraft d = drafts.findByStudentIdAndMonthlyDtrId(s.getId(), refId).orElse(null);
         return ResponseEntity.ok(new Detail(header(s, dtr),
-                d == null ? null : new DraftData(d.getContent(), d.getClientUpdatedAt())));
+                d == null ? null : new DraftData(d.getContent(), d.getClientUpdatedAt()),
+                work.isLocked(s, StudentWorkService.DTR, refId)));
     }
 
     @PutMapping
@@ -79,6 +81,10 @@ public class StudentDtrDraftController {
         if (s == null) return ResponseEntity.status(403).body("Student account not found.");
         if (dtrOf(s, refId) == null) return ResponseEntity.status(404).body("Not found.");
         if (body == null || body.content() == null) return ResponseEntity.badRequest().body("Nothing to save.");
+        // Checked na: hindi na tinatanggap ang draft (nananatili ang kopya sa device ng student)
+        if (work.isLocked(s, StudentWorkService.DTR, refId)) {
+            return ResponseEntity.status(409).body(StudentWorkService.LOCKED_MESSAGE);
+        }
         if (body.content().length() > MAX_CHARS) return ResponseEntity.badRequest().body("The DTR is too long.");
 
         long incoming = body.clientUpdatedAt() == null ? System.currentTimeMillis() : body.clientUpdatedAt();
