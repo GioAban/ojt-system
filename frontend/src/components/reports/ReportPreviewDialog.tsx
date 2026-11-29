@@ -1,8 +1,8 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Download, FileSpreadsheet, Loader2, Printer } from "lucide-react";
 import { notify } from "@/lib/notify";
-import { PAPERS, PRINT_ROOT_ID, pagesToPdf, paperSize, printCss } from "@/lib/paperExport";
+import { PAPERS, PRINT_ROOT_ID, pagesToPdf, paperSize, preloadPdfLibs, printCss, showPdfError } from "@/lib/paperExport";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,
@@ -40,13 +40,17 @@ export function ReportPreviewDialog({
   const paper = settings.paper;
   const paperLabel = `${PAPERS[paper].label}, ${orientation}`;
 
+  // Kunin na ang PDF library habang bukas ang preview (para gumana pa rin kahit may bagong deploy)
+  useEffect(() => {
+    if (open) preloadPdfLibs();
+  }, [open]);
+
   async function downloadPdf() {
     setPdfBusy(true);
     try {
       await pagesToPdf(orientation, fileName, paper);
     } catch (err) {
-      console.error("Report PDF failed", err);
-      notify.error("Couldn't create the PDF. If you're offline, open this page online once first, or use Print and choose Save as PDF.");
+      showPdfError(err, "Report");
     } finally {
       setPdfBusy(false);
     }

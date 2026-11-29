@@ -1,6 +1,7 @@
 // Laki ng papel, margin at font ng mga report, at ang pag-print / pag-save bilang PDF.
 // Sa 96 dpi ang px; sa mm ang laki para sa PDF.
 
+import { toast } from "sonner";
 import type { FontSize, Margins, Orientation, PaperKind } from "@/types/reports";
 
 export const PAPERS: Record<PaperKind, {
@@ -49,27 +50,195 @@ export function printCss(orientation: Orientation, paper: PaperKind = "long") {
   `;
 }
 
-/** Isang canvas bawat pahina (html2canvas-pro + jsPDF), parehong paraan ng weekly report */
-export async function pagesToPdf(orientation: Orientation, fileName: string, paper: PaperKind = "long") {
-  const root = document.getElementById(PRINT_ROOT_ID);
-  if (!root) throw new Error("Print root not found");
-  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas-pro"), import("jspdf")]);
-  const short = PAPERS[paper].shortMm;
-  const long = PAPERS[paper].longMm;
-  const pageW = orientation === "portrait" ? short : long;
-  const pageH = orientation === "portrait" ? long : short;
-  const pdf = new jsPDF({ unit: "mm", format: [short, long], orientation });
-  const pages = Array.from(root.querySelectorAll<HTMLElement>(`.${PAGE_CLASS}`));
+// ---------------------------------------------------------------------------
+// PDF: iisang paraan para sa weekly report, DTR at mga report ng coordinator.
+// ---------------------------------------------------------------------------
+
+/**
+ * Hindi ma-load ang html2canvas o jsPDF (hiwalay na file ang mga ito, nilo-load lang kapag kailangan).
+ * Karaniwang dahilan: lumang tab pagkatapos ng deploy (wala na ang lumang file), o offline.
+ */
+export class PdfLibraryError extends Error {
+  constructor(cause: unknown) {
+    super("The PDF library couldn't be loaded.", { cause });
+    this.name = "PdfLibraryError";
+  }
+}
+
+type PdfLibs = {
+  html2canvas: typeof import("html2canvas-pro").default;
+  jsPDF: typeof import("jspdf").jsPDF;
+};
+
+let libsPromise: Promise<PdfLibs> | null = null;
+
+/** Isang beses lang nilo-load; kapag pumalya, susubukan ulit sa susunod na tawag */
+export function loadPdfLibs(): Promise<PdfLibs> {
+  if (!libsPromise) {
+    libsPromise = Promise.all([import("html2canvas-pro"), import("jspdf")])
+      .then(([h, j]) => ({ html2canvas: h.default, jsPDF: j.jsPDF }))
+      .catch((err: unknown) => {
+        libsPromise = null;
+        throw new PdfLibraryError(err);
+      });
+  }
+  return libsPromise;
+}
+
+/**
+ * Nilo-load nang maaga (habang bukas ang editor o preview), para gumana pa rin ang Download PDF
+ * kahit may bagong deploy o mawala ang koneksyon pagkatapos.
+ */
+export function preloadPdfLibs() {
+  void loadPdfLibs().catch(() => undefined);
+}
+
+export interface PdfPageSpec {
+  /** id ng elementong naglalaman ng mga pahina (nasa labas ng screen) */
+  rootId: string;
+  /** class ng bawat pahina, walang tuldok */
+  pageClass: string;
+  widthMm: number;
+  heightMm: number;
+  orientation: "portrait" | "landscape";
+  /** page = punuin ang buong pahina; contain = sakto sa lapad, paliitin kapag sobra ang haba */
+  fit: "page" | "contain";
+}
+
+/** Ginagawang PDF (Blob) ang mga pahina: isang larawan bawat pahina */
+export async function pagesToPdfBlob(spec: PdfPageSpec): Promise<Blob> {
+  const root = document.getElementById(spec.rootId);
+  if (!root) throw new Error(`Print root #${spec.rootId} not found`);
+  const pages = Array.from(root.querySelectorAll<HTMLElement>(`.${spec.pageClass}`));
+  if (pages.length === 0) throw new Error("There are no pages to export");
+
+  const { html2canvas, jsPDF } = await loadPdfLibs();
+  const { widthMm: pageW, heightMm: pageH, orientation } = spec;
+  const format: [number, number] = [Math.min(pageW, pageH), Math.max(pageW, pageH)];
+  const pdf = new jsPDF({ unit: "mm", format, orientation });
+
   for (let i = 0; i < pages.length; i++) {
     const canvas = await html2canvas(pages[i], {
       scale: 2, backgroundColor: "#ffffff", useCORS: true,
       onclone: (doc) => {
-        const el = doc.getElementById(PRINT_ROOT_ID);
-        if (el) { el.style.position = "static"; el.style.left = "0"; el.style.top = "0"; }
+        // Nasa labas ng screen ang orihinal; sa kopya, ibalik sa normal na puwesto
+        const el = doc.getElementById(spec.rootId);
+        if (el) { el.style.position = "static"; el.style.left = "0"; el.style.top = "0"; el.style.transform = "none"; }
       },
     });
-    if (i > 0) pdf.addPage([short, long], orientation);
-    pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, pageW, pageH);
+    if (i > 0) pdf.addPage(format, orientation);
+    const image = canvas.toDataURL("image/jpeg", 0.92);
+    if (spec.fit === "page") {
+      pdf.addImage(image, "JPEG", 0, 0, pageW, pageH);
+    } else {
+      let w = pageW;
+      let h = (canvas.height * pageW) / canvas.width;
+      if (h > pageH) { w = (pageW * pageH) / h; h = pageH; } // paliitin kung sobra ang haba
+      pdf.addImage(image, "JPEG", (pageW - w) / 2, 0, w, h);
+    }
   }
-  pdf.save(fileName);
+  return pdf.output("blob");
+}
+
+/** iPhone/iPad na naka-install sa home screen: hindi gumagana roon ang karaniwang download */
+function isIosStandalone() {
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent)
+    || (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
+  const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true
+    || window.matchMedia?.("(display-mode: standalone)").matches;
+  return ios && standalone;
+}
+
+/** Browser sa loob ng app (Messenger, Facebook, Instagram, LINE, WeChat, Android WebView): madalas harangin ang download */
+function isInAppBrowser() {
+  return /FBAN|FBAV|FB_IAB|FBIOS|Messenger|Instagram|Line\/|MicroMessenger|; wv\)/i.test(navigator.userAgent);
+}
+
+export type SaveResult = "downloaded" | "offered";
+
+/** Bubuksan ang PDF sa bagong tab (para sa browser na hindi makapag-download) */
+function openPdfInNewTab(url: string) {
+  const win = window.open(url, "_blank");
+  // Hinarang ang bagong tab: buksan na lang dito (naka-save sa device ang draft, kaya walang mawawala)
+  if (!win) window.location.assign(url);
+}
+
+/**
+ * Sine-save ang PDF. Karaniwang browser: download.
+ * Sa iPhone home-screen app at sa browser ng ibang app (Messenger, Facebook): "Save PDF" na button.
+ * Kailangang pindutin ito ng user, dahil ang share menu at bagong tab ay pinapayagan lang kasunod ng pindot
+ * (lumipas na ang unang pindot habang ginagawa ang PDF). Share menu kung kaya, kung hindi ay bagong tab.
+ */
+export async function savePdfBlob(blob: Blob, fileName: string): Promise<SaveResult> {
+  if (isIosStandalone() || isInAppBrowser()) {
+    const file = new File([blob], fileName, { type: "application/pdf" });
+    const url = URL.createObjectURL(blob);
+    window.setTimeout(() => URL.revokeObjectURL(url), 10 * 60_000);
+    toast.success("Your PDF is ready.", {
+      description: "Tap Save PDF to share it or open it in a new tab.",
+      duration: 60_000,
+      action: {
+        label: "Save PDF",
+        onClick: () => {
+          const nav = navigator as Navigator & { canShare?: (data: ShareData) => boolean };
+          if (nav.canShare?.({ files: [file] })) {
+            navigator.share({ files: [file], title: fileName }).catch((err: unknown) => {
+              // Kinansela ng user: walang gagawin. Ibang error: buksan sa bagong tab.
+              if (!(err instanceof DOMException && err.name === "AbortError")) openPdfInNewTab(url);
+            });
+          } else {
+            openPdfInNewTab(url);
+          }
+        },
+      },
+    });
+    return "offered";
+  }
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  a.rel = "noopener";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  return "downloaded";
+}
+
+/** Gawin at i-save ang PDF */
+export async function downloadPagesPdf(spec: PdfPageSpec, fileName: string): Promise<SaveResult> {
+  const blob = await pagesToPdfBlob(spec);
+  return savePdfBlob(blob, fileName);
+}
+
+/** Malinaw na mensahe kapag pumalya ang PDF (lumang tab, offline, o iba pa) */
+export function showPdfError(err: unknown, what: string) {
+  console.error(`${what} PDF failed`, err);
+  if (err instanceof PdfLibraryError) {
+    if (!navigator.onLine) {
+      toast.error("You're offline. Open this page once while online, then try again. You can also use Print and choose Save as PDF.");
+      return;
+    }
+    toast.error("A new version is available. Reload the page, then try again.", {
+      duration: Infinity,
+      action: { label: "Reload", onClick: () => window.location.reload() },
+    });
+    return;
+  }
+  toast.error("Couldn't create the PDF. Try again, or use Print and choose Save as PDF.");
+}
+
+/** Mga report ng coordinator (Annual, HTE, mga listahan) */
+export async function pagesToPdf(orientation: Orientation, fileName: string, paper: PaperKind = "long") {
+  const p = PAPERS[paper];
+  return downloadPagesPdf({
+    rootId: PRINT_ROOT_ID,
+    pageClass: PAGE_CLASS,
+    widthMm: orientation === "portrait" ? p.shortMm : p.longMm,
+    heightMm: orientation === "portrait" ? p.longMm : p.shortMm,
+    orientation,
+    fit: "page",
+  }, fileName);
 }
