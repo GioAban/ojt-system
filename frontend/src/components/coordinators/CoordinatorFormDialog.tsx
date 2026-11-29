@@ -120,7 +120,7 @@ export function CoordinatorFormDialog({
 
           <DialogBody className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="coord-fullname">Full name</Label>
+              <Label htmlFor="coord-fullname" required>Full name</Label>
               <Input
                 id="coord-fullname"
                 maxLength={100}
@@ -130,7 +130,7 @@ export function CoordinatorFormDialog({
             </div>
 
             <div className="flex flex-col gap-2">
-              <Label htmlFor="coord-email">Email</Label>
+              <Label htmlFor="coord-email" required>Email</Label>
               <Input
                 id="coord-email"
                 type="email"
@@ -141,7 +141,7 @@ export function CoordinatorFormDialog({
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-2">
-                <Label htmlFor="coord-employee">Employee number</Label>
+                <Label htmlFor="coord-employee" required>Employee number</Label>
                 <Input
                   id="coord-employee"
                   maxLength={50}
@@ -163,7 +163,7 @@ export function CoordinatorFormDialog({
             </div>
 
             <div className="flex flex-col gap-2 [&>div]:w-full">
-              <Label htmlFor="coord-program">Program</Label>
+              <Label htmlFor="coord-program" required>Program</Label>
               <NativeSelect
                 id="coord-program"
                 className="w-full"
@@ -180,7 +180,7 @@ export function CoordinatorFormDialog({
             </div>
 
             <div className="flex flex-col gap-2">
-              <Label>Coordinator type</Label>
+              <Label required>Coordinator type</Label>
               <div className="grid grid-cols-2 gap-2">
                 {(["STAFF", "ADMIN"] as CoordinatorType[]).map((value) => (
                   <Button
@@ -193,14 +193,11 @@ export function CoordinatorFormDialog({
                   </Button>
                 ))}
               </div>
-              <p className="text-xs text-muted-foreground">
-                Admin coordinators can see the Reports and Archives tabs.
-              </p>
             </div>
 
             {!coordinator && (
               <div className="flex flex-col gap-2">
-                <Label htmlFor="coord-password">Initial password</Label>
+                <Label htmlFor="coord-password" required>Initial password</Label>
                 <Input
                   id="coord-password"
                   type="password"
