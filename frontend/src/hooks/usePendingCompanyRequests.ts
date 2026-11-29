@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import api from "@/lib/api";
+import { useOnRefresh } from "@/lib/refresh";
+import { pollInterval, useStreamConnected, useStreamHint } from "@/lib/eventStream";
 import { useSemester } from "@/contexts/semesterContext";
 
 const EVENT = "company-requests-changed";
@@ -26,11 +28,18 @@ export function usePendingCompanyRequests(enabled = true) {
       // mananatili ang huling bilang
     }
   }, [semesterId]);
+  useOnRefresh(() => {
+    if (enabled) void load();
+  });
+  useStreamHint(() => {
+    if (enabled) void load();
+  });
+  const live = useStreamConnected();
 
   useEffect(() => {
     if (!enabled) return;
     void load();
-    const id = window.setInterval(() => void load(), 60_000);
+    const id = window.setInterval(() => void load(), pollInterval(live, 60_000));
     window.addEventListener(EVENT, load);
     window.addEventListener("focus", load);
     return () => {
@@ -38,7 +47,7 @@ export function usePendingCompanyRequests(enabled = true) {
       window.removeEventListener(EVENT, load);
       window.removeEventListener("focus", load);
     };
-  }, [enabled, load]);
+  }, [enabled, load, live]);
 
   return count;
 }

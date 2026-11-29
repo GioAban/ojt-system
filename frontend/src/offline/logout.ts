@@ -1,4 +1,5 @@
 import { deleteCachedForOwner } from "@/offline/db";
+import { stopEventStream } from "@/lib/eventStream";
 import { deleteAllDraftsOf } from "@/offline/drafts";
 import { setAuthExpired } from "@/offline/connection";
 import { currentOwner } from "@/offline/session";
@@ -17,6 +18,7 @@ export async function unsyncedCount(): Promise<number> {
  * wala itong personal na datos.
  */
 export async function logoutAndClear(): Promise<void> {
+  stopEventStream();
   const owner = currentOwner();
   if (owner) {
     await Promise.all([deleteCachedForOwner(owner), deleteAllDraftsOf(owner)]);

@@ -1,7 +1,16 @@
 # SITE_ADDRESS=:80 habang IP lang (HTTP). Kapag may domain: practicum.iyongdomain.com
 # at awtomatikong magkakaroon ng HTTPS (Let's Encrypt). Kailangang bukas ang port 80 at 443.
 {$SITE_ADDRESS::80} {
-	encode zstd gzip
+	# Hindi kinokompres ang real-time stream (SSE): ang gzip ay nag-iipon bago magpadala
+	@compressible not path /api/stream
+	encode @compressible zstd gzip
+
+	# Real-time stream: ipasa agad ang bawat event, walang buffer
+	handle /api/stream {
+		reverse_proxy backend:8080 {
+			flush_interval -1
+		}
+	}
 
 	handle /api/* {
 		reverse_proxy backend:8080

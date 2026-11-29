@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import api from "@/lib/api";
+import { useOnRefresh } from "@/lib/refresh";
+import { pollInterval, useStreamConnected, useStreamHint } from "@/lib/eventStream";
 import type { NotificationsData } from "@/types/studentProfile";
 
 const EVENT = "student-notifications-changed";
@@ -21,17 +23,21 @@ export function useStudentUnread(enabled: boolean) {
         // hindi kritikal: manatili ang huling bilang
       });
   }, [enabled]);
+  useOnRefresh(refresh);
+  useStreamHint(refresh);
+  const live = useStreamConnected();
 
   useEffect(() => {
     refresh();
     if (!enabled) return;
-    const timer = window.setInterval(refresh, 60_000);
+    // Bukas ang real-time stream: madalang na lang ang polling (pang-salo)
+    const timer = window.setInterval(refresh, pollInterval(live, 60_000));
     window.addEventListener(EVENT, refresh);
     return () => {
       window.clearInterval(timer);
       window.removeEventListener(EVENT, refresh);
     };
-  }, [enabled, refresh]);
+  }, [enabled, refresh, live]);
 
   return unread;
 }

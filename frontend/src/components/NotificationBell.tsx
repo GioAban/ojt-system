@@ -13,6 +13,8 @@ import {
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { timeAgo } from "@/lib/requirementUi";
+import { useOnRefresh } from "@/lib/refresh";
+import { pollInterval, useStreamConnected, useStreamHint } from "@/lib/eventStream";
 import type { NotificationItem, NotificationsData } from "@/types/studentProfile";
 
 /** Pinapadala kapag may nagbago (hal. nabasa na sa pahina ng Notifications) */
@@ -24,6 +26,9 @@ function iconFor(type: string) {
   if (t === "assigned") return { Icon: ClipboardPlus, cls: "bg-primary/10 text-primary" };
   if (t === "checked") return { Icon: CheckCircle2, cls: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" };
   if (t === "invalid") return { Icon: AlertCircle, cls: "bg-red-500/10 text-red-600 dark:text-red-400" };
+  if (t.startsWith("status_checked") || t === "approved") return { Icon: CheckCircle2, cls: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" };
+  if (t.startsWith("status_invalid")) return { Icon: AlertCircle, cls: "bg-red-500/10 text-red-600 dark:text-red-400" };
+  if (t.startsWith("status_")) return { Icon: Inbox, cls: "bg-blue-500/10 text-blue-600 dark:text-blue-400" };
   if (t.startsWith("evaluation_open")) return { Icon: LockOpen, cls: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" };
   if (t.startsWith("comment")) return { Icon: MessageSquare, cls: "bg-violet-500/10 text-violet-600 dark:text-violet-400" };
   if (t.includes("company")) return { Icon: Building2, cls: "bg-amber-500/10 text-amber-600 dark:text-amber-400" };
@@ -48,14 +53,17 @@ export function NotificationBell() {
       .then((res) => { setData(res.data); setFailed(false); })
       .catch(() => setFailed(true));
   }, [base]);
+  useOnRefresh(load);
+  useStreamHint(load);
+  const live = useStreamConnected();
 
-  // Bilang at listahan: nagre-refresh kada 30 segundo at kapag bumalik sa tab
+  // Bilang at listahan: real-time kapag bukas ang stream; kung hindi, kada 30 segundo at kapag bumalik sa tab
   useEffect(() => {
     load();
     if (!base) return;
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") load();
-    }, 30_000);
+    }, pollInterval(live, 30_000));
     const onVisible = () => { if (document.visibilityState === "visible") load(); };
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener(EVENT, load);
@@ -64,7 +72,7 @@ export function NotificationBell() {
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener(EVENT, load);
     };
-  }, [base, load]);
+  }, [base, load, live]);
 
   const markRead = useCallback(async () => {
     if (!base) return;
