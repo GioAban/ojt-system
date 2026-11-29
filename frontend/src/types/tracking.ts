@@ -35,6 +35,14 @@ export interface TrackingStudent {
   predictionConfidence: number | null;
   predictedAt: string | null;
   statuses: Record<string, TrackingStatus>;
+  /** Petsa at oras ng pag-deploy ("2026-07-01T08:30", o petsa lang sa luma) */
+  deployedAt?: string | null;
+  /** Period of training na ipinapakita (may kapalit na deployed / completed date) */
+  trainingFrom?: string | null;
+  trainingTo?: string | null;
+  /** Ang naka-save lang, para sa pag-edit */
+  startTrainingDate?: string | null;
+  endTrainingDate?: string | null;
 }
 
 export type EvaluationKey = "MIDTERM_EVALUATION" | "FINAL_EVALUATION";

@@ -114,7 +114,13 @@ public class TrackingController {
                 EmploymentValues.levelKey(s.getPredictedEmployabilityLevel()),
                 s.getPredictionConfidence(),
                 s.getPredictedAt(),
-                statuses));
+                statuses,
+                com.iodev.practicum.service.DeployDates.display(s),
+                com.iodev.practicum.service.TrainingPeriod.from(s),
+                com.iodev.practicum.service.TrainingPeriod.to(s),
+                s.getStartTrainingDate() == null || s.getStartTrainingDate().isBlank() ? null
+                        : s.getStartTrainingDate().substring(0, Math.min(10, s.getStartTrainingDate().length())),
+                s.getEndTrainingDate() == null ? null : s.getEndTrainingDate().toString()));
         }
 
         return ResponseEntity.ok(new TrackingResponse(semesterId, normalizedType, columns, rows));

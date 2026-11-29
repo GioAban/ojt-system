@@ -31,5 +31,11 @@ public record TrackingResponse(
             String predictedLevel,
             BigDecimal predictionConfidence,
             Timestamp predictedAt,
-            Map<Long, String> statuses) {}
+            Map<Long, String> statuses,
+            // Dagdag (Batch 3): petsa/oras ng pag-deploy at period of training
+            String deployedAt,
+            String trainingFrom,
+            String trainingTo,
+            String startTrainingDate,
+            String endTrainingDate) {}
 }
