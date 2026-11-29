@@ -61,6 +61,9 @@ services:
       MAIL_SES_REGION: ${MAIL_SES_REGION:-ap-southeast-1}
       MAIL_SES_CONFIGURATION_SET: ${MAIL_SES_CONFIGURATION_SET:-}
       APP_WEB_URL: ${APP_WEB_URL:-http://localhost}
+      # "Continue with Google": walang laman = naka-off (walang button). Tingnan ang google-setup-guide.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_SIGNIN_ENABLED: ${GOOGLE_SIGNIN_ENABLED:-true}
       SPRING_JPA_SHOW_SQL: "false"
 
   web:

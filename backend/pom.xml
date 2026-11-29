@@ -111,6 +111,12 @@
 			<artifactId>poi-ooxml</artifactId>
 			<version>5.4.1</version>
 		</dependency>
+		<!-- "Continue with Google": pagsusuri ng Google ID token sa server (Nimbus JWT + JWKS cache). Decoder lang;
+		     walang OAuth2 login/resource-server na config, kaya hindi nagbabago ang SecurityConfig -->
+		<dependency>
+			<groupId>org.springframework.security</groupId>
+			<artifactId>spring-security-oauth2-jose</artifactId>
+		</dependency>
 	</dependencies>
 	<build>
 		<plugins>
