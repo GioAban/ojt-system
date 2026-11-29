@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { FEATURE_DBS, createDraftStore } from "@/offline/draftStore";
+import { useFormDraft } from "@/offline/useFormDraft";
+
 import { Loader2, Lock, Send } from "lucide-react";
 import api from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
@@ -22,6 +25,8 @@ interface Props {
   readOnly?: boolean;
 }
 
+const commentDrafts = createDraftStore<string>(FEATURE_DBS.comment);
+
 /** Private na usapan ng student at coordinator tungkol sa isang isinumite */
 export function PrivateComments({
   listUrl,
@@ -36,6 +41,14 @@ export function PrivateComments({
   const [error, setError] = useState("");
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  // Hindi pa naipapadalang comment: nasa device hanggang maipadala
+  const commentDraft = useFormDraft<string>(
+    commentDrafts,
+    readOnly ? null : `comment:${postUrl}:${JSON.stringify(postExtra ?? {})}`,
+    { label: "Comment (not sent)", detail: otherParty, link: window.location.pathname },
+    text,
+    setText,
+  );
   const endRef = useRef<HTMLDivElement>(null);
   const paramsKey = JSON.stringify(listParams ?? {});
 
@@ -79,6 +92,7 @@ export function PrivateComments({
       });
       setItems(res.data);
       setText("");
+      await commentDraft.clear();
     } catch (err) {
       notify.error(getErrorMessage(err, "Couldn't send your comment."));
     } finally {

@@ -1,9 +1,11 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
 import { TopNav } from "@/components/TopNav";
 import { OfflineBanner } from "@/components/offline/OfflineBanner";
 import { cn } from "@/lib/utils";
+import { useEventStream } from "@/lib/eventStream";
+import { startUploadQueue } from "@/offline/uploadQueue";
 
 interface DashboardLayoutProps {
   children: ReactNode;
@@ -14,6 +16,12 @@ export function DashboardLayout({
   children,
   wide = false,
 }: DashboardLayoutProps) {
+  // Real-time na abiso habang naka-login (iisang koneksyon kahit lumipat ng page)
+  useEventStream();
+  // Student: i-upload ang mga file na naitabi habang offline, pagbalik ng koneksyon
+  useEffect(() => {
+    if (localStorage.getItem("role") === "STUDENT") startUploadQueue();
+  }, []);
   return (
     <SidebarProvider>
       <AppSidebar />

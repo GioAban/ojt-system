@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { FEATURE_DBS, createDraftStore } from "@/offline/draftStore";
+import { useFormDraft } from "@/offline/useFormDraft";
+
 import { Send } from "lucide-react";
 import api from "@/lib/api";
 import { formatDateTime } from "@/lib/dates";
@@ -16,6 +19,8 @@ const ROLE_LABELS: Record<CommentItem["senderType"], string> = {
   STUDENT: "Student",
 };
 
+const commentDrafts = createDraftStore<string>(FEATURE_DBS.comment);
+
 interface PrivateCommentsProps {
   /** Buong endpoint ng usapan, hal. /coordinator/requirements/4/submissions/12/comments */
   path: string;
@@ -28,6 +33,14 @@ export function PrivateComments({ path, studentName }: PrivateCommentsProps) {
   const [reloadToken, setReloadToken] = useState(0);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  // Hindi pa naipapadalang comment: nasa device hanggang maipadala
+  const commentDraft = useFormDraft<string>(
+    commentDrafts,
+    `comment:${path}`,
+    { label: "Comment (not sent)", detail: studentName, link: window.location.pathname + window.location.search },
+    draft,
+    setDraft,
+  );
   const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -69,6 +82,7 @@ export function PrivateComments({ path, studentName }: PrivateCommentsProps) {
       const res = await api.post<CommentItem>(path, { message });
       setComments((prev) => [...(prev ?? []), res.data]);
       setDraft("");
+      await commentDraft.clear();
       notify.success(`Comment sent to ${studentName}.`);
     } catch (err) {
       notify.error(getErrorMessage(err, "Couldn't send the comment."));

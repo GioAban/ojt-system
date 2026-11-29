@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarClock, CheckCircle2, ClipboardList, FileText, PenLine, Trash2, type LucideIcon } from "lucide-react";
+import { Building2, CalendarClock, CheckCircle2, ClipboardCheck, ClipboardList, FileText, MessageSquare, PenLine, Trash2, Upload, UserRound, type LucideIcon } from "lucide-react";
 import { discardDraft, type DraftKind, type PendingDraft } from "@/offline/drafts";
 import { refreshSyncSummary, useSyncSummary } from "@/offline/syncSummary";
 import { useConnection } from "@/offline/connection";
@@ -14,6 +14,11 @@ const ICON: Record<DraftKind, LucideIcon> = {
   dtr: CalendarClock,
   report: FileText,
   signatories: PenLine,
+  evaluation: ClipboardCheck,
+  profile: UserRound,
+  companyRequest: Building2,
+  comment: MessageSquare,
+  upload: Upload,
 };
 
 /**

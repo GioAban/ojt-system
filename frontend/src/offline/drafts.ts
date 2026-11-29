@@ -1,10 +1,12 @@
+import { DRAFT_STORE, FEATURE_DBS } from "@/offline/draftStore";
 /**
  * Tingin (at paglilinis) sa mga dati nang offline na draft: weekly report, DTR, report ng coordinator at
  * pirmahan. Hindi nito binabago kung paano gumagana ang mga editor; binabasa lang nito ang IndexedDB nila.
  * Hindi ito gumagawa ng database na wala pa (para hindi masira ang sariling upgrade ng mga editor).
  */
 
-export type DraftKind = "weekly" | "dtr" | "report" | "signatories";
+export type DraftKind = "weekly" | "dtr" | "report" | "signatories"
+  | "evaluation" | "profile" | "companyRequest" | "comment" | "upload";
 
 export interface PendingDraft {
   /** db|store|key */
@@ -27,6 +29,11 @@ const WEEKLY: Source = { db: "practicum-offline", store: "weeklyDrafts", kind: "
 const DTR: Source = { db: "practicum-dtr", store: "dtrDrafts", kind: "dtr" };
 const REPORTS: Source = { db: "practicum-coordinator-reports", store: "reportDrafts", kind: "report" };
 const SIGNATORIES: Source = { db: "practicum-coordinator-reports", store: "signatories", kind: "signatories" };
+/** Mga bagong draft (offline/draftStore.ts): bawat feature ay may sariling database, iisang hugis ng record */
+const FEATURES: Source[] = (Object.keys(FEATURE_DBS) as (keyof typeof FEATURE_DBS)[]).map((kind) => ({
+  db: FEATURE_DBS[kind], store: DRAFT_STORE, kind,
+}));
+const ALL: Source[] = [WEEKLY, DTR, REPORTS, SIGNATORIES, ...FEATURES];
 
 /** Mga store na may personal na datos na binubura sa logout (kasama ang hindi pending) */
 const REPORT_EXTRA_STORES = ["manualSignatories", "signatoryPeople"];
@@ -62,6 +69,10 @@ interface Raw {
   updatedAt?: number;
   title?: string;
   header?: { weekFrom?: string; weekTo?: string; month?: string; monthLabel?: string } | null;
+  // Mga bagong draft (offline/draftStore.ts)
+  label?: string;
+  detail?: string;
+  link?: string;
 }
 
 async function readAll(src: Source): Promise<Raw[]> {
@@ -94,6 +105,8 @@ function mine(src: Source, r: Raw, owner: string): boolean {
       return (r.owner ?? "").toLowerCase() === owner;
     case "signatories":
       return r.key.toLowerCase() === owner;
+    default:
+      return (r.ownerEmail ?? "").toLowerCase() === owner;
   }
 }
 
@@ -115,13 +128,15 @@ function describe(src: Source, r: Raw): PendingDraft {
       return { id, kind: "report", label: "Report", detail: r.title ?? "", updatedAt, link: "/coordinator/reports" };
     case "signatories":
       return { id, kind: "signatories", label: "Report signatories", detail: "", updatedAt, link: "/coordinator/reports" };
+    default:
+      return { id, kind: src.kind, label: r.label ?? "Draft", detail: r.detail ?? "", updatedAt, link: r.link ?? "/" };
   }
 }
 
 /** Mga draft ng user na hindi pa naipapadala sa server */
 export async function pendingDrafts(owner: string): Promise<PendingDraft[]> {
   const out: PendingDraft[] = [];
-  for (const src of [WEEKLY, DTR, REPORTS, SIGNATORIES]) {
+  for (const src of ALL) {
     for (const r of await readAll(src)) {
       if (r.dirty && mine(src, r, owner)) out.push(describe(src, r));
     }
@@ -161,7 +176,7 @@ export async function discardDraft(id: string): Promise<void> {
 
 /** Logout: binubura ang lahat ng draft at personal na datos ng user sa device (synced man o hindi) */
 export async function deleteAllDraftsOf(owner: string): Promise<void> {
-  for (const src of [WEEKLY, DTR, REPORTS, SIGNATORIES]) {
+  for (const src of ALL) {
     await deleteWhere(src.db, src.store, (r) => mine(src, r, owner));
   }
   for (const store of REPORT_EXTRA_STORES) {

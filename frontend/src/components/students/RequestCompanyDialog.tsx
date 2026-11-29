@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { FEATURE_DBS, createDraftStore } from "@/offline/draftStore";
+import { useFormDraft } from "@/offline/useFormDraft";
 import { AlertTriangle, Info, Loader2 } from "lucide-react";
 import api from "@/lib/api";
 import { getErrorMessage, getFieldErrors } from "@/lib/errors";
@@ -17,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import {
   Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
+import { RequiredMark } from "@/components/ui/label";
 
 interface Props {
   open: boolean;
@@ -27,6 +30,14 @@ interface Props {
 }
 
 const EMPTY = { companyName: "", address: "", contactNumber: "", location: "", departmentName: "" };
+
+/** Tinatype sa request, itinatabi sa device hanggang maipadala (hindi kusang ipinapadala) */
+interface RequestDraft {
+  form: typeof EMPTY;
+  supervisor: SupervisorValue;
+  hasDepartments: boolean;
+}
+const requestDrafts = createDraftStore<RequestDraft>(FEATURE_DBS.companyRequest);
 
 /** Mga field ng supervisor sa error ng server */
 const SUP_FIELDS: Record<keyof SupervisorValue, string> = {
@@ -61,6 +72,18 @@ export function RequestCompanyDialog({ open, onOpenChange, presetCompany, onSent
     setDifferent(false);
     setExisting(presetCompany ?? null);
   }, [open, presetCompany]);
+
+  const draft = useFormDraft<RequestDraft>(
+    requestDrafts,
+    open ? `request:${presetCompany?.id ?? "new"}` : null,
+    { label: "Company request (not sent)", detail: presetCompany?.name ?? "New company", link: "/student/companies" },
+    { form, supervisor, hasDepartments },
+    (d) => {
+      setForm(d.form);
+      setSupervisor(d.supervisor);
+      setHasDepartments(d.hasDepartments);
+    },
+  );
 
   const newCompany = existing === null;
   const needsDepartmentName = !newCompany || hasDepartments;
@@ -154,6 +177,7 @@ export function RequestCompanyDialog({ open, onOpenChange, presetCompany, onSent
         confirmDifferent: different,
       });
       notify.success("Request sent. Your coordinator will review it.");
+      await draft.clear();
       onOpenChange(false);
       onSent();
     } catch (err) {
@@ -288,7 +312,7 @@ export function RequestCompanyDialog({ open, onOpenChange, presetCompany, onSent
                     onChange={(e) => { setPermission(e.target.checked); clear("supervisorPermission"); }}
                   />
                   <span>
-                    I have the supervisor&apos;s permission to share these contact details. <span className="text-destructive">*</span>
+                    I have the supervisor&apos;s permission to share these contact details.<RequiredMark />
                   </span>
                 </label>
                 {errors.supervisorPermission && <p className="text-xs text-destructive">{errors.supervisorPermission}</p>}

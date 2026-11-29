@@ -1,4 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from "react";
+import { FEATURE_DBS, createDraftStore } from "@/offline/draftStore";
+import { useFormDraft } from "@/offline/useFormDraft";
 import { UserRoundCheck } from "lucide-react";
 import api from "@/lib/api";
 import { getErrorMessage, getFieldErrors } from "@/lib/errors";
@@ -10,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useSafeLogout } from "@/hooks/useSafeLogout";
 import { LogoutDialog } from "@/components/offline/LogoutDialog";
+import { RequiredMark } from "@/components/ui/label";
 
 interface Form {
   contact: string;
@@ -62,7 +65,7 @@ function Field({
       <label htmlFor={`cp-${id}`} className="text-sm font-medium">
         {label}
         {required ? (
-          <span className="text-destructive" aria-hidden="true"> *</span>
+          <RequiredMark />
         ) : (
           <span className="font-normal text-muted-foreground"> (optional)</span>
         )}
@@ -78,6 +81,8 @@ function Field({
     </div>
   );
 }
+
+const profileDrafts = createDraftStore<Form>(FEATURE_DBS.profile);
 
 /**
  * Isang beses na "Complete your profile" ng student na nag-register sa link.
@@ -97,6 +102,14 @@ export function CompleteProfile({ profile, onDone }: { profile: StudentProfile; 
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
+  // Ang tinype ay itinatabi sa device hanggang ma-save (hal. naputol ang koneksyon)
+  const draft = useFormDraft<Form>(
+    profileDrafts,
+    "complete-profile",
+    { label: "Profile details (not saved)", link: "/student/home" },
+    form,
+    setForm,
+  );
 
   function set(key: keyof Form, value: string) {
     setForm((f) => ({ ...f, [key]: value }));
@@ -120,6 +133,7 @@ export function CompleteProfile({ profile, onDone }: { profile: StudentProfile; 
     setSaving(true);
     try {
       await api.put("/student/profile/complete", form);
+      await draft.clear();
       onDone();
     } catch (err) {
       // Nananatili ang tinype; ipinapakita lang ang mali
