@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Check, ChevronDown, Eye, Lock, LockOpen } from "lucide-react";
+import { Check, ChevronDown, Eye, Lock, LockOpen, Settings2 } from "lucide-react";
 import api from "@/lib/api";
 import { postBulk } from "@/lib/bulk";
 import { getErrorMessage } from "@/lib/errors";
@@ -7,6 +7,7 @@ import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { useRowSelection } from "@/hooks/useRowSelection";
 import { useSectionData } from "@/hooks/useTracking";
+import { readNumber, useUrlState } from "@/hooks/useTrackingUrlState";
 import type {
   EvaluationKey,
   EvaluationStudent,
@@ -14,6 +15,7 @@ import type {
   TrackingStatus,
 } from "@/types/tracking";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { EvaluationSettingsDialog } from "@/components/evaluation/EvaluationSettingsDialog";
 import { DataTablePagination } from "@/components/DataTablePagination";
 import { BulkBar } from "@/components/tracking/BulkBar";
 import { HeaderLink } from "@/components/tracking/HeaderLink";
@@ -59,19 +61,26 @@ interface StatusCellProps {
 function StatusCell({ status, title, pending, onChange, onView }: StatusCellProps) {
   const config = STATUS_CONFIG[status];
   return (
+    <div className={cn("flex h-7 w-full overflow-hidden rounded-md border text-[11px] font-medium", config.chipClass, pending && "opacity-40")}>
+      {/* Isang pindot: buksan ang signed copy at ang mga score */}
+      <button
+        type="button"
+        disabled={pending}
+        onClick={onView}
+        title={`Open ${title}`}
+        aria-label={`${title}: ${config.label}. Open the submission`}
+        className="min-w-0 flex-1 truncate px-2 text-left underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      >
+        {config.label}
+      </button>
     <DropdownMenu>
       <DropdownMenuTrigger
         disabled={pending}
-        title={`${title}: ${config.label}`}
+        title={`${title}: change status`}
         aria-label={`${title}: ${config.label}. Change status`}
-        className={cn(
-          "inline-flex h-7 w-full items-center justify-between gap-1 rounded-md border px-2 text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          config.chipClass,
-          pending && "opacity-40",
-        )}
+        className="flex w-6 shrink-0 items-center justify-center border-l border-current/20 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
-        <span className="truncate">{config.label}</span>
-        <ChevronDown className="h-2.5 w-2.5 shrink-0 opacity-60" />
+        <ChevronDown className="h-2.5 w-2.5 opacity-60" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
         <DropdownMenuItem className="gap-2" onClick={onView}>
@@ -96,6 +105,7 @@ function StatusCell({ status, title, pending, onChange, onView }: StatusCellProp
         })}
       </DropdownMenuContent>
     </DropdownMenu>
+    </div>
   );
 }
 
@@ -120,6 +130,15 @@ export function EvaluationPanel({ semesterId, evaluationKey, search }: Evaluatio
   const [busy, setBusy] = useState(false);
   const [confirmAll, setConfirmAll] = useState<boolean | null>(null);
   const [review, setReview] = useState<EvaluationStudent | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  // Bukas na student galing sa URL (?student=ID): bubuksan kapag dumating na ang datos
+  const [urlStudent, setUrlStudent] = useState(() => readNumber("student", 0));
+  if (urlStudent && data) {
+    setUrlStudent(0);
+    const found = data.students.find((s) => s.id === urlStudent);
+    if (found) setReview(found);
+  }
+  useUrlState({ student: review?.id ?? null }, {});
 
   if (prevSearch !== search) {
     setPrevSearch(search);
@@ -148,6 +167,15 @@ export function EvaluationPanel({ semesterId, evaluationKey, search }: Evaluatio
 
   const requirement = data?.requirement ?? null;
   const title = requirement?.title ?? "Evaluation";
+
+  /** Lumipat sa student sa puwestong ito (sa ayos ng table, tumatawid ng page) */
+  function openAt(index: number) {
+    const s = filtered[index];
+    if (!s) return;
+    setReview(s);
+    setPage(Math.floor(index / pageSize) + 1);
+  }
+  const reviewIndex = review ? filtered.findIndex((s) => s.id === review.id) : -1;
 
   // Ang mababago lang: para tama ang bilang sa kumpirmasyon
   const closedIds = filtered.filter((s) => !s.open).map((s) => s.id);
@@ -238,6 +266,10 @@ export function EvaluationPanel({ semesterId, evaluationKey, search }: Evaluatio
         >
           <Lock className="h-3.5 w-3.5" />
           Close for all
+        </Button>
+        <Button type="button" variant="outline" size="sm" onClick={() => setSettingsOpen(true)}>
+          <Settings2 className="h-3.5 w-3.5" />
+          Settings
         </Button>
         {data && (
           <span className="ml-auto">
@@ -402,6 +434,16 @@ export function EvaluationPanel({ semesterId, evaluationKey, search }: Evaluatio
         )}
       </div>
 
+      {settingsOpen && (
+        <EvaluationSettingsDialog
+          open
+          onOpenChange={setSettingsOpen}
+          semesterId={semesterId}
+          evaluationKey={evaluationKey}
+          title={title}
+        />
+      )}
+
       <ConfirmDialog
         open={confirmAll !== null}
         title={`${confirmAll ? "Open" : "Close"} ${title} for ${plural(confirmIds.length)}?`}
@@ -430,6 +472,24 @@ export function EvaluationPanel({ semesterId, evaluationKey, search }: Evaluatio
             if (!open) setReview(null);
           }}
           onSaved={(result) => applyStudent(review.id, { status: result.cell.status })}
+          nav={
+            reviewIndex >= 0
+              ? {
+                  position: `${reviewIndex + 1} of ${filtered.length}`,
+                  onPrev: reviewIndex > 0 ? () => openAt(reviewIndex - 1) : undefined,
+                  onNext: reviewIndex < filtered.length - 1 ? () => openAt(reviewIndex + 1) : undefined,
+                  onNextUnchecked: () => {
+                    const next = filtered.findIndex((s, i) => i > reviewIndex && s.status === "FOR_CHECKING");
+                    if (next < 0) {
+                      notify.success("No more students waiting for checking.");
+                      return false;
+                    }
+                    openAt(next);
+                    return true;
+                  },
+                }
+              : undefined
+          }
         />
       )}
     </>

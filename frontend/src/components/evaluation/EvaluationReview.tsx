@@ -1,6 +1,7 @@
 import { useEffect, useImperativeHandle, useState, type Ref } from "react";
 import { PencilLine, TriangleAlert } from "lucide-react";
 import api from "@/lib/api";
+import { cn } from "@/lib/utils";
 import { formatLongDate } from "@/lib/dates";
 import { getErrorMessage } from "@/lib/errors";
 import { hasAnyScore, missingScores, toUpdate } from "@/lib/evaluationForm";
@@ -35,6 +36,8 @@ export function EvaluationReview({ requirementId, studentId, status, ref }: Prop
   const [reloadToken, setReloadToken] = useState(0);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  // Sa phone: isang bahagi lang ang nakikita (tab); sa desktop: magkatabi
+  const [pane, setPane] = useState<"copy" | "scores">("copy");
 
   useEffect(() => {
     let cancelled = false;
@@ -97,11 +100,38 @@ export function EvaluationReview({ requirementId, studentId, status, ref }: Prop
   const missing = missingScores(form);
   const any = hasAnyScore(form);
 
-  return (
-    <div className="grid items-start gap-6 lg:grid-cols-2">
-      <SignedCopyViewer requirementId={requirementId} files={files} />
+  const notSubmitted = files.length === 0 && !any && status === "ASSIGNED";
 
-      <section aria-label="Encoded scores" className="flex min-w-0 flex-col gap-3">
+  return (
+    <div className="flex flex-col gap-3">
+      {notSubmitted && (
+        <p role="status" className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
+          Not submitted yet. You can still set the status or encode the scores.
+        </p>
+      )}
+      <div role="tablist" aria-label="Submission" className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1 lg:hidden">
+        {(["copy", "scores"] as const).map((p) => (
+          <button
+            key={p}
+            type="button"
+            role="tab"
+            aria-selected={pane === p}
+            onClick={() => setPane(p)}
+            className={cn(
+              "h-10 rounded-md text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              pane === p ? "bg-background shadow-sm" : "text-muted-foreground",
+            )}
+          >
+            {p === "copy" ? "Signed copy" : "Scores"}
+          </button>
+        ))}
+      </div>
+    <div className="grid items-start gap-6 lg:grid-cols-2">
+      <div className={cn("min-w-0", pane !== "copy" && "hidden lg:block")}>
+        <SignedCopyViewer requirementId={requirementId} files={files} />
+      </div>
+
+      <section aria-label="Encoded scores" className={cn("min-w-0 flex-col gap-3", pane === "scores" ? "flex" : "hidden lg:flex")}>
         {form.editedBy && (
           <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
             <PencilLine className="h-3.5 w-3.5" />
@@ -138,6 +168,7 @@ export function EvaluationReview({ requirementId, studentId, status, ref }: Prop
           </div>
         )}
       </section>
+    </div>
     </div>
   );
 }

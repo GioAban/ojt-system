@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ExternalLink, FileText, Loader2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, FileText, Loader2 } from "lucide-react";
 import api from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { notify } from "@/lib/notify";
@@ -24,6 +24,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 
 interface Props {
@@ -39,7 +40,20 @@ interface Props {
   evaluation?: boolean;
   onOpenChange: (open: boolean) => void;
   onSaved: (result: CellResult) => void;
+  /** Paglipat sa ibang student sa parehong ayos ng table (Previous / Next, ← / →) */
+  nav?: ReviewNav;
 }
+
+export interface ReviewNav {
+  /** hal. "3 of 24" */
+  position: string;
+  onPrev?: () => void;
+  onNext?: () => void;
+  /** Ang susunod na student na naghihintay ng checking; false kung wala na */
+  onNextUnchecked?: () => boolean;
+}
+
+const AUTO_NEXT_KEY = "tracking-review-auto-next";
 
 const KIND_TITLE: Record<ReviewKind, string> = {
   weekly: "Weekly report",
@@ -59,7 +73,32 @@ export function ReviewDialog({
   evaluation = false,
   onOpenChange,
   onSaved,
+  nav,
 }: Props) {
+  // Pagkatapos mag-save: buksan ang susunod na naghihintay ng checking (naaalala sa device na ito)
+  const [autoNext, setAutoNext] = useState(() => localStorage.getItem(AUTO_NEXT_KEY) === "1");
+  const navRef = useRef(nav);
+  useEffect(() => {
+    navRef.current = nav;
+  });
+
+  // ← / → para lumipat ng student (hindi habang nagta-type)
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.closest("input, textarea, select, [contenteditable='true']") || t.isContentEditable)) return;
+      if (e.key === "ArrowLeft" && navRef.current?.onPrev) {
+        e.preventDefault();
+        navRef.current.onPrev();
+      } else if (e.key === "ArrowRight" && navRef.current?.onNext) {
+        e.preventDefault();
+        navRef.current.onNext();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const evaluationRef = useRef<EvaluationReviewHandle>(null);
   const [detail, setDetail] = useState<CellDetail | null>(null);
   const [loadError, setLoadError] = useState("");
@@ -145,7 +184,8 @@ export function ReviewDialog({
       });
       notify.success(`${studentName}: ${itemLabel} is now ${STATUS_CONFIG[res.data.cell.status].label}.`);
       onSaved(res.data);
-      onOpenChange(false);
+      // Diretso sa susunod na naghihintay ng checking, kung naka-on; kung wala na, isara
+      if (!(autoNext && nav?.onNextUnchecked && nav.onNextUnchecked())) onOpenChange(false);
     } catch (err) {
       setError(getErrorMessage(err, "Couldn't save the changes."));
     } finally {
@@ -164,6 +204,33 @@ export function ReviewDialog({
         <DialogHeader>
           <DialogTitle>{KIND_TITLE[kind]}: {itemLabel}</DialogTitle>
           <DialogDescription>{studentName}</DialogDescription>
+          {nav && (
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <Button type="button" variant="outline" size="sm" disabled={!nav.onPrev} onClick={nav.onPrev}
+                aria-label="Previous student" title="Previous student (←)">
+                <ChevronLeft className="h-4 w-4" /> Previous
+              </Button>
+              <span className="text-xs tabular-nums text-muted-foreground" aria-live="polite">{nav.position}</span>
+              <Button type="button" variant="outline" size="sm" disabled={!nav.onNext} onClick={nav.onNext}
+                aria-label="Next student" title="Next student (→)">
+                Next <ChevronRight className="h-4 w-4" />
+              </Button>
+              {nav.onNextUnchecked && (
+                <label className="ml-auto inline-flex items-center gap-2 text-xs text-muted-foreground pointer-coarse:min-h-11">
+                  <input
+                    type="checkbox"
+                    checked={autoNext}
+                    onChange={(e) => {
+                      setAutoNext(e.target.checked);
+                      localStorage.setItem(AUTO_NEXT_KEY, e.target.checked ? "1" : "0");
+                    }}
+                    className="h-4 w-4"
+                  />
+                  After saving, open the next one waiting for checking
+                </label>
+              )}
+            </div>
+          )}
         </DialogHeader>
 
         <div className="flex flex-col gap-4">
@@ -215,7 +282,11 @@ export function ReviewDialog({
 
           {kind === "dtr" && (
             <section className="flex flex-col gap-1.5">
-              <label htmlFor="review-hours" className="text-sm font-medium">Hours rendered</label>
+              <label htmlFor="review-hours" className="text-sm font-medium">
+                Hours rendered
+                {/* Kailangan lang kapag Checked */}
+                {status === "CHECKED" && <RequiredMark />}
+              </label>
               <Input
                 id="review-hours"
                 type="number"
@@ -243,7 +314,7 @@ export function ReviewDialog({
 
           {kind === "weekly" && (
             <section className="flex flex-col gap-1.5">
-              <h3 className="text-sm font-medium">Supervisor's evaluation</h3>
+              <h3 className="text-sm font-medium">Supervisor's evaluation{status === "CHECKED" && <RequiredMark />}</h3>
               <div className="flex flex-wrap gap-1.5">
                 {[...RATING_ORDER, "NONE" as const].map((option) => (
                   <Button
