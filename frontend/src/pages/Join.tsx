@@ -9,8 +9,12 @@ import { cn } from "@/lib/utils";
 import { CollegeLogo } from "@/components/colleges/CollegeLogo";
 import { Button } from "@/components/ui/button";
 import { CheckEmailPanel } from "@/components/join/CheckEmailPanel";
+import { WaitingPanel } from "@/components/join/WaitingPanel";
+import { PrivacySheet } from "@/components/privacy/PrivacySheet";
+import { DRAFT_MINUTES, clearJoinDraft, loadJoinDraft, saveJoinDraft } from "@/lib/joinDraft";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { RequiredMark } from "@/components/ui/label";
 
 type Phase = "checking" | "open" | "closed" | "expired" | "invalid" | "error" | "done";
 
@@ -25,6 +29,8 @@ interface Info {
   course?: string;
   semester?: string;
   coordinator?: string;
+  /** email = link sa email; manual = ang coordinator ang magve-verify (walang email) */
+  verification?: "email" | "manual";
 }
 
 interface Form {
@@ -105,7 +111,7 @@ function Field({
       <label htmlFor={id} className="text-sm font-medium">
         {label}
         {required ? (
-          <span className="text-destructive" aria-hidden="true"> *</span>
+          <RequiredMark />
         ) : (
           <span className="font-normal text-muted-foreground"> (optional)</span>
         )}
@@ -166,7 +172,11 @@ export default function Join() {
   const [phase, setPhase] = useState<Phase>(token ? "checking" : "invalid");
   const [info, setInfo] = useState<Info | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [form, setForm] = useState<Form>(EMPTY);
+  // Ibinabalik ang tinype (hindi kasama ang password) pagbalik mula sa Privacy Notice, Back, o refresh
+  const [restored] = useState(() => loadJoinDraft(token));
+  const [form, setForm] = useState<Form>(() => (restored ? { ...EMPTY, ...restored } : EMPTY));
+  const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [submittedMode, setSubmittedMode] = useState<"email" | "manual">("email");
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -181,6 +191,8 @@ export default function Join() {
         if (cancelled) return;
         setInfo(res.data);
         setPhase(res.data.status);
+        // Sarado, expired o maling link: wala nang silbi ang draft
+        if (res.data.status !== "open") clearJoinDraft(token);
       })
       // Hindi "invalid link" ang error ng server o network
       .catch(() => !cancelled && setPhase("error"));
@@ -188,6 +200,11 @@ export default function Join() {
       cancelled = true;
     };
   }, [token, attempt]);
+
+  // Sine-save ang draft habang nagta-type (walang password); nabubura kapag naipasa
+  useEffect(() => {
+    if (phase === "open") saveJoinDraft(token, form);
+  }, [token, form, phase]);
 
   function set<K extends keyof Form>(key: K, value: Form[K]) {
     setForm((f) => ({ ...f, [key]: value }));
@@ -208,13 +225,15 @@ export default function Join() {
     }
     setSaving(true);
     try {
-      await api.post("/enroll/register", {
+      const res = await api.post<{ state: string; verification?: "email" | "manual" }>("/enroll/register", {
         token,
         ...form,
         lastname: tidyName(form.lastname),
         firstname: tidyName(form.firstname),
         middleInitial: tidyInitial(form.middleInitial),
       });
+      clearJoinDraft(token);
+      setSubmittedMode(res.data?.verification === "manual" || info?.verification === "manual" ? "manual" : "email");
       setPhase("done");
       window.scrollTo({ top: 0 });
     } catch (err) {
@@ -279,7 +298,14 @@ export default function Join() {
             </div>
           )}
 
-          {phase === "done" && info && (
+          {phase === "done" && info && submittedMode === "manual" && (
+            <div className="flex flex-col gap-4">
+              <PortalHeader info={info} />
+              <WaitingPanel firstName={tidyName(form.firstname)} coordinator={info.coordinator} />
+            </div>
+          )}
+
+          {phase === "done" && info && submittedMode === "email" && (
             <div className="flex flex-col gap-4">
               <PortalHeader info={info} />
               <CheckEmailPanel
@@ -301,11 +327,19 @@ export default function Join() {
               <div>
                 <h1 className="text-lg font-semibold">Create your account</h1>
                 <p className="text-sm text-muted-foreground">
-                  Fields with <span className="text-destructive">*</span> are required. We'll send a link to your email to
-                  verify it, so use an email you can open now.
+                  Fields with <span className="text-destructive">*</span> are required.{" "}
+                  {info.verification === "manual"
+                    ? "Your coordinator will check your details before your account is created."
+                    : "We'll send a link to your email to verify it, so use an email you can open now."}
                   {info.dueDate ? ` Open until ${formatDue(info.dueDate)}.` : ""}
                 </p>
               </div>
+
+              {restored && (
+                <p role="status" className="rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm">
+                  We kept what you typed. Enter your password again.
+                </p>
+              )}
 
               {/* Honeypot: nakatago sa tao at sa screen reader */}
               <div aria-hidden="true" className="absolute -left-[10000px] h-px w-px overflow-hidden">
@@ -481,9 +515,10 @@ export default function Join() {
                   <p className="text-muted-foreground">
                     We use your details only to manage and evaluate your OJT. Only you, your coordinator, your program
                     head and system administrators can see them.{" "}
-                    <Link to="/privacy" target="_blank" className="text-primary underline underline-offset-2">
+                    <button type="button" onClick={() => setPrivacyOpen(true)}
+                      className="text-primary underline underline-offset-2">
                       Read the Privacy Notice
-                    </Link>
+                    </button>
                   </p>
                 </div>
                 <label htmlFor="join-privacyAccepted" className="flex cursor-pointer items-start gap-3 py-1">
@@ -497,7 +532,7 @@ export default function Join() {
                   />
                   <span className="font-medium">
                     I have read the Privacy Notice and agree to the use of my data for my OJT.
-                    <span className="text-destructive" aria-hidden="true"> *</span>
+                    <RequiredMark />
                   </span>
                 </label>
                 {errors.privacyAccepted && (
@@ -505,6 +540,10 @@ export default function Join() {
                     {errors.privacyAccepted}
                   </p>
                 )}
+                <p className="text-xs text-muted-foreground">
+                  While you fill this in, your details (not your password) are kept in this browser tab for up to{" "}
+                  {DRAFT_MINUTES} minutes, then deleted.
+                </p>
               </div>
 
               {formError && (
@@ -532,6 +571,14 @@ export default function Join() {
           )}
         </div>
       </div>
+      <PrivacySheet
+        open={privacyOpen}
+        onClose={() => setPrivacyOpen(false)}
+        onAgree={() => {
+          set("privacyAccepted", true);
+          setPrivacyOpen(false);
+        }}
+      />
     </main>
   );
 }

@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import { RequiredMark } from "@/components/ui/label";
+import { PrivacySheet } from "@/components/privacy/PrivacySheet";
 
 type Phase = "checking" | "open" | "closed" | "expired" | "invalid" | "error" | "done";
 
@@ -94,6 +96,8 @@ export default function CompanyRequestPublic() {
   const [skills, setSkills] = useState<string[]>([]);
   const [supervisorPermission, setSupervisorPermission] = useState(false);
   const [consent, setConsent] = useState(false);
+  // Privacy Notice sa parehong page: hindi nawawala ang tinype sa form
+  const [privacyOpen, setPrivacyOpen] = useState(false);
   const [website, setWebsite] = useState("");
 
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -436,9 +440,9 @@ export default function CompanyRequestPublic() {
                   them.
                 </p>
                 <p className="mt-2">
-                  <a href="/privacy" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foreground">
+                  <button type="button" onClick={() => setPrivacyOpen(true)} className="underline underline-offset-2 hover:text-foreground">
                     Read the full Privacy Notice
-                  </a>
+                  </button>
                 </p>
               </section>
 
@@ -449,7 +453,7 @@ export default function CompanyRequestPublic() {
                       aria-invalid={Boolean(errors.supervisorPermission)}
                       onChange={(e) => { setSupervisorPermission(e.target.checked); clear("supervisorPermission"); }} />
                     <span>
-                      I have the supervisor&apos;s permission to share these contact details. <span className="text-destructive">*</span>
+                      I have the supervisor&apos;s permission to share these contact details.<RequiredMark />
                     </span>
                   </label>
                   {errors.supervisorPermission && <p className="text-xs text-destructive">{errors.supervisorPermission}</p>}
@@ -460,7 +464,7 @@ export default function CompanyRequestPublic() {
                       aria-invalid={Boolean(errors.consent)} onChange={(e) => { setConsent(e.target.checked); clear("consent"); }} />
                     <span>
                       I have read the Data Privacy Notice and I agree to the collection and use of this information for this
-                      purpose. <span className="text-destructive">*</span>
+                      purpose.<RequiredMark />
                     </span>
                   </label>
                   {errors.consent && <p className="text-xs text-destructive">{errors.consent}</p>}
@@ -482,6 +486,7 @@ export default function CompanyRequestPublic() {
           )}
         </div>
       </div>
+      <PrivacySheet open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
     </main>
   );
 }
