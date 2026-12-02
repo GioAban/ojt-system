@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Check, ChevronDown, Eye, Plus } from "lucide-react";
+import { Check, ChevronDown, Plus } from "lucide-react";
 import api from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { formatPeriod } from "@/lib/dates";
@@ -21,6 +21,7 @@ import { AddWeekDialog } from "@/components/tracking/AddWeekDialog";
 import { WeeklyBulkActions } from "@/components/tracking/BulkActions";
 import { ColumnsMenu, useHiddenColumns } from "@/components/tracking/ColumnsMenu";
 import { HeaderLink } from "@/components/tracking/HeaderLink";
+import { StatusIconButton } from "@/components/tracking/StatusIconButton";
 import { ReviewDialog } from "@/components/tracking/ReviewDialog";
 import { StatusPairDialog, type PairValues } from "@/components/tracking/StatusPairDialog";
 import {
@@ -70,57 +71,6 @@ const RATING_CLASS: Record<ReviewRating, string> = {
   GOOD: "text-amber-700 dark:text-amber-400",
   POOR: "text-destructive",
 };
-
-interface StatusIconProps {
-  status: TrackingStatus;
-  title: string;
-  pending: boolean;
-  onChange: (status: TrackingStatus) => void;
-  onView: () => void;
-}
-
-/** Maliit na status button: View work at pagpapalit ng status */
-function StatusIcon({ status, title, pending, onChange, onView }: StatusIconProps) {
-  const config = STATUS_CONFIG[status];
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        disabled={pending}
-        title={`${title}: ${config.label}`}
-        aria-label={`${title}: ${config.label}. Open menu`}
-        className={cn(
-          "flex h-7 w-7 shrink-0 items-center justify-center rounded-md border outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          config.chipClass,
-          pending && "opacity-40",
-        )}
-      >
-        <config.Icon className="h-3.5 w-3.5" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
-        <DropdownMenuItem className="gap-2" onClick={onView}>
-          <Eye className="h-4 w-4 text-muted-foreground" />
-          <span className="flex-1">View work</span>
-        </DropdownMenuItem>
-        {STATUS_ORDER.map((option) => {
-          const optionConfig = STATUS_CONFIG[option];
-          return (
-            <DropdownMenuItem
-              key={option}
-              className="gap-2"
-              onClick={() => {
-                if (option !== status) onChange(option);
-              }}
-            >
-              <optionConfig.Icon className={cn("h-4 w-4", optionConfig.iconClass)} />
-              <span className="flex-1">{optionConfig.label}</span>
-              {option === status && <Check className="h-4 w-4 text-muted-foreground" />}
-            </DropdownMenuItem>
-          );
-        })}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
 
 interface RatingCellProps {
   rating: ReviewRating | null;
@@ -515,7 +465,7 @@ export function WeeklyPanel({
                       return (
                         <TableCell key={c.id} className="px-1 py-1">
                           <div className="flex items-center gap-1">
-                            <StatusIcon
+                            <StatusIconButton
                               status={cell.status}
                               title={formatPeriod(c.dateFrom, c.dateTo)}
                               pending={pendingCell === `${s.id}-${c.id}`}
