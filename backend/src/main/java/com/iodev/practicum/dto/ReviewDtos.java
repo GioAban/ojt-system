@@ -36,7 +36,16 @@ public final class ReviewDtos {
             String kind, Long studentId, Long itemId, String status,
             BigDecimal hours, Boolean clearHours, String rating) {}
 
-    public record CellDetail(String status, String rating, BigDecimal hours, List<String> files, Timestamp updatedAt) {}
+    /**
+     * links: kapareho ng haba ng files; ang URL kapag link ang item, null kapag file (Batch 11: FilePreview)
+     */
+    public record CellDetail(String status, String rating, BigDecimal hours, List<String> files, Timestamp updatedAt,
+                             List<String> links) {
+
+        public CellDetail(String status, String rating, BigDecimal hours, List<String> files, Timestamp updatedAt) {
+            this(status, rating, hours, files, updatedAt, List.of());
+        }
+    }
 
     public record CellResult(ReviewCell cell, BigDecimal renderedHours) {}
 

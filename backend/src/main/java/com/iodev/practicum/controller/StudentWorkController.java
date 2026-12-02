@@ -94,6 +94,7 @@ public class StudentWorkController {
     @Autowired private RequirementMaterialRepository materialRepository;
     @Autowired private FileStorageService fileStorage;
     @Autowired private EvaluationFormService evaluationForms;
+    @Autowired private com.iodev.practicum.service.SubmissionFileAccess fileAccess;
 
     @GetMapping
     @Transactional
@@ -277,6 +278,38 @@ public class StudentWorkController {
         slot.setStatus(SubmissionStatus.ASSIGNED);
         slot.save();
         return ResponseEntity.ok(build(s, slot));
+    }
+
+    // ---- sariling file at template (FilePreview: bukas sa page, hindi download) ----
+
+    @GetMapping("/items/{itemId}/file")
+    @Transactional(readOnly = true)
+    public ResponseEntity<?> itemFile(@PathVariable String scope, @PathVariable Long refId,
+                                      @PathVariable Long itemId, Authentication auth) {
+        Student s = current(auth);
+        if (s == null) return ResponseEntity.status(403).body("Student account not found.");
+        // Sariling file lang, sa gawaing ito; ang iba ay "Not found" (hindi sinasabi kung kanino)
+        SubmissionFile f = fileRepository.findById(itemId).orElse(null);
+        if (f == null || !s.getId().equals(f.getStudentId()) || !scope.equals(f.getScope())
+                || !refId.equals(f.getRefId())) {
+            return ResponseEntity.status(404).body("Not found.");
+        }
+        if (!"FILE".equals(f.getKind())) return ResponseEntity.badRequest().body("This item is a link.");
+        return fileAccess.stream(f.getPath(), f.getName());
+    }
+
+    @GetMapping("/template/file")
+    @Transactional(readOnly = true)
+    public ResponseEntity<?> templateFile(@PathVariable String scope, @PathVariable Long refId, Authentication auth) {
+        Student s = current(auth);
+        if (s == null) return ResponseEntity.status(403).body("Student account not found.");
+        Row row = work.find(s, scope, refId);
+        if (row == null || row.template() == null || row.template().isBlank()) {
+            return ResponseEntity.status(404).body("Not found.");
+        }
+        if (row.locked()) return ResponseEntity.status(409).body(EvaluationAccess.CLOSED_MESSAGE);
+        String t = row.template().trim();
+        return fileAccess.stream(t, t.substring(t.lastIndexOf('/') + 1));
     }
 
     // ---- attachments ng coordinator ----

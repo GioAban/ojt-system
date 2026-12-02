@@ -64,6 +64,7 @@ public class ReviewController {
     @Autowired private DocumentRequirementRepository requirementRepository;
     @Autowired private DocumentRequirementAttachmentRepository attachmentRepository;
     @Autowired private S3PresignService storage;
+    @Autowired private com.iodev.practicum.service.SubmissionFileAccess fileAccess;
     @Autowired private SubmissionFileRepository submissionFiles;
 
     // ---------------------------------------------------------------------
@@ -218,13 +219,14 @@ public class ReviewController {
                     .findFirstByStudentIdAndMonthlyWeeklyReportIdOrderByIdDesc(studentId, itemId).orElse(null);
             if (rec == null) return ResponseEntity.ok(new CellDetail("ASSIGNED", null, null, List.of(), null));
             return ResponseEntity.ok(new CellDetail(SubmissionStatus.key(rec.getStatus()),
-                    ratingName(rec.getSupervisorEvaluation()), null, names(paths(ctx)), rec.getUpdatedAt()));
+                    ratingName(rec.getSupervisorEvaluation()), null, names(paths(ctx)), rec.getUpdatedAt(),
+                    links(paths(ctx))));
         }
         if (ctx.dtr() != null) {
             SignedDtr rec = signedDtr.findFirstByStudentIdAndMonthlyDtrIdOrderByIdDesc(studentId, itemId).orElse(null);
             if (rec == null) return ResponseEntity.ok(new CellDetail("ASSIGNED", null, null, List.of(), null));
             return ResponseEntity.ok(new CellDetail(SubmissionStatus.key(rec.getStatus()),
-                    null, rec.getHours(), names(paths(ctx)), rec.getUpdatedAt()));
+                    null, rec.getHours(), names(paths(ctx)), rec.getUpdatedAt(), links(paths(ctx))));
         }
 
         List<DocumentRequirementAttachment> rows =
@@ -237,7 +239,8 @@ public class ReviewController {
                 updated = a.getUpdatedAt();
             }
         }
-        return ResponseEntity.ok(new CellDetail(status, null, null, names(paths(ctx)), updated));
+        List<String> paths = paths(ctx);
+        return ResponseEntity.ok(new CellDetail(status, null, null, names(paths), updated, links(paths)));
     }
 
     /** Pansamantalang link para mabuksan ang na-upload na file */
@@ -263,6 +266,25 @@ public class ReviewController {
         } catch (RuntimeException e) {
             return ResponseEntity.status(502).body("Couldn't create a link for that file.");
         }
+    }
+
+    /** Ang file mismo, para makita sa page (FilePreview sa View work); parehong pagsusuri ng /file-url */
+    @GetMapping("/file")
+    @Transactional(readOnly = true)
+    public ResponseEntity<?> file(@RequestParam String kind, @RequestParam Long studentId,
+                                  @RequestParam Long itemId, @RequestParam(defaultValue = "0") int index,
+                                  Authentication authentication) {
+        Ctx ctx = ctx(kind, studentId, itemId, authentication);
+        if (ctx.error() != null) return ctx.error();
+
+        List<String> paths = paths(ctx);
+        if (index < 0 || index >= paths.size()) return ResponseEntity.status(404).body("No file was uploaded.");
+        String target = paths.get(index);
+        if (target.regionMatches(true, 0, "http://", 0, 7) || target.regionMatches(true, 0, "https://", 0, 8)) {
+            return ResponseEntity.status(409).body("This item is a link.");
+        }
+        List<String> names = names(paths);
+        return fileAccess.stream(target, index < names.size() ? names.get(index) : null);
     }
 
     // ---------------------------------------------------------------------
@@ -468,6 +490,16 @@ public class ReviewController {
                     attachmentRepository.findByStudentIdAndDocumentRequirementId(studentId, ctx.requirement().getId())) {
                 if (hasText(a.getFilePath())) out.add(a.getFilePath());
             }
+        }
+        return out;
+    }
+
+    /** URL kapag link, null kapag file (parehong ayos ng names) */
+    private static List<String> links(List<String> paths) {
+        List<String> out = new ArrayList<>();
+        for (String p : paths) {
+            boolean link = p.regionMatches(true, 0, "http://", 0, 7) || p.regionMatches(true, 0, "https://", 0, 8);
+            out.add(link ? p : null);
         }
         return out;
     }

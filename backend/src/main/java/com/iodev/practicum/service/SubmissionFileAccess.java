@@ -54,24 +54,33 @@ public class SubmissionFileAccess {
         if (!"FILE".equals(f.getKind())) {
             return ResponseEntity.badRequest().body("This item is a link.");
         }
+        return stream(f.getPath(), f.getName());
+    }
+
+    /**
+     * Ipinapadala ang naka-imbak na file (S3 o disk) na "inline" para makita sa page (FilePreview).
+     * Ginagamit din ng student (sariling file at template) at ng Tracking (View work).
+     */
+    public ResponseEntity<?> stream(String key, String name) {
         if (!storage.configured()) {
             return ResponseEntity.status(503).body("File storage isn't set up yet.");
         }
 
         RequirementStorage.Opened in;
         try {
-            in = storage.open(f.getPath());
+            in = storage.open(key);
         } catch (RuntimeException e) {
             org.slf4j.LoggerFactory.getLogger(SubmissionFileAccess.class)
-                    .error("Couldn't open stored file {}", f.getPath(), e);
+                    .error("Couldn't open stored file {}", key, e);
             return ResponseEntity.status(404).body("File not found in storage.");
         }
 
-        MediaType type = MediaTypeFactory.getMediaType(f.getName()).orElse(MediaType.APPLICATION_OCTET_STREAM);
+        String shown = name == null || name.isBlank() ? key.substring(key.lastIndexOf('/') + 1) : name;
+        MediaType type = MediaTypeFactory.getMediaType(shown).orElse(MediaType.APPLICATION_OCTET_STREAM);
         ResponseEntity.BodyBuilder ok = ResponseEntity.ok()
                 .contentType(type)
                 .header(HttpHeaders.CONTENT_DISPOSITION,
-                        ContentDisposition.inline().filename(f.getName(), StandardCharsets.UTF_8).build().toString());
+                        ContentDisposition.inline().filename(shown, StandardCharsets.UTF_8).build().toString());
         if (in.length() != null) ok.contentLength(in.length());
         return ok.body(new InputStreamResource(in.stream()));
     }
