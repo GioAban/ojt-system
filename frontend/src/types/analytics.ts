@@ -38,6 +38,8 @@ export interface Kpis {
   completed: number;
   uniqueStudents: number;
   semesters: number;
+  /** Approved, Deployed o Completed: ang hinahatian ng placement rate */
+  approvedOrHigher: number;
 }
 
 export interface Overview {
@@ -100,6 +102,7 @@ export interface TrendRow {
   companies: number;
   registrations: number;
   accountsCreated: number;
+  approvedOrHigher: number;
 }
 
 export interface TrendsData {

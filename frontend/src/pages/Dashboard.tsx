@@ -23,7 +23,7 @@ export default function Dashboard() {
     <DashboardLayout>
       <div className="mb-6">
         <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
-          Welcome, {fullname}!
+          {fullname}!
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Here's an overview of your practicum system.

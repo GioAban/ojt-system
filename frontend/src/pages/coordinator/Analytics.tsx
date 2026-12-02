@@ -12,7 +12,7 @@ import {
 import type {
   AnalyticsFilters, CompaniesData, EvaluationsData, HoursData, Overview, RequirementsData, Scopes, TrendsData,
 } from "@/types/analytics";
-import { KpiCard } from "@/components/analytics/ChartCard";
+import { KpiCard } from "@/components/charts/ChartCard";
 import {
   CompaniesSkillsSection, EvaluationScoresSection, OutcomeHoursSection, StudentsSection, TimelinessSection, TrendsSection,
 } from "@/components/analytics/sections";
@@ -88,7 +88,8 @@ export default function AnalyticsPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Analytics</h1>
           <p className="text-sm text-muted-foreground">
-            Summary of {scopeLabel || "your data"} · your students only · not affected by the semester picker
+            Summary of {scopeLabel || "your data"}
+            {k ? ` · ${k.semesters} semester${k.semesters === 1 ? "" : "s"}` : ""} · your students only · not affected by the semester picker
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -148,21 +149,19 @@ export default function AnalyticsPage() {
         </p>
       )}
 
-      {/* KPI */}
-      <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <KpiCard label="Students" loading={overview.loading && !o} value={k ? String(k.students) : "–"}
+      {/* KPI: bawat numero ay may "!" galing sa lib/metrics/definitions */}
+      <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+        <KpiCard metric="kpiStudents" loading={overview.loading && !o} value={k ? String(k.students) : "–"}
           delta={k?.previousStudents != null ? k.students - k.previousStudents : null}
           detail={k ? (k.uniqueStudents !== k.students ? `${k.uniqueStudents} unique Student IDs` : `In ${k.sections} section${k.sections === 1 ? "" : "s"}`) : undefined} />
-        <KpiCard label="Semesters" loading={overview.loading && !o} value={k ? String(k.semesters) : "–"}
-          detail={scopeLabel || undefined} />
-        <KpiCard label="Placement rate" loading={overview.loading && !o} value={k ? `${pct(k.placed, k.students)}%` : "–"}
-          detail={k ? `${k.placed} of ${k.students} deployed or completed` : undefined} />
-        <KpiCard label="Completion rate" loading={overview.loading && !o} value={k ? `${pct(k.completed, k.students)}%` : "–"}
+        <KpiCard metric="kpiPlacementRate" loading={overview.loading && !o} value={k ? `${pct(k.placed, k.approvedOrHigher)}%` : "–"}
+          detail={k ? `${k.placed} of ${k.approvedOrHigher} approved or higher` : undefined} />
+        <KpiCard metric="kpiCompletionRate" loading={overview.loading && !o} value={k ? `${pct(k.completed, k.students)}%` : "–"}
           detail={k ? `${k.completed} of ${k.students} completed` : undefined} />
-        <KpiCard label="Hours progress" loading={overview.loading && !o}
+        <KpiCard metric="kpiHoursProgress" loading={overview.loading && !o}
           value={k?.hoursAvgPct != null ? `${Math.round(k.hoursAvgPct)}%` : "–"}
           detail={k ? (k.noRequiredHours > 0 ? `${k.noRequiredHours} without required hours` : `Based on ${k.hoursBase} students`) : undefined} />
-        <KpiCard label="Requirements done" loading={overview.loading && !o} value={k ? `${pct(k.reqChecked, k.reqExpected)}%` : "–"}
+        <KpiCard metric="kpiRequirementsDone" loading={overview.loading && !o} value={k ? `${pct(k.reqChecked, k.reqExpected)}%` : "–"}
           detail={k ? `${k.reqChecked} of ${k.reqExpected} checked` : undefined} />
       </div>
       {overview.error && !o && (

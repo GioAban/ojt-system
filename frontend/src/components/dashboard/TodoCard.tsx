@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import { Building2, ClipboardCheck, Send, UserPlus } from "lucide-react";
 import api from "@/lib/api";
 import { useOnRefresh } from "@/lib/refresh";
 import { useStreamHint } from "@/lib/eventStream";
-import { cn } from "@/lib/utils";
+import { KpiCard } from "@/components/charts/ChartCard";
+import type { MetricId } from "@/lib/metrics/definitions";
 
 interface Todo {
   forChecking: number;
@@ -35,32 +35,20 @@ export function TodoCard({ semesterId }: { semesterId: number }) {
     };
   }, [semesterId, tick]);
 
-  const items = [
-    { label: "Waiting for checking", count: todo?.forChecking, to: "/coordinator/tracking?need=checking", Icon: ClipboardCheck },
-    { label: "Registrations to approve", count: todo?.pendingRegistrations, to: "/coordinator/students?tab=registrations", Icon: UserPlus },
-    { label: "Company requests", count: requests ?? undefined, to: "/coordinator/host-training-establishments?tab=requests", Icon: Building2 },
-    { label: "Applications to accept", count: todo?.pendingApplications, to: "/coordinator/host-training-establishments?tab=applicants", Icon: Send },
+  const items: { metric: MetricId; count: number | undefined; to: string; Icon: typeof ClipboardCheck }[] = [
+    { metric: "todoForChecking", count: todo?.forChecking, to: "/coordinator/tracking?need=checking", Icon: ClipboardCheck },
+    { metric: "todoRegistrations", count: todo?.pendingRegistrations, to: "/coordinator/students?tab=registrations", Icon: UserPlus },
+    { metric: "todoCompanyRequests", count: requests ?? undefined, to: "/coordinator/host-training-establishments?tab=requests", Icon: Building2 },
+    { metric: "todoApplications", count: todo?.pendingApplications, to: "/coordinator/host-training-establishments?tab=applicants", Icon: Send },
   ];
 
   return (
     <section aria-labelledby="todo-title" className="mb-4 rounded-xl border bg-card p-4">
       <h2 id="todo-title" className="mb-3 text-sm font-semibold">To do</h2>
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
         {items.map((i) => (
-          <Link
-            key={i.label}
-            to={i.to}
-            className={cn(
-              "flex min-w-0 items-center gap-3 rounded-lg border p-3 outline-none transition hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
-              (i.count ?? 0) > 0 && "border-amber-500/40 bg-amber-500/5",
-            )}
-          >
-            <i.Icon className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span className="min-w-0">
-              <span className="block text-lg font-semibold tabular-nums leading-tight">{i.count ?? "–"}</span>
-              <span className="block text-xs text-muted-foreground">{i.label}</span>
-            </span>
-          </Link>
+          <KpiCard key={i.metric} metric={i.metric} icon={i.Icon} href={i.to} value={i.count === undefined ? "–" : String(i.count)}
+            attention={(i.count ?? 0) > 0} className="p-3" />
         ))}
       </div>
     </section>

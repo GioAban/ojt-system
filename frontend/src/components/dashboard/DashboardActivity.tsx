@@ -4,14 +4,15 @@ import { WifiOff } from "lucide-react";
 import { useOnRefresh } from "@/lib/refresh";
 import { useAnalyticsSection } from "@/lib/analytics";
 import type { ActivityData } from "@/types/analytics";
-import { ActivitySections } from "@/components/analytics/sections";
+import type { CoordinatorDashboard } from "@/types/dashboard";
+import { ActivitySections, GlanceSection } from "@/components/analytics/sections";
 
 /**
- * "Activity this semester" ng Dashboard: ang mga chart ng gawain (requirements, DTR, weekly reports, evaluations,
- * company requests, applications, registrations). Hiwalay na chunk (lazy) para mabilis ang unang labas ng Dashboard;
- * parehong chart component ng Analytics.
+ * Lahat ng chart ng Dashboard: ang buod ng semester (status, progress, on time vs late) at ang "Activity this semester"
+ * (requirements, DTR, weekly reports, evaluations, company requests, applications, registrations). Hiwalay na chunk
+ * (lazy, kasama ang Recharts) para mabilis ang unang labas ng Dashboard; parehong chart component ng Analytics.
  */
-export default function DashboardActivity({ semesterId }: { semesterId: number }) {
+export default function DashboardActivity({ semesterId, data }: { semesterId: number; data: CoordinatorDashboard }) {
   const [version, setVersion] = useState(0);
   useOnRefresh(() => setVersion((v) => v + 1));
   const state = useAnalyticsSection<ActivityData>(
@@ -33,6 +34,7 @@ export default function DashboardActivity({ semesterId }: { semesterId: number }
           <WifiOff className="h-4 w-4 shrink-0" /> Offline, showing saved data from {new Date(state.cachedAt).toLocaleString()}.
         </p>
       )}
+      <GlanceSection data={data} />
       <ActivitySections state={state} />
     </section>
   );

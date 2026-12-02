@@ -1,37 +1,45 @@
+import { useState, type ReactNode } from "react";
 import {
-  BadgeCheck, BarChart3, Building2, CalendarClock, ChartPie, ClipboardCheck, Clock, FileCheck2, GraduationCap, Grid3x3,
-  Layers, Sparkles, Star, Table2, TrendingUp, UserPlus, Users,
+  BadgeCheck, BarChart3, Building2, CalendarClock, ChartPie, ClipboardCheck, Clock, FileCheck2, FileWarning,
+  GraduationCap, Grid3x3, Layers, ListChecks, Sparkles, Star, Table2, TrendingUp, UserPlus, Users,
 } from "lucide-react";
+import { shortSemester, stackRows, total, weekLabel, type SectionState } from "@/lib/analytics";
 import {
-  STATUS_CONFIG, STATUS_KEYS, shortSemester, sliceConfig, stackRows, tone, total, weekLabel, type SectionState,
-} from "@/lib/analytics";
+  CHART_GRID, SUBMISSION_KEYS, SUBMISSION_STATUS, TIMING, TIMING_KEYS, TONE, single, statusConfig, toneOf,
+} from "@/lib/charts/config";
+import { formatCount, formatPercent, percentOf } from "@/lib/charts/format";
 import type {
   ActivityData, CompaniesData, EvaluationsData, HoursData, Overview, RequirementsData, Slice, Stack, TrendRow, TrendsData,
 } from "@/types/analytics";
-import { ChartCard, type TableData } from "@/components/analytics/ChartCard";
-import { AreaTrend, DonutChart, HBarChart, Heatmap, RadarCriteria, StackedBarChart, VBarChart } from "@/components/analytics/charts";
+import type { CoordinatorDashboard, Timeliness } from "@/types/dashboard";
+import { ChartCard, type CardState, type TableData } from "@/components/charts/ChartCard";
+import { AreaTrend, BarsH, BarsV, Donut, Heatmap, ShareBar, StackedBars } from "@/components/charts/charts";
+import { Button } from "@/components/ui/button";
 
 /**
- * Mga bahagi ng chart na ginagamit ng Analytics (buod ng maraming semester) at ng Dashboard (gawain ngayong
- * semester). Iisang component bawat chart: walang kinopyang code sa pagitan ng dalawang page.
+ * Mga chart ng Analytics (buod ng maraming semester) at ng Dashboard (ngayong semester). Iisang ChartCard at iisang
+ * hanay ng chart (components/charts) para pareho ang itsura; ang pamagat at "!" ay galing sa lib/metrics/definitions.
+ * Batch 12: inalis ang mga umuulit (Weekly report status donut, Semester comparison bilang hiwalay na table,
+ * Placement status donut at Students by section na nasa Placement status by section na, Verification funnel na nasa
+ * Registrations na).
  */
 
 // ---------------------------------------------------------------------------
-// Maliliit na tulong para sa table at buod (screen reader)
+// Maliliit na tulong
 // ---------------------------------------------------------------------------
 
 function sliceTable(slices: Slice[], first: string, second = "Count"): TableData {
   return { columns: [first, second], rows: slices.map((s) => [s.label, s.value]) };
 }
 
-function sliceSummary(slices: Slice[]) {
+function sliceSummary(slices: { label: string; value: number }[]) {
   return slices.map((s) => `${s.label}: ${s.value}`).join(", ");
 }
 
 function stackTable(stacks: Stack[], first: string): TableData {
   return {
-    columns: [first, ...STATUS_KEYS.map((k) => STATUS_CONFIG[k].label)],
-    rows: stacks.map((s) => [s.label, ...STATUS_KEYS.map((k) => s.values[k] ?? 0)]),
+    columns: [first, ...SUBMISSION_KEYS.map((k) => SUBMISSION_STATUS[k].label)],
+    rows: stacks.map((s) => [s.label, ...SUBMISSION_KEYS.map((k) => s.values[k] ?? 0)]),
   };
 }
 
@@ -39,94 +47,99 @@ function stackEmpty(stacks: Stack[]) {
   return stacks.length === 0 || stacks.every((s) => Object.values(s.values).every((v) => !v));
 }
 
-const asBars = (slices: Slice[]) => slices.map((s) => ({ label: s.label, value: s.value }));
+const asRows = (slices: { label: string; value: number }[]) => slices.map((s) => ({ label: s.label, value: s.value }));
 
-const COUNT_CONFIG = { value: { label: "Students", theme: tone(0) } };
+/** "For Approval" -> "forApproval" (gaya ng AnalyticsService.key) */
+function keyOf(label: string) {
+  const parts = label.trim().toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  return parts.map((p, i) => (i === 0 ? p : p[0].toUpperCase() + p.slice(1))).join("") || "other";
+}
+
+function cardState<T>(state: SectionState<T>, empty?: boolean): CardState {
+  return { loading: state.loading && !state.data, error: state.data ? undefined : state.error || undefined, onRetry: state.reload, empty };
+}
 
 /** Pamagat ng bawat bahagi ng page */
-function SectionTitle({ title, note }: { title: string; note?: string }) {
+function SectionTitle({ title, note, actions }: { title: string; note?: string; actions?: ReactNode }) {
   return (
-    <div className="mb-3 mt-8 flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b pb-2">
+    <div className="mb-3 mt-8 flex flex-wrap items-center gap-x-3 gap-y-1 border-b pb-2">
       <h2 className="text-base font-semibold">{title}</h2>
       {note && <p className="text-xs text-muted-foreground">{note}</p>}
+      {actions && <div className="ml-auto">{actions}</div>}
     </div>
   );
 }
 
-const GRID = "grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4";
-
-type State<T> = SectionState<T>;
-
-const pctText = (v: number | null) => (v == null ? "–" : `${v}%`);
-const numText = (v: number | null) => (v == null ? "–" : String(v));
+const COUNT = single("value", "Students");
 
 // ===========================================================================
 // ANALYTICS (buod)
 // ===========================================================================
 
-/** Trends kada semester: paghahambing ng mga semester sa saklaw */
-export function TrendsSection({ state }: { state: State<TrendsData> }) {
+/** Trends kada semester; isang "View all as table" para sa eksaktong bilang ng lahat */
+export function TrendsSection({ state }: { state: SectionState<TrendsData> }) {
+  const [asTable, setAsTable] = useState(false);
   const d = state.data;
-  const loading = state.loading && !d;
   const rows = d?.rows ?? [];
   const data = rows.map((r) => ({ ...r, label: r.semester })) as unknown as Record<string, string | number>[];
   const few = !!d && rows.length < 2;
-  const common = { loading, error: state.error, onRetry: state.reload, empty: !!d && rows.length === 0 };
+  const common = cardState(state, !!d && rows.length === 0);
   const table = (cols: string[], pick: (r: TrendRow) => (string | number)[]): TableData | undefined =>
     d ? { columns: ["Semester", ...cols], rows: rows.map((r) => [r.semester, ...pick(r)]) } : undefined;
   return (
     <>
       <SectionTitle title="Trends by semester"
-        note={few ? "Only one semester in this scope. Choose All time or a school year to compare semesters." : "Compare semesters side by side."} />
-      <div className={GRID}>
-        <ChartCard title="Students per semester" description="Student records in each semester." icon={Users} {...common}
-          table={table(["Students"], (r) => [r.students])}>
-          {d && <VBarChart data={data} xKey="label" series={["students"]} formatX={shortSemester}
-            config={{ students: { label: "Students", theme: tone(0) } }} />}
-        </ChartCard>
-        <ChartCard title="Placement and completion" description="Share of students deployed or completed, and completed." icon={TrendingUp}
-          {...common} table={table(["Placement %", "Completion %"], (r) => [pctText(r.placementPct), pctText(r.completionPct)])}>
-          {d && <VBarChart data={data} xKey="label" series={["placementPct", "completionPct"]} formatX={shortSemester}
-            config={{ placementPct: { label: "Placement %", theme: tone(0) }, completionPct: { label: "Completion %", theme: tone(1) } }} />}
-        </ChartCard>
-        <ChartCard title="Hours and requirements" description="Average hours progress and requirements done." icon={Clock}
-          {...common} table={table(["Hours %", "Requirements done %"], (r) => [pctText(r.hoursAvgPct), pctText(r.reqDonePct)])}>
-          {d && <VBarChart data={data} xKey="label" series={["hoursAvgPct", "reqDonePct"]} formatX={shortSemester}
-            config={{ hoursAvgPct: { label: "Hours %", theme: tone(0) }, reqDonePct: { label: "Requirements done %", theme: tone(2) } }} />}
-        </ChartCard>
-        <ChartCard title="Evaluation averages" description="Average midterm and final score (out of 100)." icon={BarChart3}
-          {...common} empty={!!d && rows.every((r) => r.midtermAvg == null && r.finalAvg == null)} table={table(["Midterm", "Final"], (r) => [numText(r.midtermAvg), numText(r.finalAvg)])}>
-          {d && <VBarChart data={data} xKey="label" series={["midtermAvg", "finalAvg"]} formatX={shortSemester}
-            config={{ midtermAvg: { label: "Midterm", theme: tone(1) }, finalAvg: { label: "Final", theme: tone(0) } }} />}
-        </ChartCard>
-        <ChartCard title="Companies and registrations" description="Companies with students, registrations and accounts created."
-          icon={Building2} {...common}
-          table={table(["Companies", "Registrations", "Accounts created"], (r) => [r.companies, r.registrations, r.accountsCreated])}>
-          {d && <VBarChart data={data} xKey="label" series={["companies", "registrations", "accountsCreated"]} formatX={shortSemester}
-            config={{
-              companies: { label: "Companies", theme: tone(0) },
-              registrations: { label: "Registrations", theme: tone(2) },
-              accountsCreated: { label: "Accounts created", theme: tone(1) },
-            }} />}
-        </ChartCard>
-      </div>
-      <SemesterTable rows={rows} loading={loading} />
+        note={few ? "Only one semester in this scope. Choose All time or a school year to compare semesters." : "Compare semesters side by side."}
+        actions={rows.length > 0 && (
+          <Button type="button" variant="outline" size="sm" aria-pressed={asTable} onClick={() => setAsTable((v) => !v)}>
+            <Table2 className="h-4 w-4" /> {asTable ? "Show charts" : "View all as table"}
+          </Button>
+        )} />
+      {asTable && rows.length > 0 ? <SemesterTable rows={rows} /> : (
+        <div className={CHART_GRID}>
+          <ChartCard metric="trendStudents" icon={Users} state={common} table={table(["Students"], (r) => [r.students])}>
+            {d && <BarsV data={data} xKey="label" series={["students"]} formatX={shortSemester} longLabels
+              config={single("students", "Students")} />}
+          </ChartCard>
+          <ChartCard metric="trendPlacementCompletion" icon={TrendingUp} state={common}
+            table={table(["Placement %", "Completion %"], (r) => [formatPercent(r.placementPct), formatPercent(r.completionPct)])}>
+            {d && <BarsV data={data} xKey="label" series={["placementPct", "completionPct"]} formatX={shortSemester} unit="percent" longLabels
+              config={{ placementPct: { label: "Placement %", color: TONE.series }, completionPct: { label: "Completion %", color: TONE.good } }} />}
+          </ChartCard>
+          <ChartCard metric="trendHoursRequirements" icon={Clock} state={common}
+            table={table(["Hours %", "Requirements done %"], (r) => [formatPercent(r.hoursAvgPct), formatPercent(r.reqDonePct)])}>
+            {d && <BarsV data={data} xKey="label" series={["hoursAvgPct", "reqDonePct"]} formatX={shortSemester} unit="percent" longLabels
+              config={{ hoursAvgPct: { label: "Hours %", color: TONE.series }, reqDonePct: { label: "Requirements done %", color: TONE.good } }} />}
+          </ChartCard>
+          <ChartCard metric="trendEvaluationAverages" icon={BarChart3}
+            state={{ ...common, empty: !!d && rows.every((r) => r.midtermAvg == null && r.finalAvg == null) }}
+            table={table(["Midterm", "Final"], (r) => [r.midtermAvg ?? "–", r.finalAvg ?? "–"])}>
+            {d && <BarsV data={data} xKey="label" series={["midtermAvg", "finalAvg"]} formatX={shortSemester} longLabels
+              config={{ midtermAvg: { label: "Midterm", color: TONE.neutral }, finalAvg: { label: "Final", color: TONE.series } }} />}
+          </ChartCard>
+          <ChartCard metric="trendCompaniesRegistrations" icon={Building2} state={common}
+            table={table(["Companies", "Registrations", "Accounts created"], (r) => [r.companies, r.registrations, r.accountsCreated])}>
+            {d && <BarsV data={data} xKey="label" series={["companies", "registrations", "accountsCreated"]} formatX={shortSemester} longLabels
+              config={{
+                companies: { label: "Companies", color: TONE.series },
+                registrations: { label: "Registrations", color: TONE.neutral },
+                accountsCreated: { label: "Accounts created", color: TONE.good },
+              }} />}
+          </ChartCard>
+        </div>
+      )}
     </>
   );
 }
 
-/** Ang parehong bilang bilang table, isang row bawat semester (madaling ihambing) */
-function SemesterTable({ rows, loading }: { rows: TrendRow[]; loading: boolean }) {
-  if (loading || rows.length === 0) return null;
-  const head = ["Semester", "Students", "Placed", "Completed", "Placement", "Completion", "Hours", "Req. done", "Midterm", "Final", "Companies", "Registrations"];
+/** Lahat ng bilang ng Trends bilang isang table, isang row bawat semester */
+function SemesterTable({ rows }: { rows: TrendRow[] }) {
+  const head = ["Semester", "Students", "Placed", "Completed", "Placement", "Completion", "Hours", "Req. done", "Midterm", "Final",
+    "Companies", "Registrations", "Accounts"];
   return (
-    <div className="mt-4 rounded-xl border bg-card">
-      <div className="flex items-center gap-2 border-b px-4 py-3">
-        <Table2 className="h-4 w-4 text-muted-foreground" aria-hidden />
-        <h3 className="text-sm font-semibold">Semester comparison</h3>
-      </div>
+    <div className="rounded-xl border bg-card">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] text-sm">
+        <table className="w-full min-w-[860px] text-sm">
           <caption className="sr-only">Numbers for each semester in the scope</caption>
           <thead>
             <tr className="border-b text-left text-xs text-muted-foreground">
@@ -137,8 +150,8 @@ function SemesterTable({ rows, loading }: { rows: TrendRow[]; loading: boolean }
             {rows.map((r) => (
               <tr key={r.semesterId} className="border-b last:border-0">
                 <th scope="row" className="px-4 py-2 text-left font-medium">{r.semester}</th>
-                {[r.students, r.placed, r.completed, pctText(r.placementPct), pctText(r.completionPct), pctText(r.hoursAvgPct),
-                  pctText(r.reqDonePct), numText(r.midtermAvg), numText(r.finalAvg), r.companies, r.registrations].map((v, i) => (
+                {[r.students, r.placed, r.completed, formatPercent(r.placementPct), formatPercent(r.completionPct), formatPercent(r.hoursAvgPct),
+                  formatPercent(r.reqDonePct), r.midtermAvg ?? "–", r.finalAvg ?? "–", r.companies, r.registrations, r.accountsCreated].map((v, i) => (
                   <td key={i} className="px-3 py-2 text-right">{v}</td>
                 ))}
               </tr>
@@ -150,118 +163,89 @@ function SemesterTable({ rows, loading }: { rows: TrendRow[]; loading: boolean }
   );
 }
 
-export function StudentsSection({ state }: { state: State<Overview> }) {
+export function StudentsSection({ state }: { state: SectionState<Overview> }) {
   const o = state.data;
-  const loading = state.loading && !o;
-  const common = { loading, error: state.error, onRetry: state.reload };
+  // Unang bar = lahat ng section (ito ang dating Placement status donut); haba ng bar = bilang ng student (dating Students by section)
+  const statusKeys = o?.byStatus.map((b) => b.key) ?? [];
+  const totals = o ? { label: "All sections", ...Object.fromEntries(o.byStatus.map((b) => [b.key, b.value])) } : null;
+  const perSection = o?.statusBySection.map((s) => ({ label: s.label, ...Object.fromEntries(o.byStatus.map((b) => [b.key, s.values[b.label] ?? 0])) })) ?? [];
   return (
     <>
       <SectionTitle title="Students" />
-      <div className={GRID}>
-        <ChartCard title="Placement status" description="Where your students are in the OJT process." icon={ChartPie} {...common}
-          empty={!!o && total(o.byStatus) === 0} table={o ? sliceTable(o.byStatus, "Status", "Students") : undefined}
-          summary={o ? sliceSummary(o.byStatus) : undefined}>
-          {o && <DonutChart data={o.byStatus} config={sliceConfig(o.byStatus)} centerLabel="Students" />}
-        </ChartCard>
-        <ChartCard title="Students by section" description="Number of students in each course / section." icon={Users} {...common}
-          empty={!!o && o.bySection.length === 0} table={o ? sliceTable(o.bySection, "Section", "Students") : undefined}
-          summary={o ? sliceSummary(o.bySection) : undefined}>
-          {o && <HBarChart data={asBars(o.bySection)} config={COUNT_CONFIG} />}
-        </ChartCard>
-        <ChartCard title="Students by sex" description="Sex at birth, as recorded in the student profile." icon={Users} {...common}
-          empty={!!o && o.bySex.length === 0} table={o ? sliceTable(o.bySex, "Sex", "Students") : undefined}
-          summary={o ? sliceSummary(o.bySex) : undefined}>
-          {o && <VBarChart data={asBars(o.bySex)} config={COUNT_CONFIG} xKey="label" series={["value"]} />}
-        </ChartCard>
-        <ChartCard title="Students by year level" description="Year level from the student profile." icon={GraduationCap} {...common}
-          empty={!!o && o.byYear.length === 0} table={o ? sliceTable(o.byYear, "Year", "Students") : undefined}
-          summary={o ? sliceSummary(o.byYear) : undefined}>
-          {o && <VBarChart data={asBars(o.byYear)} config={COUNT_CONFIG} xKey="label" series={["value"]} />}
-        </ChartCard>
-        <ChartCard wide title="Placement status by section" description="How far each section is in the OJT process."
-          icon={Layers} {...common} empty={!!o && o.statusBySection.length === 0}
+      <div className={CHART_GRID}>
+        <ChartCard metric="placementBySection" icon={Layers} wide
+          state={cardState(state, !!o && total(o.byStatus) === 0)}
+          summary={o ? `All sections: ${sliceSummary(o.byStatus)}` : undefined}
           table={o ? {
-            columns: ["Section", ...o.byStatus.map((s) => s.label)],
-            rows: o.statusBySection.map((s) => [s.label, ...o.byStatus.map((b) => s.values[b.label] ?? 0)]),
+            columns: ["Section", ...o.byStatus.map((s) => s.label), "Total"],
+            rows: [
+              ["All sections", ...o.byStatus.map((b) => b.value), total(o.byStatus)],
+              ...o.statusBySection.map((s) => [s.label, ...o.byStatus.map((b) => s.values[b.label] ?? 0),
+                o.byStatus.reduce((n, b) => n + (s.values[b.label] ?? 0), 0)]),
+            ],
           } : undefined}>
-          {o && (
-            <StackedBarChart
-              data={o.statusBySection.map((s) => ({ label: s.label, ...Object.fromEntries(o.byStatus.map((b) => [b.key, s.values[b.label] ?? 0])) }))}
-              config={sliceConfig(o.byStatus)} keys={o.byStatus.map((b) => b.key)} horizontal labelWidth={90} />
+          {o && totals && (
+            <StackedBars data={[totals, ...perSection]} config={statusConfig(o.byStatus, "Students")} keys={statusKeys} horizontal labelWidth={100} />
           )}
+        </ChartCard>
+        <ChartCard metric="studentsBySex" icon={Users} state={cardState(state, !!o && o.bySex.length === 0)}
+          table={o ? sliceTable(o.bySex, "Sex", "Students") : undefined} summary={o ? sliceSummary(o.bySex) : undefined}>
+          {o && <BarsH data={asRows(o.bySex)} config={COUNT} labelWidth={90} />}
+        </ChartCard>
+        <ChartCard metric="studentsByYear" icon={GraduationCap} state={cardState(state, !!o && o.byYear.length === 0)}
+          table={o ? sliceTable(o.byYear, "Year", "Students") : undefined} summary={o ? sliceSummary(o.byYear) : undefined}>
+          {o && <BarsH data={asRows(o.byYear)} config={COUNT} labelWidth={90} />}
         </ChartCard>
       </div>
     </>
   );
 }
 
-const TIMING_CONFIG = {
-  onTime: { label: "On time", theme: tone(0) },
-  late: { label: "Late", theme: tone(1) },
-  missing: { label: "Missing", theme: tone(3) },
-  notYetDue: { label: "Not yet due", theme: tone(4) },
-};
-const TIMING_KEYS = ["onTime", "late", "missing", "notYetDue"];
-
-/** On time vs late: parehong kahulugan at bilang ng "Submissions overview" ng Dashboard */
-export function TimelinessSection({ state }: { state: State<RequirementsData> }) {
+/** On time vs late: parehong kahulugan at bilang ng Dashboard */
+export function TimelinessSection({ state }: { state: SectionState<RequirementsData> }) {
   const d = state.data;
-  const loading = state.loading && !d;
   const t = d?.requirements;
   return (
     <>
-      <SectionTitle title="Requirements" note="Pre- and post-deployment requirements, and evaluations." />
-      <div className={GRID}>
-        <ChartCard wide title="On time vs late" description="Turn-in timing for each requirement."
-          icon={CalendarClock} loading={loading} error={state.error} onRetry={state.reload}
-          empty={!!d && stackEmpty(d.timeliness)}
-          note={
-            <>
-              Based on the last upload vs the due date, the same as the Dashboard. Items without a due date count as on time
-              once turned in. Post-deployment items count only for deployed or completed students.
-              {t ? ` In total: ${t.onTime} on time, ${t.late} late, ${t.missing} missing, ${t.notYetDue} not yet due.` : ""}
-            </>
-          }
+      <SectionTitle title="Requirements" note="Pre- and post-deployment requirements." />
+      <div className={CHART_GRID}>
+        <ChartCard metric="onTimeVsLate" icon={CalendarClock} wide state={cardState(state, !!d && stackEmpty(d.timeliness))}
+          footer={t ? `In total: ${t.onTime} on time, ${t.late} late, ${t.missing} missing, ${t.notYetDue} not yet due.` : undefined}
           table={d ? {
-            columns: ["Requirement", "On time", "Late", "Missing", "Not yet due"],
-            rows: d.timeliness.map((r) => [r.label, r.values.onTime ?? 0, r.values.late ?? 0, r.values.missing ?? 0, r.values.notYetDue ?? 0]),
+            columns: ["Requirement", ...TIMING_KEYS.map((k) => TIMING[k].label)],
+            rows: d.timeliness.map((r) => [r.label, ...TIMING_KEYS.map((k) => r.values[k] ?? 0)]),
           } : undefined}>
-          {d && <StackedBarChart data={stackRows(d.timeliness)} keys={TIMING_KEYS} horizontal labelWidth={130} config={TIMING_CONFIG} />}
+          {d && <StackedBars data={stackRows(d.timeliness)} keys={TIMING_KEYS} horizontal labelWidth={130} config={TIMING} />}
         </ChartCard>
       </div>
     </>
   );
 }
 
-export function OutcomeHoursSection({ state }: { state: State<HoursData> }) {
+export function OutcomeHoursSection({ state }: { state: SectionState<HoursData> }) {
   const d = state.data;
-  const loading = state.loading && !d;
-  const bucketConfig = d ? sliceConfig(d.progressBuckets) : {};
-  const common = { loading, error: state.error, onRetry: state.reload };
   return (
     <>
       <SectionTitle title="Hours" />
-      <div className={GRID}>
-        <ChartCard title="Hours progress" description="Rendered hours as a share of each student's required hours."
-          icon={Clock} {...common}
-          empty={!!d && total(d.progressBuckets) === 0} table={d ? sliceTable(d.progressBuckets, "Progress", "Students") : undefined}
+      <div className={CHART_GRID}>
+        <ChartCard metric="hoursBuckets" icon={Clock} state={cardState(state, !!d && total(d.progressBuckets) === 0)}
+          table={d ? sliceTable(d.progressBuckets, "Progress", "Students") : undefined}
           summary={d ? sliceSummary(d.progressBuckets) : undefined}>
-          {d && <VBarChart data={d.progressBuckets.map((b) => ({ label: b.label, value: b.value }))} config={{ ...bucketConfig, value: { label: "Students", theme: tone(0) } }} xKey="label" series={["value"]} formatX={(v) => (v === "No required hours" ? "None set" : v)} />}
+          {d && <BarsH data={asRows(d.progressBuckets)} config={COUNT} labelWidth={120}
+            tones={d.progressBuckets.map((b) => toneOf(b.key))} />}
         </ChartCard>
-        <ChartCard title="Average hours by section" description="Average rendered vs required hours." icon={BarChart3}
-          {...common} empty={!!d && d.bySection.length === 0}
+        <ChartCard metric="avgHoursBySection" icon={BarChart3} state={cardState(state, !!d && d.bySection.length === 0)}
           table={d ? { columns: ["Section", "Rendered", "Required"], rows: d.bySection.map((s) => [s.section, s.rendered, s.required]) } : undefined}>
           {d && (
-            <VBarChart data={d.bySection.map((s) => ({ section: s.section, rendered: s.rendered, required: s.required }))}
-              xKey="section" series={["rendered", "required"]}
-              config={{ rendered: { label: "Rendered", theme: tone(0) }, required: { label: "Required", theme: tone(4) } }} />
+            <BarsV data={d.bySection.map((s) => ({ section: s.section, rendered: s.rendered, required: s.required }))}
+              xKey="section" series={["rendered", "required"]} unit="hours" longLabels
+              config={{ rendered: { label: "Rendered", color: TONE.series }, required: { label: "Required", color: TONE.neutral } }} />
           )}
         </ChartCard>
-        {(loading || (d && d.ratings.length > 0)) && (
-          <ChartCard title="Supervisor ratings" description="Ratings given by supervisors on weekly reports (1 to 5)."
-            icon={Star} {...common}
+        {(state.loading || (d && d.ratings.length > 0)) && (
+          <ChartCard metric="supervisorRatings" icon={Star} state={cardState(state)}
             table={d ? sliceTable(d.ratings, "Rating", "Reports") : undefined} summary={d ? sliceSummary(d.ratings) : undefined}>
-            {d && <VBarChart data={asBars(d.ratings)} config={{ value: { label: "Reports", theme: tone(0) } }} xKey="label" series={["value"]} />}
+            {d && <BarsV data={asRows(d.ratings)} config={single("value", "Reports")} xKey="label" series={["value"]} />}
           </ChartCard>
         )}
       </div>
@@ -269,68 +253,57 @@ export function OutcomeHoursSection({ state }: { state: State<HoursData> }) {
   );
 }
 
-export function EvaluationScoresSection({ state }: { state: State<EvaluationsData> }) {
+export function EvaluationScoresSection({ state }: { state: SectionState<EvaluationsData> }) {
   const d = state.data;
-  const loading = state.loading && !d;
-  const common = { loading, error: state.error, onRetry: state.reload };
+  const pctConfig = single("pct", "Average %");
   return (
     <>
       <SectionTitle title="Evaluations" />
-      <div className={GRID}>
-        <ChartCard title="Midterm vs final scores" description="Number of students per score range (out of 100)."
-          icon={BarChart3} {...common} empty={!!d && d.scoreBuckets.every((b) => b.midterm + b.fin === 0)}
+      <div className={CHART_GRID}>
+        <ChartCard metric="scoreRanges" icon={BarChart3} state={cardState(state, !!d && d.scoreBuckets.every((b) => b.midterm + b.fin === 0))}
           table={d ? { columns: ["Score", "Midterm", "Final"], rows: d.scoreBuckets.map((b) => [b.bucket, b.midterm, b.fin]) } : undefined}>
           {d && (
-            <VBarChart data={d.scoreBuckets} xKey="bucket" series={["midterm", "fin"]}
-              config={{ midterm: { label: "Midterm", theme: tone(1) }, fin: { label: "Final", theme: tone(0) } }} />
+            <BarsV data={d.scoreBuckets} xKey="bucket" series={["midterm", "fin"]} longLabels
+              config={{ midterm: { label: "Midterm", color: TONE.neutral }, fin: { label: "Final", color: TONE.series } }} />
           )}
         </ChartCard>
-        <ChartCard title="Midterm: average per criterion" description="Average rating as a share of the highest rating."
-          icon={Sparkles} {...common} empty={!!d && d.criteriaMidterm.length === 0}
+        <ChartCard metric="criteriaMidterm" icon={Sparkles} state={cardState(state, !!d && d.criteriaMidterm.length === 0)}
           table={d ? { columns: ["Criterion", "Average %"], rows: d.criteriaMidterm.map((c) => [c.name, c.pct]) } : undefined}>
-          {d && <RadarCriteria data={d.criteriaMidterm} config={{ pct: { label: "Average %", theme: tone(0) } }} />}
+          {d && <BarsH data={d.criteriaMidterm.map((c) => ({ label: c.name, pct: c.pct }))} valueKey="pct" labelWidth={140} unit="percent" config={pctConfig} />}
         </ChartCard>
-        <ChartCard title="Final: average per criterion" description="Average grade as a share of the highest grade."
-          icon={Sparkles} {...common} empty={!!d && d.criteriaFinal.length === 0}
+        <ChartCard metric="criteriaFinal" icon={Sparkles} state={cardState(state, !!d && d.criteriaFinal.length === 0)}
           table={d ? { columns: ["Criterion", "Average %"], rows: d.criteriaFinal.map((c) => [c.name, c.pct]) } : undefined}>
-          {d && (
-            <HBarChart data={d.criteriaFinal.map((c) => ({ label: c.name, pct: c.pct }))} valueKey="pct" labelWidth={140}
-              config={{ pct: { label: "Average %", theme: tone(0) } }} />
-          )}
+          {d && <BarsH data={d.criteriaFinal.map((c) => ({ label: c.name, pct: c.pct }))} valueKey="pct" labelWidth={140} unit="percent" config={pctConfig} />}
         </ChartCard>
       </div>
     </>
   );
 }
 
-export function CompaniesSkillsSection({ state }: { state: State<CompaniesData> }) {
+export function CompaniesSkillsSection({ state }: { state: SectionState<CompaniesData> }) {
   const d = state.data;
-  const loading = state.loading && !d;
-  const common = { loading, error: state.error, onRetry: state.reload };
   return (
     <>
       <SectionTitle title="Companies and skills" />
-      <div className={GRID}>
-        <ChartCard wide title="Students per company" description="Top 10 host training establishments by number of students."
-          icon={Building2} {...common} empty={!!d && d.perCompany.length === 0}
-          note={d ? `Based on each student's current company. A company in several semesters counts once.${d.noCompany > 0 ? ` ${d.noCompany} student${d.noCompany === 1 ? " has" : "s have"} no company yet.` : ""}` : undefined}
+      <div className={CHART_GRID}>
+        <ChartCard metric="studentsPerCompany" icon={Building2} wide state={cardState(state, !!d && d.perCompany.length === 0)}
+          footer={d && d.noCompany > 0 ? `${d.noCompany} student${d.noCompany === 1 ? " has" : "s have"} no company yet.` : undefined}
           table={d ? sliceTable(d.perCompany, "Company", "Students") : undefined}>
-          {d && <HBarChart data={asBars(d.perCompany)} config={COUNT_CONFIG} labelWidth={150} />}
+          {d && <BarsH data={asRows(d.perCompany)} config={COUNT} labelWidth={170} />}
         </ChartCard>
-        <ChartCard title="Companies by nature" description="Your approved companies (each company counted once)." icon={Building2}
-          {...common} empty={!!d && d.byNature.length === 0} table={d ? sliceTable(d.byNature, "Nature", "Companies") : undefined}>
-          {d && <HBarChart data={asBars(d.byNature)} config={{ value: { label: "Companies", theme: tone(0) } }} />}
+        <ChartCard metric="companiesByNature" icon={Building2} state={cardState(state, !!d && d.byNature.length === 0)}
+          table={d ? sliceTable(d.byNature, "Nature", "Companies") : undefined}>
+          {d && <BarsH data={asRows(d.byNature)} config={single("value", "Companies")} />}
         </ChartCard>
-        {(loading || (d && d.skills.length > 0)) && (
-          <ChartCard title="Top skills" description="Skills your students listed most often." icon={Sparkles} {...common}
-            table={d ? sliceTable(d.skills, "Skill", "Students") : undefined}>
-            {d && <HBarChart data={asBars(d.skills)} config={COUNT_CONFIG} />}
+        {(state.loading || (d && d.skills.length > 0)) && (
+          <ChartCard metric="topSkills" icon={Sparkles} state={cardState(state)} table={d ? sliceTable(d.skills, "Skill", "Students") : undefined}>
+            {d && <BarsH data={asRows(d.skills)} config={COUNT} />}
           </ChartCard>
         )}
         {d && d.prediction.length > 0 && (
-          <ChartCard title="Predicted employability" description="From the employability prediction, where available."
-            icon={TrendingUp} loading={false} table={sliceTable(d.prediction, "Level", "Students")} summary={sliceSummary(d.prediction)}>
-            <DonutChart data={d.prediction} config={sliceConfig(d.prediction)} centerLabel="Students" />
+          <ChartCard metric="predictedEmployability" icon={TrendingUp} table={sliceTable(d.prediction, "Level", "Students")}
+            summary={sliceSummary(d.prediction)}>
+            <Donut data={d.prediction} config={statusConfig(d.prediction, "Students")} centerLabel="Students" />
           </ChartCard>
         )}
       </div>
@@ -339,31 +312,81 @@ export function CompaniesSkillsSection({ state }: { state: State<CompaniesData> 
 }
 
 // ===========================================================================
-// DASHBOARD (gawain ngayong semester)
+// DASHBOARD (ngayong semester)
 // ===========================================================================
 
+function timingRow(t: Timeliness) {
+  return { onTime: t.onTime, late: t.late, missing: t.missing, notYetDue: t.notYetDue };
+}
+
+function timingFooter(t: Timeliness) {
+  const all = t.onTime + t.late + t.missing + t.notYetDue;
+  return TIMING_KEYS.map((k) => `${TIMING[k].label} ${formatCount(t[k])} (${percentOf(t[k], all)}%)`).join(" · ");
+}
+
+/** Mga chart ng /coordinator/dashboard: status, progress, at on time vs late */
+export function GlanceSection({ data }: { data: CoordinatorDashboard }) {
+  const s = data.submissions;
+  const status = data.status.map((b) => ({ key: keyOf(b.label), label: b.label, value: b.count }));
+  const reqEmpty = Object.values(timingRow(s.requirements)).every((v) => !v);
+  const dtrEmpty = Object.values(timingRow(s.dtr)).every((v) => !v);
+  return (
+    <>
+      <SectionTitle title="This semester at a glance" />
+      <div className={CHART_GRID}>
+        <ChartCard metric="studentStatus" icon={ChartPie} table={sliceTable(status, "Status", "Students")} summary={sliceSummary(status)}>
+          <BarsH data={asRows(status)} config={COUNT} labelWidth={100} tones={status.map((b) => toneOf(b.key))} />
+        </ChartCard>
+        <ChartCard metric="progressDistribution" icon={TrendingUp}
+          table={{ columns: ["Progress", "Students"], rows: data.progressBuckets.map((b) => [b.label, b.count]) }}
+          summary={data.progressBuckets.map((b) => `${b.label}: ${b.count}`).join(", ")}>
+          <BarsH data={data.progressBuckets.map((b) => ({ label: b.label, value: b.count }))} config={COUNT} labelWidth={80}
+            tones={["problem", "waiting", "series", "good"]} />
+        </ChartCard>
+        <ChartCard metric="mostMissing" icon={FileWarning} list
+          state={{ empty: s.mostMissing.length === 0, emptyText: "Nothing is missing." }}>
+          <ul className="flex flex-col gap-2 text-sm">
+            {s.mostMissing.map((m) => (
+              <li key={`${m.kind}-${m.title}`} className="flex items-baseline justify-between gap-3">
+                <span className="min-w-0 truncate" title={m.title}>{m.title}</span>
+                <span className="shrink-0 tabular-nums text-muted-foreground">
+                  <span className="font-medium text-[var(--chart-4)]">{m.missing}</span> missing
+                </span>
+              </li>
+            ))}
+          </ul>
+        </ChartCard>
+        <ChartCard metric="submissionsRequirements" icon={ListChecks} state={{ empty: reqEmpty }} footer={timingFooter(s.requirements)}
+          table={{ columns: ["Timing", "Items"], rows: TIMING_KEYS.map((k) => [TIMING[k].label, s.requirements[k]]) }}>
+          <ShareBar data={timingRow(s.requirements)} config={TIMING} keys={TIMING_KEYS} />
+        </ChartCard>
+        <ChartCard metric="submissionsDtr" icon={ClipboardCheck} state={{ empty: dtrEmpty }} footer={timingFooter(s.dtr)}
+          table={{ columns: ["Timing", "DTRs"], rows: TIMING_KEYS.map((k) => [TIMING[k].label, s.dtr[k]]) }}>
+          <ShareBar data={timingRow(s.dtr)} config={TIMING} keys={TIMING_KEYS} />
+        </ChartCard>
+      </div>
+    </>
+  );
+}
+
 /** Lahat ng chart ng "Activity this semester" sa Dashboard (isang request: /analytics/activity) */
-export function ActivitySections({ state }: { state: State<ActivityData> }) {
+export function ActivitySections({ state }: { state: SectionState<ActivityData> }) {
   const d = state.data;
-  const loading = state.loading && !d;
-  const common = { loading, error: state.error, onRetry: state.reload };
   const reg = d?.registrations;
-  const funnel = reg ? [
-    { label: "Registered", value: reg.funnel.registered },
-    { label: d?.manualVerification ? "Verified" : "Email verified", value: reg.funnel.emailVerified },
-    { label: "Account created", value: reg.funnel.accountCreated },
-  ] : [];
+  const weeklyTotal = d ? d.weekly.reduce<Record<string, number>>((acc, w) => {
+    for (const k of SUBMISSION_KEYS) acc[k] = (acc[k] ?? 0) + (w.values[k] ?? 0);
+    return acc;
+  }, {}) : null;
+  const regRows = reg ? reg.byStatus.map((s) => ({ ...s })) : [];
   return (
     <>
       <SectionTitle title="Requirements this semester" />
-      <div className={GRID}>
-        <ChartCard wide title="Status per requirement" description="Checked, waiting, needing revision, or not submitted yet."
-          icon={FileCheck2} {...common} empty={!!d && stackEmpty(d.perRequirement)}
+      <div className={CHART_GRID}>
+        <ChartCard metric="statusPerRequirement" icon={FileCheck2} wide state={cardState(state, !!d && stackEmpty(d.perRequirement))}
           table={d ? stackTable(d.perRequirement, "Requirement") : undefined}>
-          {d && <StackedBarChart data={stackRows(d.perRequirement)} config={STATUS_CONFIG} keys={STATUS_KEYS} horizontal labelWidth={130} />}
+          {d && <StackedBars data={stackRows(d.perRequirement)} config={SUBMISSION_STATUS} keys={SUBMISSION_KEYS} horizontal labelWidth={130} />}
         </ChartCard>
-        <ChartCard wide title="Uploads by week" description="Files uploaded by your students each week, by kind of work."
-          icon={Grid3x3} {...common} empty={!!d && d.heatmap.weeks.length === 0}
+        <ChartCard metric="uploadsByWeek" icon={Grid3x3} state={cardState(state, !!d && d.heatmap.weeks.length === 0)}
           table={d ? {
             columns: ["Week of", ...d.heatmap.rows],
             rows: d.heatmap.weeks.map((w, i) => [weekLabel(w), ...d.heatmap.rows.map((_, r) => d.heatmap.cells[r]?.[i] ?? 0)]),
@@ -372,65 +395,61 @@ export function ActivitySections({ state }: { state: State<ActivityData> }) {
         </ChartCard>
       </div>
 
-      <SectionTitle title="DTR and weekly reports" note="Missing counts only students who are deployed or completed." />
-      <div className={GRID}>
-        <ChartCard title="Hours rendered per month" description="Total hours from DTRs you have checked." icon={TrendingUp}
-          {...common} empty={!!d && d.perMonth.every((m) => m.hours === 0)}
+      <SectionTitle title="DTR and weekly reports" />
+      <div className={CHART_GRID}>
+        <ChartCard metric="hoursPerMonth" icon={TrendingUp} state={cardState(state, !!d && d.perMonth.every((m) => m.hours === 0))}
           table={d ? { columns: ["Month", "Hours"], rows: d.perMonth.map((m) => [m.month, m.hours]) } : undefined}>
-          {d && <AreaTrend data={d.perMonth} xKey="month" yKey="hours" config={{ hours: { label: "Hours", theme: tone(0) } }} />}
+          {d && <AreaTrend data={d.perMonth} xKey="month" yKey="hours" unit="hours" config={single("hours", "Hours")} />}
         </ChartCard>
-        <ChartCard title="DTR status per month" description="Monthly DTRs of deployed students." icon={ClipboardCheck}
-          {...common} empty={!!d && stackEmpty(d.dtrStatus)} table={d ? stackTable(d.dtrStatus, "Month") : undefined}>
-          {d && <StackedBarChart data={stackRows(d.dtrStatus)} config={STATUS_CONFIG} keys={STATUS_KEYS} />}
+        <ChartCard metric="dtrStatusPerMonth" icon={ClipboardCheck} state={cardState(state, !!d && stackEmpty(d.dtrStatus))}
+          table={d ? stackTable(d.dtrStatus, "Month") : undefined}>
+          {d && <StackedBars data={stackRows(d.dtrStatus)} config={SUBMISSION_STATUS} keys={SUBMISSION_KEYS} />}
         </ChartCard>
-        <ChartCard wide title="Weekly reports per week" description="Weekly reports of deployed students, week by week."
-          icon={Layers} {...common} empty={!!d && stackEmpty(d.weekly)}
-          table={d ? stackTable(d.weekly.map((w) => ({ ...w, label: weekLabel(w.label) })), "Week of") : undefined}>
-          {d && <StackedBarChart data={stackRows(d.weekly)} config={STATUS_CONFIG} keys={STATUS_KEYS} formatX={weekLabel} />}
-        </ChartCard>
-        <ChartCard title="Weekly report status" description="All weekly reports this semester." icon={ChartPie}
-          {...common} empty={!!d && total(d.weeklyOverall) === 0}
-          table={d ? sliceTable(d.weeklyOverall, "Status", "Reports") : undefined} summary={d ? sliceSummary(d.weeklyOverall) : undefined}>
-          {d && <DonutChart data={d.weeklyOverall} config={STATUS_CONFIG} centerLabel="Expected" />}
-        </ChartCard>
-        <ChartCard title="Evaluation status" description="Midterm and final evaluations of deployed students."
-          icon={BadgeCheck} {...common} empty={!!d && stackEmpty(d.evaluationStatus)}
+        <ChartCard metric="evaluationStatus" icon={BadgeCheck} state={cardState(state, !!d && stackEmpty(d.evaluationStatus))}
           table={d ? stackTable(d.evaluationStatus, "Evaluation") : undefined}>
-          {d && <StackedBarChart data={stackRows(d.evaluationStatus)} config={STATUS_CONFIG} keys={STATUS_KEYS} />}
+          {d && <StackedBars data={stackRows(d.evaluationStatus)} config={SUBMISSION_STATUS} keys={SUBMISSION_KEYS} />}
+        </ChartCard>
+        <ChartCard metric="weeklyPerWeek" icon={Layers} wide state={cardState(state, !!d && stackEmpty(d.weekly))}
+          footer={weeklyTotal ? `All weeks: ${SUBMISSION_KEYS.map((k) => `${formatCount(weeklyTotal[k] ?? 0)} ${SUBMISSION_STATUS[k].label.toLowerCase()}`).join(", ")}.` : undefined}
+          table={d ? stackTable(d.weekly.map((w) => ({ ...w, label: weekLabel(w.label) })), "Week of") : undefined}>
+          {d && <StackedBars data={stackRows(d.weekly)} config={SUBMISSION_STATUS} keys={SUBMISSION_KEYS} formatX={weekLabel} />}
         </ChartCard>
       </div>
 
       <SectionTitle title="Companies and registrations this semester" />
-      <div className={GRID}>
-        <ChartCard title="Company requests" description="Requests from students to add a company." icon={ChartPie}
-          {...common} empty={!!d && total(d.requests) === 0}
-          note={d ? `Accepting new requests: ${d.accepting ? "Yes" : "No"}.` : undefined}
+      <div className={CHART_GRID}>
+        <ChartCard metric="companyRequests" icon={ChartPie} state={cardState(state, !!d && total(d.requests) === 0)}
+          footer={d ? `Accepting new requests: ${d.accepting ? "Yes" : "No"}.` : undefined}
           table={d ? sliceTable(d.requests, "Status", "Requests") : undefined} summary={d ? sliceSummary(d.requests) : undefined}>
-          {d && <DonutChart data={d.requests} config={sliceConfig(d.requests)} centerLabel="Requests" />}
+          {d && <Donut data={d.requests} config={statusConfig(d.requests, "Requests")} centerLabel="Requests" />}
         </ChartCard>
-        <ChartCard title="Applications" description="Student applications to company departments." icon={ChartPie}
-          {...common} empty={!!d && total(d.applications) === 0}
+        <ChartCard metric="applications" icon={ChartPie} state={cardState(state, !!d && total(d.applications) === 0)}
           table={d ? sliceTable(d.applications, "Status", "Applications") : undefined} summary={d ? sliceSummary(d.applications) : undefined}>
-          {d && <DonutChart data={d.applications} config={sliceConfig(d.applications)} centerLabel="Applications" />}
+          {d && <Donut data={d.applications} config={statusConfig(d.applications, "Applications")} centerLabel="Applications" />}
         </ChartCard>
-        <ChartCard title="Registrations by status" description="Everyone who used your registration link this semester."
-          icon={UserPlus} {...common} empty={!!reg && total(reg.byStatus) === 0}
-          table={reg ? sliceTable(reg.byStatus, "Status", "Registrations") : undefined} summary={reg ? sliceSummary(reg.byStatus) : undefined}>
-          {reg && <DonutChart data={reg.byStatus} config={sliceConfig(reg.byStatus)} centerLabel="Registrations" half />}
+        <ChartCard metric="registrationsByStatus" icon={UserPlus} state={cardState(state, !!reg && total(reg.byStatus) === 0)}
+          footer={reg ? (
+            <>
+              From {reg.funnel.registered} registration{reg.funnel.registered === 1 ? "" : "s"}: {reg.funnel.emailVerified}{" "}
+              {d?.manualVerification ? "verified" : "verified their email"}, {reg.funnel.accountCreated} have an account
+              {reg.funnel.manual > 0 ? `, ${reg.funnel.manual} verified by you` : ""}.
+            </>
+          ) : undefined}
+          table={reg ? {
+            columns: ["Status", "Registrations"],
+            rows: [...regRows.map((s) => [s.label, s.value] as (string | number)[]),
+              ["Registered (all)", reg.funnel.registered], ["Email verified", reg.funnel.emailVerified], ["Account created", reg.funnel.accountCreated]],
+          } : undefined}
+          summary={reg ? sliceSummary(reg.byStatus) : undefined}>
+          {reg && <BarsH data={asRows(regRows)} config={single("value", "Registrations")} labelWidth={130}
+            tones={regRows.map((s) => toneOf(s.key))} />}
         </ChartCard>
-        <ChartCard title="Registrations over time" description="New registrations per week." icon={TrendingUp}
-          {...common} empty={!!reg && reg.perWeek.length === 0}
+        <ChartCard metric="registrationsOverTime" icon={TrendingUp} state={cardState(state, !!reg && reg.perWeek.length === 0)}
           table={reg ? { columns: ["Week of", "Registrations"], rows: reg.perWeek.map((w) => [weekLabel(w.week), w.count]) } : undefined}>
-          {reg && <AreaTrend data={reg.perWeek} xKey="week" yKey="count" formatX={weekLabel} config={{ count: { label: "Registrations", theme: tone(0) } }} />}
-        </ChartCard>
-        <ChartCard title="Verification funnel" description="From registering to having an account." icon={BadgeCheck}
-          {...common} empty={!!reg && reg.funnel.registered === 0}
-          note={reg ? `${reg.funnel.manual} verified by you.${d?.manualVerification ? "" : " Unverified registrations are removed after 7 days."}` : undefined}
-          table={reg ? { columns: ["Step", "Registrations"], rows: funnel.map((f) => [f.label, f.value]) } : undefined}
-          summary={funnel.map((f) => `${f.label}: ${f.value}`).join(", ")}>
-          {reg && <HBarChart data={funnel} config={{ value: { label: "Registrations", theme: tone(0) } }} labelWidth={120} />}
+          {reg && <AreaTrend data={reg.perWeek} xKey="week" yKey="count" formatX={weekLabel} config={single("count", "Registrations")} />}
         </ChartCard>
       </div>
     </>
   );
 }
+

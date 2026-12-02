@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 import api from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { CACHED_AT_HEADER } from "@/offline/readCache";
-import type { ChartConfig } from "@/components/ui/chart";
 import type { ScopeKind } from "@/types/analytics";
 
 export const ANALYTICS = "/coordinator/analytics";
@@ -159,38 +158,6 @@ export function shortSemester(name: string) {
   v = v.replace(/(\d{2})(\d{2})\s*[-–]\s*(\d{2})(\d{2})/, "$2–$4").replace(/,\s*/, " ");
   return v.length > 18 ? `${v.slice(0, 17)}…` : v;
 }
-
-// ---------------------------------------------------------------------------
-// Kulay: mga chart token lang (--chart-1..5). Sa light, pinakamadilim muna; sa dark, pinakamaliwanag muna,
-// para laging may contrast sa card.
-// ---------------------------------------------------------------------------
-
-const LIGHT = [5, 2, 4, 3, 1];
-const DARK = [1, 2, 3, 4, 5];
-
-export function tone(i: number) {
-  const n = ((i % 5) + 5) % 5;
-  return { light: `var(--chart-${LIGHT[n]})`, dark: `var(--chart-${DARK[n]})` };
-}
-
-/** Config para sa mga Slice (donut/bar): bawat key ay may label at kulay */
-export function sliceConfig(slices: { key: string; label: string }[]): ChartConfig {
-  const config: ChartConfig = { value: { label: "Count" } };
-  slices.forEach((s, i) => {
-    config[s.key] = { label: s.label, theme: tone(i) };
-  });
-  return config;
-}
-
-/** Mga status ng isinumite (pare-pareho sa lahat ng chart) */
-export const STATUS_CONFIG = {
-  checked: { label: "Checked", theme: { light: "var(--chart-5)", dark: "var(--chart-1)" } },
-  forChecking: { label: "For checking", theme: { light: "var(--chart-2)", dark: "var(--chart-2)" } },
-  invalid: { label: "Needs revision", theme: { light: "var(--chart-4)", dark: "var(--chart-3)" } },
-  missing: { label: "Not submitted", theme: { light: "var(--chart-1)", dark: "var(--chart-4)" } },
-} satisfies ChartConfig;
-
-export const STATUS_KEYS = ["checked", "forChecking", "invalid", "missing"] as const;
 
 /** Stack[] -> mga row para sa Recharts ({label, checked, ...}) */
 export function stackRows(stacks: { label: string; values: Record<string, number> }[]) {
