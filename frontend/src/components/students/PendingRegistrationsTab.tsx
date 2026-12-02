@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Inbox, MailCheck, MailWarning, RotateCw, Search, ShieldOff, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Eye, Inbox, MailCheck, MailWarning, RotateCw, Search, ShieldOff, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import api from "@/lib/api";
+import { StudentSummarySheet } from "@/components/students/StudentSummarySheet";
 import { useOnRefresh } from "@/lib/refresh";
 import { getErrorMessage } from "@/lib/errors";
 import { notify } from "@/lib/notify";
@@ -124,6 +125,7 @@ export function PendingRegistrationsTab({ semesterId, visible, onPendingChange, 
   const [link, setLink] = useState<EnrollmentLinkState | null>(null);
   /** Iisang paraan ng pag-verify (Settings): EMAIL = link sa email; MANUAL = ang coordinator ang nagve-verify */
   const [mode, setMode] = useState<"EMAIL" | "MANUAL">("EMAIL");
+  const [viewing, setViewing] = useState<number | null>(null);
   const manual = mode === "MANUAL";
   const [failed, setFailed] = useState(false);
   const [data, setData] = useState<RegistrationPage | null>(null);
@@ -512,6 +514,12 @@ export function PendingRegistrationsTab({ semesterId, visible, onPendingChange, 
       case "VERIFIED":
         return (
           <div className={cn("flex gap-2", wide && "justify-end")}>
+            {/* May account na: buong impormasyon at nagawa (read-only) */}
+            {r.studentId !== null && (
+              <Button type="button" size="sm" variant="outline" className={btn} onClick={() => setViewing(r.studentId)}>
+                <Eye className="h-4 w-4" /> View
+              </Button>
+            )}
             <Button type="button" size="sm" variant="outline" disabled={off || r.studentId === null}
               className={cn(btn, "text-destructive hover:text-destructive")}
               onClick={() => { setReason(""); setClosing({ row: r, kind: "revoke" }); }}>
@@ -818,6 +826,7 @@ export function PendingRegistrationsTab({ semesterId, visible, onPendingChange, 
       </Dialog>
 
       <BulkResultDialog result={bulkResult} onClose={() => setBulkResult(null)} />
+      <StudentSummarySheet studentId={viewing} onClose={() => setViewing(null)} />
     </div>
   );
 }

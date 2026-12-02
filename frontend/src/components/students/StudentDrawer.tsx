@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { CompanyHistory } from "@/components/students/CompanyHistory";
+import { InfoItem, InfoSection, PlacementSections } from "@/components/students/StudentInfoSections";
+import { StudentCompliance } from "@/components/students/StudentCompliance";
 import api from "@/lib/api";
-import { formatDeployed, formatLongDate } from "@/lib/dates";
 import { getErrorMessage } from "@/lib/errors";
 import { notify } from "@/lib/notify";
 import { GENDERS, YEARS, defaultPassword, fullName, required, validNumber, validOptionalPhone } from "@/lib/students";
@@ -31,24 +32,6 @@ interface Props {
   studentId: number | null;
   onClose: () => void;
   onRowChange?: (row: StudentRow) => void;
-}
-
-function Item({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div className="flex flex-col gap-0.5">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-sm">{value || <span className="text-muted-foreground">—</span>}</dd>
-    </div>
-  );
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="border-t pt-4">
-      <h3 className="mb-3 text-sm font-semibold">{title}</h3>
-      <dl className="grid grid-cols-1 gap-x-4 gap-y-3 min-[400px]:grid-cols-2">{children}</dl>
-    </section>
-  );
 }
 
 const LABELS: Record<string, string> = {
@@ -249,44 +232,28 @@ export function StudentDrawer({ studentId, onClose, onRowChange }: Props) {
 
           {d && (
             <>
-              <Section title="Placement">
-                <Item label="Status" value={d.student.status} />
-                <Item label="MOA" value={d.moaStatus} />
-                <Item label="Company" value={d.student.companyName} />
-                <Item label="Department" value={d.student.departmentName} />
-                <Item label="Supervisor" value={d.supervisorName} />
-                <Item label="Position" value={d.supervisorPosition} />
-                <div className="col-span-2"><Item label="Company address" value={d.companyAddress} /></div>
-              </Section>
+              <PlacementSections
+                d={d}
+                deployedExtra={
+                  // Deployed o Completed lang ang may petsa ng pag-deploy na puwedeng baguhin
+                  ["deployed", "completed"].includes(d.student.status.trim().toLowerCase()) && (
+                    <button
+                      type="button"
+                      onClick={() => setEditDeploy(true)}
+                      className="text-xs font-medium text-primary hover:underline pointer-coarse:py-2"
+                    >
+                      Edit
+                    </button>
+                  )
+                }
+              />
 
-              <Section title="Training">
-                <Item
-                  label="Deployed"
-                  value={
-                    d.deployedAt || d.deployedDate ? (
-                      <span className="inline-flex flex-wrap items-center gap-x-2">
-                        {formatDeployed(d.deployedAt ?? d.deployedDate)}
-                        {/* Deployed o Completed lang ang may petsa ng pag-deploy na puwedeng baguhin */}
-                        {["deployed", "completed"].includes(d.student.status.trim().toLowerCase()) && (
-                          <button
-                            type="button"
-                            onClick={() => setEditDeploy(true)}
-                            className="text-xs font-medium text-primary hover:underline pointer-coarse:py-2"
-                          >
-                            Edit
-                          </button>
-                        )}
-                      </span>
-                    ) : null
-                  }
-                />
-                <Item label="Started" value={d.startTrainingDate ? formatLongDate(d.startTrainingDate.slice(0, 10)) : null} />
-                <Item label="Completed" value={d.completedDate ? formatLongDate(d.completedDate.slice(0, 10)) : null} />
-                <Item label="Hours" value={d.trainingDuration != null ? `${d.renderedHours ?? 0} / ${d.trainingDuration}` : d.renderedHours != null ? String(d.renderedHours) : null} />
-                <Item label="Employability" value={d.employabilityLevel} />
-              </Section>
+              <section className="border-t pt-4">
+                <h3 className="mb-3 text-sm font-semibold">Progress</h3>
+                <StudentCompliance key={`compliance-${d.student.id}`} studentId={d.student.id} />
+              </section>
 
-              <Section title="Student info">
+              <InfoSection title="Student info">
                 <EditItem label="Student ID">
                   <EditableCell value={d.student.studentNumber} label="Student ID" maxLength={50} validate={(v) => validNumber(v)} onSave={(v) => saveField("studentNumber", v)} />
                 </EditItem>
@@ -308,9 +275,9 @@ export function StudentDrawer({ studentId, onClose, onRowChange }: Props) {
                 <EditItem label="Year">
                   <SelectCell value={d.student.year} label="Year" options={YEARS} onSave={(v) => saveField("year", v)} />
                 </EditItem>
-              </Section>
+              </InfoSection>
 
-              <Section title="Contact and personal">
+              <InfoSection title="Contact and personal">
                 <EditItem label="Email">
                   {d.student.registered ? (
                     <ConfirmedEmailCell value={d.student.email} name={`${d.student.firstname} ${d.student.lastname}`} onSave={(v) => saveField("email", v)} />
@@ -333,7 +300,7 @@ export function StudentDrawer({ studentId, onClose, onRowChange }: Props) {
                 <EditItem label="Address" wide>
                   <EditableCell value={d.student.address} label="Address" maxLength={255} onSave={(v) => saveField("address", v)} />
                 </EditItem>
-              </Section>
+              </InfoSection>
 
               <CompanyHistory key={`history-${d.student.id}`} studentId={d.student.id} />
 
@@ -348,11 +315,11 @@ export function StudentDrawer({ studentId, onClose, onRowChange }: Props) {
               </section>
 
               {Object.keys(d.requirements).length > 0 && (
-                <Section title="Requirements">
+                <InfoSection title="Requirements">
                   {Object.entries(d.requirements).map(([k, v]) => (
-                    <Item key={k} label={k} value={String(v)} />
+                    <InfoItem key={k} label={k} value={String(v)} />
                   ))}
-                </Section>
+                </InfoSection>
               )}
 
               <section className="border-t pt-4">

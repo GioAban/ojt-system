@@ -19,6 +19,20 @@ interface Period {
   dtrs: number;
   weeklyReports: number;
   evaluations: number;
+  /** Batch 11: dahilan ng pag-alis, petsa ng training sa panahong ito at mga binagong petsa */
+  endNote?: string | null;
+  trainingStart?: string | null;
+  trainingEnd?: string | null;
+  dateChanges?: DateChange[];
+}
+
+interface DateChange {
+  field: "start" | "end";
+  oldValue: string | null;
+  newValue: string | null;
+  changedBy: string | null;
+  reason: string | null;
+  at: string | null;
 }
 
 const END: Record<string, string> = {
@@ -85,7 +99,26 @@ export function CompanyHistory({ studentId }: { studentId: number }) {
                     {p.changedBy ? `By ${p.changedBy}` : ""}{p.changedBy && p.reason ? ": " : ""}{p.reason ?? ""}
                   </p>
                 )}
+                {p.endNote && <p className="mt-0.5 text-xs text-muted-foreground">Reason: {p.endNote}</p>}
+                {(p.trainingStart || p.trainingEnd) && (
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    Training: {p.trainingStart ? day(p.trainingStart) : "not set"} – {p.trainingEnd ? day(p.trainingEnd) : "not set"}
+                  </p>
+                )}
                 {work.length > 0 && <p className="mt-0.5 text-xs text-muted-foreground">During this period: {work.join(", ")}</p>}
+                {(p.dateChanges ?? []).length > 0 && (
+                  <ul className="mt-1 flex flex-col gap-0.5 border-l-2 border-dashed pl-2 text-xs text-muted-foreground">
+                    {(p.dateChanges ?? []).map((c, i) => (
+                      <li key={i}>
+                        {c.field === "start" ? "Start" : "End"} of training: {c.oldValue ? day(c.oldValue) : "not set"} →{" "}
+                        {c.newValue ? day(c.newValue) : "not set"}
+                        {c.changedBy ? ` · ${c.changedBy}` : ""}
+                        {c.at ? `, ${day(c.at)}` : ""}
+                        {c.reason ? ` · ${c.reason}` : ""}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </li>
             );
           })}

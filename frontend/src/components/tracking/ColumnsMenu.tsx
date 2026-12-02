@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 export interface ColumnOption {
   key: string;
   label: string;
+  /** Pangkat sa menu (hal. "Requirements"); may maliit na heading kapag nagbago */
+  group?: string;
 }
 
 const PREFIX = "ojt-hidden-columns:";
@@ -14,6 +16,19 @@ const SEEN_PREFIX = "ojt-seen-hidden-defaults:";
 /** Mga dating nakatago sa simula bago nagkaroon ng SEEN_PREFIX; hindi na ibabalik sa pagkakatago */
 const LEGACY_DEFAULTS = ["department"];
 
+/**
+ * Batch 11: bawat coordinator ay may sariling pagpili (shared na device). Ang susi ay may email ng may-ari;
+ * kapag wala pa, kinokopya ang dating susi (walang may-ari) para hindi mawala ang dating pinili.
+ */
+function owned(key: string) {
+  try {
+    const owner = (window.localStorage.getItem("email") ?? "").trim().toLowerCase();
+    return owner ? `${owner}:${key}` : key;
+  } catch {
+    return key;
+  }
+}
+
 function readList(key: string): string[] | null {
   const raw = window.localStorage.getItem(key);
   if (raw === null) return null;
@@ -21,8 +36,15 @@ function readList(key: string): string[] | null {
   return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === "string") : null;
 }
 
-function read(storageKey: string, fallback: string[]): Set<string> {
+function read(baseKey: string, fallback: string[]): Set<string> {
+  const storageKey = owned(baseKey);
   try {
+    if (storageKey !== baseKey && window.localStorage.getItem(PREFIX + storageKey) === null) {
+      const legacy = window.localStorage.getItem(PREFIX + baseKey);
+      const legacySeen = window.localStorage.getItem(SEEN_PREFIX + baseKey);
+      if (legacy !== null) window.localStorage.setItem(PREFIX + storageKey, legacy);
+      if (legacySeen !== null) window.localStorage.setItem(SEEN_PREFIX + storageKey, legacySeen);
+    }
     const stored = readList(PREFIX + storageKey);
     if (stored === null) {
       window.localStorage.setItem(SEEN_PREFIX + storageKey, JSON.stringify(fallback));
@@ -34,7 +56,7 @@ function read(storageKey: string, fallback: string[]): Set<string> {
     const fresh = fallback.filter((k) => !seen.has(k));
     if (fresh.length > 0) {
       for (const k of fresh) hidden.add(k);
-      write(storageKey, hidden);
+      write(baseKey, hidden);
     }
     window.localStorage.setItem(SEEN_PREFIX + storageKey, JSON.stringify([...new Set([...seen, ...fallback])]));
     return hidden;
@@ -43,9 +65,9 @@ function read(storageKey: string, fallback: string[]): Set<string> {
   }
 }
 
-function write(storageKey: string, hidden: Set<string>) {
+function write(baseKey: string, hidden: Set<string>) {
   try {
-    window.localStorage.setItem(PREFIX + storageKey, JSON.stringify([...hidden]));
+    window.localStorage.setItem(PREFIX + owned(baseKey), JSON.stringify([...hidden]));
   } catch {
     // walang storage: gumagana pa rin hanggang i-refresh ang page
   }
@@ -89,10 +111,12 @@ interface Props {
   onToggle: (key: string) => void;
   onShowAll: () => void;
   onHideAll: () => void;
+  /** Teksto ng button (default "Columns"; sa Tracking at Company information: "Advanced settings") */
+  label?: string;
 }
 
-/** Menu para itago o ipakita ang mga column ng table */
-export function ColumnsMenu({ options, hidden, onToggle, onShowAll, onHideAll }: Props) {
+/** Menu para itago o ipakita ang mga column ng table (iisang kontrol sa Tracking at Company information) */
+export function ColumnsMenu({ options, hidden, onToggle, onShowAll, onHideAll, label = "Columns" }: Props) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -125,7 +149,7 @@ export function ColumnsMenu({ options, hidden, onToggle, onShowAll, onHideAll }:
         onClick={() => setOpen((v) => !v)}
       >
         <SlidersHorizontal className="h-3.5 w-3.5" />
-        Columns
+        {label}
         {hiddenCount > 0 && <span className="text-xs opacity-80">({hiddenCount} hidden)</span>}
       </Button>
 
@@ -146,11 +170,16 @@ export function ColumnsMenu({ options, hidden, onToggle, onShowAll, onHideAll }:
             </span>
           </div>
           <div className="max-h-72 overflow-y-auto">
-            {options.map((option) => {
+            {options.map((option, index) => {
               const visible = !hidden.has(option.key);
+              const heading = option.group && option.group !== options[index - 1]?.group ? option.group : null;
               return (
+                <div key={option.key}>
+                {heading && (
+                  <p className="px-2 pb-1 pt-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{heading}</p>
+                )}
+
                 <button
-                  key={option.key}
                   type="button"
                   role="menuitemcheckbox"
                   aria-checked={visible}
@@ -167,6 +196,7 @@ export function ColumnsMenu({ options, hidden, onToggle, onShowAll, onHideAll }:
                   </span>
                   <span className="truncate">{option.label}</span>
                 </button>
+                </div>
               );
             })}
           </div>

@@ -113,12 +113,15 @@ interface StudentCellsProps {
   number: number;
   student: StudentIdentity;
   selection?: RowSelectionProps;
+  /** Kapag mayroon: ang pangalan ay button na bubukas sa buod ng student */
+  onOpen?: () => void;
 }
 
 export function StudentCells({
   number,
   student,
   selection,
+  onOpen,
 }: StudentCellsProps) {
   const left = offsets(Boolean(selection));
   const name = formatStudentName(student);
@@ -159,7 +162,18 @@ export function StudentCells({
         style={{ left: left.name }}
         title={name}
       >
-        {name}
+        {onOpen ? (
+          <button
+            type="button"
+            onClick={onOpen}
+            className="max-w-full truncate text-left hover:underline focus-visible:underline focus-visible:outline-none"
+            aria-label={`View ${name}`}
+          >
+            {name}
+          </button>
+        ) : (
+          name
+        )}
       </TableCell>
       <TableCell className="truncate px-2 py-0" title={student.subjectCode}>
         {student.subjectCode}

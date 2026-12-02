@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { Check, Inbox, X } from "lucide-react";
+import { Check, Eye, Inbox, X } from "lucide-react";
 import api from "@/lib/api";
+import { StudentSummarySheet } from "@/components/students/StudentSummarySheet";
 import { useOnRefresh } from "@/lib/refresh";
 import { getErrorMessage } from "@/lib/errors";
 import { notify } from "@/lib/notify";
@@ -47,6 +48,7 @@ export function ApplicationsTab({ semesterId, visible, onPendingChange, onChange
   const [declining, setDeclining] = useState<CoordinatorApplication | null>(null);
   const [reason, setReason] = useState("");
   const [showDone, setShowDone] = useState(false);
+  const [viewing, setViewing] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -183,8 +185,14 @@ export function ApplicationsTab({ semesterId, visible, onPendingChange, onChange
                 </p>
               )}
 
+              <div className="mt-4 flex flex-wrap justify-end gap-2">
+                {/* Buong impormasyon at nagawa ng student, read-only (Batch 11) */}
+                <Button type="button" size="sm" variant="ghost" className="mr-auto" onClick={() => setViewing(a.studentId)}>
+                  <Eye className="h-4 w-4" />
+                  View
+                </Button>
               {a.status === "pending" && (
-                <div className="mt-4 flex justify-end gap-2">
+                <>
                   <Button
                     type="button"
                     size="sm"
@@ -202,11 +210,14 @@ export function ApplicationsTab({ semesterId, visible, onPendingChange, onChange
                     <Check className="h-4 w-4" />
                     Accept &amp; deploy
                   </Button>
-                </div>
+                </>
               )}
+              </div>
             </div>
           );
         })}
+
+      <StudentSummarySheet studentId={viewing} onClose={() => setViewing(null)} />
 
       <DeployDialog
         open={accepting !== null}
