@@ -34,9 +34,12 @@ public class CoordinatorTodoController {
         // Isang student + gawain = isa (kahit maraming file)
         long requirements = count("select count(distinct a.student_id, a.document_requirement_id) from document_requirement_attachments a"
                 + " where a.status = 'For Checking' and a.student_id in (select s.id" + mine + ")", cid, semesterId);
-        long weekly = count("select count(*) from signed_weekly_reports w where w.status = 'For Checking'"
+        // Hindi kasama ang naka-archive na linggo o buwan (nakatago rin sila sa Tracking)
+        long weekly = count("select count(*) from signed_weekly_reports w join monthly_weekly_reports m on m.id = w.monthly_weekly_report_id"
+                + " where w.status = 'For Checking' and m.is_archived = 0"
                 + " and w.student_id in (select s.id" + mine + ")", cid, semesterId);
-        long dtr = count("select count(*) from signed_dtrs d where d.status = 'For Checking'"
+        long dtr = count("select count(*) from signed_dtrs d join monthly_dtrs m on m.id = d.monthly_dtr_id"
+                + " where d.status = 'For Checking' and m.is_archived = 0"
                 + " and d.student_id in (select s.id" + mine + ")", cid, semesterId);
         // Sa mano-manong pag-verify, kasama ang naghihintay na i-verify ng coordinator mismo
         String waiting = c.isManualVerification() ? "r.status in ('PENDING', 'EMAIL_PENDING')" : "r.status = 'PENDING'";

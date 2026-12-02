@@ -218,7 +218,9 @@ class AnalyticsServiceTest {
         TrendRow first = t.rows().stream().filter(r -> r.semesterId().equals(sem.getId())).findFirst().orElseThrow();
         assertEquals(3, first.students());
         assertEquals(2, first.placed());
-        assertEquals(66.7, first.placementPct(), 0.1);
+        // Batch 12: deployed o completed ÷ Approved o higit pa (ang For Approval ay hindi kasama sa hinahatian)
+        assertEquals(2, first.approvedOrHigher());
+        assertEquals(100.0, first.placementPct(), 0.1);
         assertEquals(2, first.registrations());
         assertEquals(1, first.accountsCreated());
         assertEquals(1, first.companies());

@@ -139,12 +139,17 @@ public class CoordinatorDashboardController {
                 attention.add(new AttentionRow(s.getId(), name, overall, reasons(s, categories, snap)));
             }
 
-            BigDecimal hours = progress.dtrHours(s, snap);
-            rendered = rendered.add(hours);
+            // Oras: Checked DTR lang (rendered_hours, gaya ng Analytics at ng "Hours rendered per month").
+            // Bawat student ay binibilang hanggang sa sariling required hours lang, kaya hindi lalampas sa 100%.
+            BigDecimal hours = s.getRenderedHours() == null ? BigDecimal.ZERO : s.getRenderedHours();
             BigDecimal duration = s.getTrainingDuration();
             boolean hasDuration = duration != null && duration.signum() > 0;
-            if (hasDuration) required = required.add(duration);
-            else withoutDuration.add(new NamedRow(s.getId(), name));
+            if (hasDuration) {
+                required = required.add(duration);
+                rendered = rendered.add(hours.min(duration));
+            } else {
+                withoutDuration.add(new NamedRow(s.getId(), name));
+            }
 
             if (overall >= HIGH_PROGRESS) {
                 BigDecimal remaining = hasDuration ? duration.subtract(hours).max(BigDecimal.ZERO) : null;

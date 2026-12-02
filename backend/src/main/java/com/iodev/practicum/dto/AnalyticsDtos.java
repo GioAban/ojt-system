@@ -50,7 +50,9 @@ public final class AnalyticsDtos {
             long reqExpected,
             long completed,
             long uniqueStudents,
-            long semesters) {}
+            long semesters,
+            /* Approved, Deployed o Completed: ang hinahatian ng placement rate (Batch 12) */
+            long approvedOrHigher) {}
 
     public record Overview(ScopeInfo scope, Kpis kpis, List<Slice> byStatus, List<Slice> bySection, List<Slice> bySex,
                            List<Slice> byYear, List<Stack> statusBySection) {}
@@ -85,7 +87,7 @@ public final class AnalyticsDtos {
     public record TrendRow(Long semesterId, String semester, String schoolYear, long students, long placed,
                            long completed, Double placementPct, Double completionPct, Double hoursAvgPct,
                            Double reqDonePct, Double midtermAvg, Double finalAvg, long companies, long registrations,
-                           long accountsCreated) {}
+                           long accountsCreated, long approvedOrHigher) {}
 
     public record Trends(List<TrendRow> rows) {}
 

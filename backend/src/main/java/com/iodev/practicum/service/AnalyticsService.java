@@ -78,6 +78,10 @@ public class AnalyticsService {
 
     private static final String DEPLOYED = "LOWER(TRIM(COALESCE(s.status, ''))) IN ('deployed', 'completed')";
     private static final String COMPLETED = "LOWER(TRIM(COALESCE(s.status, ''))) = 'completed'";
+    /** Approved o higit pa: ang hinahatian ng placement rate (hindi kasama ang For Approval) */
+    private static final String APPROVED_UP = "LOWER(TRIM(COALESCE(s.status, ''))) IN ('approved', 'deployed', 'completed')";
+    /** Petsa ng simula ng training (varchar na "YYYY-MM-DD..."); null kapag wala o hindi mabasa */
+    private static final String TRAINING_START = "STR_TO_DATE(LEFT(TRIM(s.start_training_date), 10), '%Y-%m-%d')";
     private static final String SECTION = "COALESCE(NULLIF(TRIM(s.subject_code), ''), 'No section')";
     private static final String STUDENTS = " FROM students s LEFT JOIN departments d ON d.id = s.department_id ";
     private static final String WEEK = "DATE(DATE_SUB(%1$s, INTERVAL WEEKDAY(%1$s) DAY))";
@@ -191,6 +195,7 @@ public class AnalyticsService {
         Map<String, Long> status = placementCounts(sc);
         long total = status.values().stream().mapToLong(Long::longValue).sum();
         long placed = status.getOrDefault("Deployed", 0L) + status.getOrDefault("Completed", 0L);
+        long approvedOrHigher = placed + status.getOrDefault("Approved", 0L);
 
         List<Slice> bySection = slices("SELECT " + SECTION + ", COUNT(*)" + STUDENTS + "WHERE " + where(sc)
                 + " GROUP BY 1 ORDER BY 1", sc);
@@ -239,7 +244,7 @@ public class AnalyticsService {
         status.forEach((k, v) -> byStatus.add(new Slice(key(k), k, v)));
         long sections = bySection.stream().filter(s -> !"No section".equals(s.label())).count();
         Kpis kpis = new Kpis(total, previous, sections, placed, hoursAvg, hoursBase, num(h[2]), reqChecked, reqExpected,
-                status.getOrDefault("Completed", 0L), num(h[3]), sc.count());
+                status.getOrDefault("Completed", 0L), num(h[3]), sc.count(), approvedOrHigher);
         return new Overview(new ScopeInfo(sc.kind(), sc.label(), sc.count()), kpis, byStatus, bySection, bySex, byYear,
                 statusBySection);
     }
@@ -389,8 +394,9 @@ public class AnalyticsService {
         List<Slice> perCompany = new ArrayList<>();
         long other = 0;
         int i = 0;
+        // Deployed o Completed lang, gaya ng "Deployed" sa Companies (DeploymentQueries)
         for (Object[] r : rows("SELECT MIN(c.name), COUNT(*)" + STUDENTS + "JOIN companies c ON c.id = d.company_id "
-                + "WHERE " + where(sc) + " GROUP BY LOWER(TRIM(c.name)) ORDER BY 2 DESC, 1", sc)) {
+                + "WHERE " + where(sc) + " AND " + DEPLOYED + " GROUP BY LOWER(TRIM(c.name)) ORDER BY 2 DESC, 1", sc)) {
             if (i++ < TOP_COMPANIES) perCompany.add(new Slice("c" + i, str(r[0]), num(r[1])));
             else other += num(r[1]);
         }
@@ -429,7 +435,8 @@ public class AnalyticsService {
         Map<Long, Object[]> students = new HashMap<>();
         for (Object[] r : rows("SELECT s.semester_id, COUNT(*), SUM(CASE WHEN " + DEPLOYED + " THEN 1 ELSE 0 END), "
                 + "SUM(CASE WHEN " + COMPLETED + " THEN 1 ELSE 0 END), "
-                + "AVG(CASE WHEN s.training_duration > 0 THEN LEAST(s.rendered_hours / s.training_duration, 1) END)"
+                + "AVG(CASE WHEN s.training_duration > 0 THEN LEAST(s.rendered_hours / s.training_duration, 1) END), "
+                + "SUM(CASE WHEN " + APPROVED_UP + " THEN 1 ELSE 0 END)"
                 + STUDENTS + "WHERE " + where(sc) + " GROUP BY 1", sc)) {
             students.put(num(r[0]), r);
         }
@@ -463,11 +470,13 @@ public class AnalyticsService {
             long placed = s == null ? 0 : num(s[2]);
             long completed = s == null ? 0 : num(s[3]);
             Double hours = s == null || s[4] == null ? null : round1(dbl(s[4]) * 100);
+            long eligible = s == null ? 0 : num(s[5]);
             long[] q = req.getOrDefault(id, new long[2]);
             Double[] e = evals.getOrDefault(id, new Double[2]);
             long[] g = regs.getOrDefault(id, new long[2]);
-            out.add(new TrendRow(id, name, SchoolYears.key(name), n, placed, completed, pct(placed, n), pct(completed, n),
-                    hours, pct(q[0], q[1]), e[0], e[1], companies.getOrDefault(id, 0L), g[0], g[1]));
+            // Placement rate: deployed o completed ÷ Approved o higit pa (Batch 12)
+            out.add(new TrendRow(id, name, SchoolYears.key(name), n, placed, completed, pct(placed, eligible), pct(completed, n),
+                    hours, pct(q[0], q[1]), e[0], e[1], companies.getOrDefault(id, 0L), g[0], g[1], eligible));
         });
         return new Trends(out);
     }
@@ -527,10 +536,22 @@ public class AnalyticsService {
                 weekCounts.computeIfAbsent(num(r[0]), x -> new HashMap<>()).merge(str(r[1]), (double) num(r[2]), Double::sum);
             }
         }
+        // Inaasahan bawat linggo: deployed o completed na nagsimula na ang training bago matapos ang linggo
+        // (walang petsa ng simula = kasama, gaya ng dati)
+        Map<Long, Long> weekExpected = new HashMap<>();
+        if (!weeks.isEmpty()) {
+            for (Object[] r : rows("SELECT w.id, COUNT(s.id) FROM monthly_weekly_reports w CROSS JOIN students s "
+                    + "LEFT JOIN departments d ON d.id = s.department_id WHERE w.id IN (:ids) AND " + where(sc)
+                    + " AND " + DEPLOYED + " AND (" + TRAINING_START + " IS NULL OR " + TRAINING_START + " <= w.month_to) "
+                    + "GROUP BY w.id", sc,
+                    Map.of("ids", weeks.stream().map(r -> num(r[0])).toList()))) {
+                weekExpected.put(num(r[0]), num(r[1]));
+            }
+        }
         List<Stack> weekly = new ArrayList<>();
         Map<String, Double> weeklyOverall = zeros(STATUS_KEYS);
         for (Object[] w : weeks) {
-            Map<String, Double> v = fromKeys(weekCounts.getOrDefault(num(w[0]), Map.of()), expected);
+            Map<String, Double> v = fromKeys(weekCounts.getOrDefault(num(w[0]), Map.of()), weekExpected.getOrDefault(num(w[0]), 0L));
             v.forEach((k, n) -> weeklyOverall.merge(k, n, Double::sum));
             LocalDate from = date(w[1]);
             weekly.add(new Stack(from == null ? "Week" : from.toString(), v));
