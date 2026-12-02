@@ -51,6 +51,8 @@ interface CompanyListingProps {
     department: DepartmentItem,
   ) => void;
   onManageMoa: (company: CompanyItem, department: DepartmentItem) => void;
+  /** Batch 11: listahan ng deployed sa company */
+  onShowDeployed: (company: CompanyItem) => void;
 }
 
 const CELL = "whitespace-normal align-top";
@@ -65,6 +67,7 @@ export function CompanyListing({
   onToggleApproval,
   onArchiveDepartment,
   onManageMoa,
+  onShowDeployed,
 }: CompanyListingProps) {
   return (
     <Table className={cn("text-sm md:min-w-[1200px]", stackedTable)}>
@@ -77,6 +80,7 @@ export function CompanyListing({
           <TableHead>MOA</TableHead>
           <TableHead>Signed MOA</TableHead>
           <TableHead>Slots</TableHead>
+          <TableHead>Deployed</TableHead>
           <TableHead className="w-12 text-right">Actions</TableHead>
         </TableRow>
       </TableHeader>
@@ -201,6 +205,18 @@ export function CompanyListing({
               <TableCell data-label="Slots" className={CELL}>
                 {d ? (
                   <SlotsMeter filled={d.filled} slots={d.slots} />
+                ) : (
+                  <span className="text-muted-foreground">—</span>
+                )}
+              </TableCell>
+
+              {/* Deployed + Completed ngayon (department); bubukas ang listahan ng company */}
+              <TableCell data-label="Deployed" className={CELL}>
+                {d ? (
+                  <Button type="button" variant="link" size="sm" className="h-auto p-0 tabular-nums"
+                    onClick={() => onShowDeployed(company)} aria-label={`${d.deployed} deployed. Show students at ${company.name}`}>
+                    {d.deployed}
+                  </Button>
                 ) : (
                   <span className="text-muted-foreground">—</span>
                 )}

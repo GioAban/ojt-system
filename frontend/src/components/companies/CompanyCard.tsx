@@ -11,6 +11,7 @@ import {
   Pencil,
   Plus,
   UserRound,
+  Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ContactText } from "@/components/ContactText";
@@ -40,6 +41,8 @@ interface CompanyCardProps {
   onEditDepartment: (department: DepartmentItem) => void;
   onToggleApproval: (department: DepartmentItem) => void;
   onArchiveDepartment: (department: DepartmentItem) => void;
+  /** Batch 11: listahan ng deployed (Deployed + Completed ngayon) */
+  onShowDeployed: () => void;
 }
 
 export function CompanyCard({
@@ -50,6 +53,7 @@ export function CompanyCard({
   onEditDepartment,
   onToggleApproval,
   onArchiveDepartment,
+  onShowDeployed,
 }: CompanyCardProps) {
   const [open, setOpen] = useState(false);
 
@@ -120,6 +124,14 @@ export function CompanyCard({
             )}
           />
         </button>
+
+        {/* Deployed + Completed ngayon; bubukas ang listahan (deploy, alis, petsa) */}
+        <Button type="button" variant="ghost" size="sm" className="shrink-0 gap-1.5 px-2"
+          onClick={onShowDeployed} aria-label={`${company.deployed} deployed at ${company.name}. Show students`}>
+          <Users className="h-4 w-4" />
+          <span className="tabular-nums">{company.deployed}</span>
+          <span className="max-sm:sr-only">deployed</span>
+        </Button>
 
         <DropdownMenu>
           <DropdownMenuTrigger

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Building2, Clock, Layers, Plus, Search, Sparkles, Users } from "lucide-react";
 import api from "@/lib/api";
 import { isApproved } from "@/lib/company";
@@ -16,6 +17,8 @@ import type {
 } from "@/types/company";
 import type { CompanyRequestsData } from "@/types/companyRequest";
 import { CountBadge } from "@/components/companies/CountBadge";
+import { CompanyDeploymentsDialog } from "@/components/companies/CompanyDeploymentsDialog";
+import { MovedHint } from "@/components/company-info/MovedHint";
 import { RequestsPanel } from "@/components/companies/RequestsPanel";
 import { ApplicationsTab } from "@/components/students/ApplicationsTab";
 import { DashboardLayout } from "@/components/DashboardLayout";
@@ -114,6 +117,15 @@ export default function HostTraining() {
     };
   }, [semesterId]);
 
+  // Batch 12: lumipat ang Company information sa Students at Tracking; ang lumang link ay inililipat doon
+  const navigate = useNavigate();
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("tab") === "company-info") {
+      params.set("tab", "company-info");
+      navigate(`/coordinator/students?${params.toString()}`, { replace: true });
+    }
+  }, [navigate]);
   const [appCount, setAppCount] = useState(0);
   const [tab, setTab] = useState<Tab>(() => {
     try {
@@ -144,6 +156,8 @@ export default function HostTraining() {
   } | null>(null);
   const [confirm, setConfirm] = useState<ConfirmTarget | null>(null);
   const [confirming, setConfirming] = useState(false);
+  /** Companies → "N deployed" (Batch 11) */
+  const [deployedOf, setDeployedOf] = useState<{ id: number; name: string } | null>(null);
   const [moaTarget, setMoaTarget] = useState<{
     companyId: number;
     departmentId: number;
@@ -424,6 +438,8 @@ export default function HostTraining() {
             />
           </div>
 
+          <MovedHint />
+
           <nav className="mb-4 flex gap-1 overflow-x-auto overscroll-x-contain border-b" aria-label="Views">
             {TABS.map((t) => (
               <button
@@ -614,6 +630,7 @@ export default function HostTraining() {
                         }
                         onToggleApproval={(d) => void toggleApproval(c, d)}
                         onArchiveDepartment={(d) => askDepartment(c, d)}
+                        onShowDeployed={() => setDeployedOf({ id: c.id, name: c.name })}
                       />
                     ))}
                   </div>
@@ -652,6 +669,7 @@ export default function HostTraining() {
                     onManageMoa={(c, d) =>
                       setMoaTarget({ companyId: c.id, departmentId: d.id })
                     }
+                    onShowDeployed={(c) => setDeployedOf({ id: c.id, name: c.name })}
                   />
 
                   <DataTablePagination
@@ -750,6 +768,7 @@ export default function HostTraining() {
         onCancel={() => setConfirm(null)}
       />
       <SkillsManagerDialog open={skillsOpen} onOpenChange={setSkillsOpen} />
+      <CompanyDeploymentsDialog company={deployedOf} onClose={() => setDeployedOf(null)} onChanged={() => void refresh()} />
     </DashboardLayout>
   );
 }

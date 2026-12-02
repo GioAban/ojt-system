@@ -1,14 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import {
-  Check,
-  ChevronDown,
   CircleCheck,
   CircleDashed,
   CircleX,
   Clock,
-  Eye,
-  EyeOff,
   Plus,
   Rows3,
   Search,
@@ -56,6 +52,9 @@ import {
   type PlacementKey,
 } from "@/components/tracking/PlacementStatusCell";
 import { ReviewDialog } from "@/components/tracking/ReviewDialog";
+import { ReviewStatusCell } from "@/components/tracking/ReviewStatusCell";
+import { StudentSummarySheet } from "@/components/students/StudentSummarySheet";
+import { CompanyInformationTable } from "@/components/company-info/CompanyInformationTable";
 import {
   SELECT_COL,
   STUDENT_COLS_WIDTH,
@@ -71,12 +70,6 @@ import { HeaderLink } from "@/components/tracking/HeaderLink";
 import { WeeklyPanel } from "@/components/tracking/WeeklyPanel";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -196,14 +189,6 @@ const STATUS_CONFIG: Record<
   },
 };
 
-// Lahat ay pwedeng piliin, kasama ang Assigned para maibalik ang status
-const STATUS_ORDER: TrackingStatus[] = [
-  "ASSIGNED",
-  "FOR_CHECKING",
-  "CHECKED",
-  "INVALID",
-];
-
 const JOB_CONFIG: Record<JobRelated, { label: string; chipClass: string }> = {
   RELATED: {
     label: "Related",
@@ -290,66 +275,6 @@ function FilterChips<T extends string>({
   );
 }
 
-interface StatusCellProps {
-  status: TrackingStatus;
-  title: string;
-  pending: boolean;
-  onChange: (status: TrackingStatus) => void;
-  onView: () => void;
-}
-
-function StatusCell({ status, title, pending, onChange, onView }: StatusCellProps) {
-  const config = STATUS_CONFIG[status];
-  const tooltip =
-    status === "ASSIGNED"
-      ? `${title}: ${config.label} (nothing submitted yet)`
-      : `${title}: ${config.label}`;
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        disabled={pending}
-        title={tooltip}
-        aria-label={`${tooltip}. Change status`}
-        className={cn(
-          "inline-flex h-6 w-full items-center justify-between gap-0.5 rounded-md border px-1.5 text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          config.chipClass,
-          pending && "opacity-40",
-        )}
-      >
-        <span className="truncate">{config.short}</span>
-        <ChevronDown className="h-2.5 w-2.5 shrink-0 opacity-60" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="center">
-        <DropdownMenuItem className="gap-2" onClick={onView}>
-          <Eye className="h-4 w-4 text-muted-foreground" />
-          <span className="flex-1">View work</span>
-        </DropdownMenuItem>
-        {STATUS_ORDER.map((option) => {
-          const optionConfig = STATUS_CONFIG[option];
-          return (
-            <DropdownMenuItem
-              key={option}
-              className="gap-2"
-              onClick={() => {
-                if (option !== status) onChange(option);
-              }}
-            >
-              <optionConfig.Icon
-                className={cn("h-4 w-4", optionConfig.iconClass)}
-              />
-              <span className="flex-1">{optionConfig.label}</span>
-              {option === status && (
-                <Check className="h-4 w-4 text-muted-foreground" />
-              )}
-            </DropdownMenuItem>
-          );
-        })}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
 export default function Tracking() {
   const {
     semesters,
@@ -364,6 +289,15 @@ export default function Tracking() {
   const [type, setType] = useState<RequirementType>(
     () => requested?.type ?? readParam<RequirementType>("tab", ["initial", "pre", "post"], "initial"),
   );
+  /** Batch 12: ang ika-apat na tab (Company information); ang Initial/Pre/Post ay hindi nagbabago */
+  const [companyInfoTab, setCompanyInfoTab] = useState(
+    () => !requested?.type && new URLSearchParams(window.location.search).get("tab") === "company-info",
+  );
+  const [, setSearchParams] = useSearchParams();
+  // Phone: ang aktibong tab ay laging nakikita sa tab bar na nag-i-scroll pahalang
+  useEffect(() => {
+    document.querySelector('[role="tablist"] [role="tab"][aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [companyInfoTab]);
   const [view, setView] = useState<View>(
     () => requested?.view ?? readParam<View>("view", ["requirements", "weekly", "dtr", "midterm", "final"], "requirements"),
   );
@@ -399,9 +333,13 @@ export default function Tracking() {
   /** Phone: card ang default; puwedeng buong table (para sa lahat ng column at aksyon) */
   const [phoneTable, setPhoneTable] = useState(false);
   const [page, setPage] = useState(() => readNumber("page", 1));
+  /** Galing sa "Open in Tracking": naka-highlight ang student na ito sandali (Batch 11) */
+  const [focusId, setFocusId] = useState<number | null>(() => readNumber("focus", 0) || null);
+  /** Buod ng student (pangalan sa table) */
+  const [summaryId, setSummaryId] = useState<number | null>(null);
   const [pageSize, setPageSize] = useState(() => readNumber("size", 10, [10, 20, 50]));
   useUrlState(
-    { tab: type, view, q: search.trim(), placement: placementFilter, ojt: ojtFilter, need: needFilter, density, page, size: pageSize },
+    { tab: companyInfoTab ? "company-info" : type, view, q: search.trim(), placement: placementFilter, ojt: ojtFilter, need: needFilter, density, page, size: pageSize, focus: focusId },
     { tab: "initial", view: "requirements", placement: "all", ojt: "all", need: "all", density: "comfortable", page: 1, size: 10 },
   );
   const [prevSemesterId, setPrevSemesterId] = useState(semesterId);
@@ -438,6 +376,7 @@ export default function Tracking() {
   const isPre = type === "pre";
   const showPreStatus = isPre && showStatusCol;
   const showPreCompany = isPre && showCompanyCol;
+  const showPreDepartment = isPre && showDepartment;
   const showCompletion = COMPLETION_TYPES.includes(type);
   // Petsa ng pag-deploy at period of training: opsyonal na column (nakatago sa simula) sa Pre at Post
   const showDeployedOn = (showPlacement || showCompletion) && !columns.isHidden("deployedOn");
@@ -456,6 +395,15 @@ export default function Tracking() {
 
   const { data, error, loading, reload, refresh, update } =
     useSectionData<TrackingData>("/coordinator/tracking", semesterId, { type });
+
+  // "Open in Tracking": ipakita ang row ng student, saka alisin ang highlight pagkalipas ng ilang segundo
+  const focusReady = focusId !== null && (data?.students ?? []).some((x) => x.id === focusId);
+  useEffect(() => {
+    if (!focusReady || focusId === null) return;
+    document.getElementById(`tracking-row-${focusId}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+    const timer = setTimeout(() => setFocusId(null), 3500);
+    return () => clearTimeout(timer);
+  }, [focusReady, focusId]);
 
   useEffect(() => {
     if (!notice) return;
@@ -528,34 +476,37 @@ export default function Tracking() {
     (r) => !columns.isHidden(`req:${r.id}`),
   );
   const requirementCount = visibleRequirements.length;
+  // Iisang "Advanced settings": ang mga column na naitatago, saka ang mga requirement (Batch 11)
   const columnOptions = [
-    ...(data?.requirements ?? []).map((r) => ({
-      key: `req:${r.id}`,
-      label: r.title,
-    })),
     ...(showPlacement
       ? [
-          { key: "moa", label: "MOA" },
-          { key: "status", label: "Status" },
-          { key: "company", label: "Company" },
-          { key: "department", label: "Department" },
+          { key: "moa", label: "MOA", group: "Columns" },
+          { key: "status", label: "Status", group: "Columns" },
+          { key: "company", label: "Company", group: "Columns" },
+          { key: "department", label: "Department", group: "Columns" },
+        ]
+      : []),
+    ...(isPre
+      ? [
+          { key: "status", label: "Status", group: "Columns" },
+          { key: "company", label: "Company", group: "Columns" },
+          { key: "department", label: "Department", group: "Columns" },
         ]
       : []),
     ...(showPlacement || showCompletion
       ? [
-          { key: "deployedOn", label: "Deployed on" },
-          { key: "trainingPeriod", label: "Period of training" },
+          { key: "deployedOn", label: "Deployed on", group: "Columns" },
+          { key: "trainingPeriod", label: "Period of training", group: "Columns" },
         ]
       : []),
     ...(showCompletion
-      ? [{ key: "prediction", label: "Prediction (model output)" }]
+      ? [{ key: "prediction", label: "Prediction (model output)", group: "Columns" }]
       : []),
-    ...(isPre
-      ? [
-          { key: "status", label: "Status" },
-          { key: "company", label: "Company" },
-        ]
-      : []),
+    ...(data?.requirements ?? []).map((r) => ({
+      key: `req:${r.id}`,
+      label: r.title,
+      group: "Requirements",
+    })),
   ];
   const showPrediction = showCompletion && !columns.isHidden("prediction");
   const tableMinWidth =
@@ -575,7 +526,7 @@ export default function Tracking() {
           EMPLOYMENT_WIDTH +
           (showPrediction ? PREDICTION_WIDTH : 0) +
           24
-        : 120 + (showPreStatus ? COL.status : 0) + (showPreCompany ? 180 : 0));
+        : 120 + (showPreStatus ? COL.status : 0) + (showPreCompany ? 180 : 0) + (showPreDepartment ? 160 : 0));
   const emptyColSpan =
     5 +
     requirementCount +
@@ -587,7 +538,7 @@ export default function Tracking() {
         dateCols
       : showCompletion
         ? 6 + dateCols + (showPrediction ? 3 : 0)
-        : 1 + (showPreStatus ? 1 : 0) + (showPreCompany ? 1 : 0));
+        : 1 + (showPreStatus ? 1 : 0) + (showPreCompany ? 1 : 0) + (showPreDepartment ? 1 : 0));
 
   const addLabel =
     activeView === "weekly"
@@ -810,20 +761,35 @@ export default function Tracking() {
 
       <div className="mb-3 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <Tabs
-          value={type}
+          value={companyInfoTab ? "company-info" : type}
           onValueChange={(value) => {
+            if (value === "company-info") {
+              setCompanyInfoTab(true);
+              return;
+            }
+            if (companyInfoTab) {
+              setCompanyInfoTab(false);
+              // Ang filter ng Company information (ci_*) ay para lang sa tab na iyon
+              setSearchParams((prev) => {
+                const p = new URLSearchParams(prev);
+                for (const k of [...p.keys()]) if (k.startsWith("ci_")) p.delete(k);
+                return p;
+              }, { replace: true });
+            }
             setType(value as RequirementType);
             setPage(1);
           }}
+          className="min-w-0 max-w-full"
         >
-          <TabsList>
+          <TabsList className="max-w-full justify-start overflow-x-auto overscroll-x-contain">
             <TabsTrigger value="initial">Initial</TabsTrigger>
             <TabsTrigger value="pre">Pre-deployment</TabsTrigger>
             <TabsTrigger value="post">Post-deployment</TabsTrigger>
+            <TabsTrigger value="company-info">Company information</TabsTrigger>
           </TabsList>
         </Tabs>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className={cn("flex flex-wrap items-center gap-2", companyInfoTab && "hidden")}>
           <div className="relative w-full sm:w-56">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -865,40 +831,9 @@ export default function Tracking() {
               onToggle={columns.toggle}
               onShowAll={columns.showAll}
               onHideAll={() => columns.setHidden(columnOptions.map((o) => o.key))}
+              label="Advanced settings"
             />
             </>
-          )}
-
-          {activeView === "requirements" && showPlacement && (
-            <Button
-              type="button"
-              variant={showDepartment ? "default" : "outline"}
-              onClick={() => columns.toggle("department")}
-            >
-              {showDepartment ? (
-                <Eye className="h-4 w-4" />
-              ) : (
-                <EyeOff className="h-4 w-4" />
-              )}
-              Department
-            </Button>
-          )}
-
-          {activeView === "requirements" && showCompletion && (
-            <Button
-              type="button"
-              variant={showPrediction ? "default" : "outline"}
-              aria-pressed={showPrediction}
-              title={showPrediction ? "Hide the prediction columns" : "Show the prediction columns (model output)"}
-              onClick={() => columns.toggle("prediction")}
-            >
-              {showPrediction ? (
-                <Eye className="h-4 w-4" />
-              ) : (
-                <EyeOff className="h-4 w-4" />
-              )}
-              Prediction
-            </Button>
           )}
 
           {!evaluationKey && (
@@ -916,6 +851,12 @@ export default function Tracking() {
         </div>
       </div>
 
+      {/* Batch 12: Company information (iisang component kasama ng Students) sa sariling tab */}
+      {companyInfoTab && semesterId !== null && (
+        <CompanyInformationTable key={semesterId} semesterId={semesterId} placement="tracking" onChanged={refresh} />
+      )}
+
+      <div className={companyInfoTab ? "hidden" : undefined}>
       {hasSubViews && (
         <nav
           className="mb-4 flex gap-1 overflow-x-auto overscroll-x-contain border-b"
@@ -1229,6 +1170,7 @@ export default function Tracking() {
                       <>
                         {showPreStatus && <col style={{ width: COL.status }} />}
                         {showPreCompany && <col style={{ width: 180 }} />}
+                        {showPreDepartment && <col style={{ width: 160 }} />}
                         <col /> {/* sasalo sa natitirang lapad */}
                       </>
                     )}
@@ -1374,6 +1316,9 @@ export default function Tracking() {
                           {showPreCompany && (
                             <TableHead className="h-16 px-2 pb-2 align-bottom">Company</TableHead>
                           )}
+                          {showPreDepartment && (
+                            <TableHead className="h-16 px-2 pb-2 align-bottom">Department</TableHead>
+                          )}
                           <TableHead className="h-16 p-0" />
                         </>
                       )}
@@ -1400,13 +1345,16 @@ export default function Tracking() {
                       return (
                         <TableRow
                           key={s.id}
+                          id={`tracking-row-${s.id}`}
                           data-state={
                             selection.isSelected(s.id) ? "selected" : undefined
                           }
+                          className={cn(focusId === s.id && "ring-2 ring-primary ring-inset")}
                         >
                           <StudentCells
                             number={offset + index + 1}
                             student={s}
+                            onOpen={() => setSummaryId(s.id)}
                             selection={{
                               checked: selection.isSelected(s.id),
                               onChange: () => selection.toggle(s.id),
@@ -1415,7 +1363,7 @@ export default function Tracking() {
 
                           {visibleRequirements.map((r) => (
                             <TableCell key={r.id} className="px-1 py-1">
-                              <StatusCell
+                              <ReviewStatusCell
                                 status={s.statuses[String(r.id)] ?? "ASSIGNED"}
                                 title={r.title}
                                 pending={pendingCell === `${s.id}-${r.id}`}
@@ -1632,6 +1580,11 @@ export default function Tracking() {
                                   {s.companyName ?? <span className="text-muted-foreground">—</span>}
                                 </TableCell>
                               )}
+                              {showPreDepartment && (
+                                <TableCell className="truncate px-2 py-0" title={s.departmentName ?? ""}>
+                                  {s.departmentName ?? <span className="text-muted-foreground">—</span>}
+                                </TableCell>
+                              )}
                               <TableCell className="p-0" />
                             </>
                           )}
@@ -1658,6 +1611,8 @@ export default function Tracking() {
           </div>
         </>
       )}
+
+      </div>
 
       {assignTarget && (
         <AssignCompanyDialog
@@ -1792,10 +1747,10 @@ export default function Tracking() {
         studentName={periodEdit ? formatStudentName(periodEdit) : "the student"}
         from={periodEdit?.startTrainingDate ?? null}
         to={periodEdit?.endTrainingDate ?? null}
-        onSave={async (from, to) => {
+        onSave={async (from, to, reason) => {
           if (!periodEdit) return;
           try {
-            await api.patch(`/coordinator/students/${periodEdit.id}/training-period`, { from, to });
+            await api.patch(`/coordinator/students/${periodEdit.id}/training-period`, { from, to, reason });
             setNotice(`Period of training updated for ${formatStudentName(periodEdit)}.`);
             await refresh();
           } catch (err) {
@@ -1869,6 +1824,7 @@ export default function Tracking() {
           onAdded={handleRequirementAdded}
         />
       )}
+      <StudentSummarySheet studentId={summaryId} onClose={() => setSummaryId(null)} showTrackingLink={false} />
     </DashboardLayout>
   );
 }

@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import {
   Archive,
   ArchiveRestore,
+  Building2,
   Eye,
   QrCode,
   SlidersHorizontal,
@@ -35,6 +36,7 @@ import { StatCard } from "@/components/companies/parts";
 import { EditableCell } from "@/components/tracking/EditableCell";
 import { AddStudentPanel } from "@/components/students/AddStudentPanel";
 import { PendingRegistrationsTab } from "@/components/students/PendingRegistrationsTab";
+import { CompanyInformationTable } from "@/components/company-info/CompanyInformationTable";
 import { SelectCell } from "@/components/students/SelectCell";
 import { StudentDrawer } from "@/components/students/StudentDrawer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -163,15 +165,28 @@ export default function Students() {
   // ?student=ID (hal. galing sa Dashboard) ay agad nagbubukas ng detalye ng student
   const [searchParams, setSearchParams] = useSearchParams();
   // ?tab=registrations (hal. galing sa notification) ay agad nagbubukas ng Pending registrations
-  const [tab, setTab] = useState<"students" | "registrations">(() =>
-    searchParams.get("tab") === "registrations" ? "registrations" : "students",
-  );
+  type StudentsTab = "students" | "registrations" | "company-info";
+  const tabFrom = (v: string | null): StudentsTab =>
+    v === "registrations" ? "registrations" : v === "company-info" ? "company-info" : "students";
+  const [tab, setTabState] = useState<StudentsTab>(() => tabFrom(searchParams.get("tab")));
+  /** Ang tab ay nasa URL din (Back/Forward, reload, link galing sa ibang page) */
+  function setTab(next: StudentsTab) {
+    setTabState(next);
+    setSearchParams((prev) => {
+      const p = new URLSearchParams(prev);
+      if (next === "students") p.delete("tab");
+      else p.set("tab", next);
+      // Ang filter ng Company information (ci_*) ay para lang sa tab na iyon
+      if (next !== "company-info") for (const k of [...p.keys()]) if (k.startsWith("ci_")) p.delete(k);
+      return p;
+    }, { replace: true });
+  }
   // Kapag nasa page na at pinindot ulit ang notification
   const tabParam = searchParams.get("tab");
   const [seenTabParam, setSeenTabParam] = useState(tabParam);
   if (tabParam !== seenTabParam) {
     setSeenTabParam(tabParam);
-    if (tabParam === "registrations") setTab("registrations");
+    if (tabParam === "registrations" || tabParam === "company-info") setTabState(tabFrom(tabParam));
   }
   const [pendingCount, setPendingCount] = useState(0);
   const [adding, setAdding] = useState(false);
@@ -359,6 +374,12 @@ export default function Students() {
                   {pendingCount}
                 </span>
               )}
+            </TabButton>
+            <TabButton
+              active={tab === "company-info"}
+              onClick={() => setTab("company-info")}
+            >
+              <Building2 className="h-4 w-4" /> Company information
             </TabButton>
           </div>
 
@@ -788,6 +809,10 @@ export default function Students() {
               </>
             )}
           </div>
+
+          {tab === "company-info" && (
+            <CompanyInformationTable key={semesterId} semesterId={semesterId} placement="students" onChanged={() => void refresh()} />
+          )}
 
           <div className={tab === "registrations" ? undefined : "hidden"}>
             <PendingRegistrationsTab
