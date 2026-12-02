@@ -25,6 +25,7 @@ import CompanyRequestPublic from "@/pages/CompanyRequestPublic";
 import PrivacyNotice from "@/pages/PrivacyNotice";
 import ChangePassword from "@/pages/ChangePassword";
 import VerifyEmail from "@/pages/VerifyEmail";
+import ConfirmEmail from "@/pages/ConfirmEmail";
 import ForgotPassword from "@/pages/ForgotPassword";
 import ResetPassword from "@/pages/ResetPassword";
 import StudentCompanies from "@/pages/student/Companies";
@@ -329,6 +330,7 @@ const router = createBrowserRouter(
       </Route>
       <Route path="/join" element={<Join />} />
       <Route path="/verify-email" element={<VerifyEmail />} />
+      <Route path="/confirm-email" element={<ConfirmEmail />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/hte-request" element={<CompanyRequestPublic />} />

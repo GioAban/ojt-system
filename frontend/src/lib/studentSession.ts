@@ -47,7 +47,18 @@ export function rememberProfile(p: StudentProfile) {
   try {
     localStorage.setItem("student_status", p.status ?? "");
     localStorage.setItem("has_company", String(Boolean(p.companyName)));
+    // Para sa badge ng semester sa Home kahit iyon lang ang nasa cache
+    localStorage.setItem("student_semester", p.semester ?? "");
   } catch {
     // hindi kritikal
+  }
+}
+
+/** Semester na huling nakita (badge sa Home); "" kapag wala */
+export function rememberedSemester() {
+  try {
+    return localStorage.getItem("student_semester") ?? "";
+  } catch {
+    return "";
   }
 }

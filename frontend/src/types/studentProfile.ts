@@ -19,6 +19,10 @@ export interface StudentProfile {
   /** Nag-register sa link at hindi pa kinukumpleto ang profile */
   profileRequired: boolean;
   details: StudentProfileDetails;
+  /** Bagong email na naghihintay ng kumpirmasyon (Batch 11); hindi pa ito ang email ng account */
+  pendingEmail?: string | null;
+  /** May sariling password ang account (ang Google-only ay magse-set muna ng password) */
+  emailChangeAllowed?: boolean;
 }
 
 export interface StudentProfileDetails {
@@ -81,6 +85,8 @@ export interface WorkCard {
 export interface StudentHomeData {
   studentStatus: string;
   items: WorkCard[];
+  /** Semester ng student (Batch 11: ipinapakita sa Home) */
+  semester?: string | null;
 }
 
 export interface SubmissionItem {

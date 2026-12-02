@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarClock, CheckCircle2, ClipboardList, FileText, Info, Lock, Paperclip } from "lucide-react";
+import { CalendarClock, CalendarDays, CheckCircle2, ClipboardList, FileText, Info, Lock, Paperclip } from "lucide-react";
 import api from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { cn } from "@/lib/utils";
@@ -10,6 +10,7 @@ import { DashboardLayout } from "@/components/DashboardLayout";
 import { TabBar, type TabDef } from "@/components/TabBar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useOnRefresh } from "@/lib/refresh";
+import { rememberedSemester } from "@/lib/studentSession";
 
 type MainTab = "INITIAL" | "PRE_DEPLOYMENT" | "POST_DEPLOYMENT";
 type PreTab = "requirement" | "weekly" | "dtr" | "midterm" | "final";
@@ -260,6 +261,8 @@ export default function StudentHome() {
   const activePre: PreTab = preTabs.some((t) => t.key === pre) ? pre : preTabs[0].key;
 
   const name = localStorage.getItem("fullname");
+  // Galing sa Home (naka-cache offline); kung wala pa, ang huling nakita sa Profile
+  const semester = data?.semester || rememberedSemester();
 
   return (
     <DashboardLayout>
@@ -267,6 +270,13 @@ export default function StudentHome() {
         <h1 className="min-w-0 break-words text-xl font-bold tracking-tight sm:text-2xl">Welcome{name ? `, ${name}` : ""}!</h1>
         {data && (
           <span className={cn("rounded-full border px-2.5 py-0.5 text-xs font-medium", statusTone(status))}>{status}</span>
+        )}
+        {semester && (
+          <span className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+            <CalendarDays className="h-3.5 w-3.5" aria-hidden />
+            <span className="sr-only">Semester: </span>
+            {semester}
+          </span>
         )}
       </div>
       <p className="mb-4 mt-1 text-sm text-muted-foreground">Your requirements for the practicum.</p>

@@ -1,15 +1,22 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { KeyRound } from "lucide-react";
+import { KeyRound, Lock, Mail } from "lucide-react";
 import api from "@/lib/api";
-import { buttonVariants } from "@/components/ui/button";
+import { buttonVariants, Button } from "@/components/ui/button";
 import { getErrorMessage } from "@/lib/errors";
+import { notify } from "@/lib/notify";
+import { GENDERS, YEARS } from "@/lib/students";
+import { CONTACT_HINT, CONTACT_MAX } from "@/lib/company";
+import { cn } from "@/lib/utils";
 import type { StudentProfile } from "@/types/studentProfile";
 import { rememberProfile } from "@/lib/studentSession";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import ComingSoon from "@/pages/ComingSoon";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { StudentSkillsEditor } from "@/components/skills/StudentSkillsEditor";
+import { ProfileSection, type ProfileField } from "@/components/profile/ProfileSection";
+import { EmailChangeDialog } from "@/components/profile/EmailChangeDialog";
 import { useRefreshKey } from "@/lib/refresh";
 
 function formatHours(value: number | null) {
@@ -17,9 +24,52 @@ function formatHours(value: number | null) {
   return Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/\.?0+$/, "");
 }
 
+const PERSONAL: ProfileField[] = [
+  { key: "firstname", label: "First name", required: true, maxLength: 100, autoComplete: "given-name" },
+  { key: "lastname", label: "Last name", required: true, maxLength: 100, autoComplete: "family-name" },
+  { key: "middleInitial", label: "Middle initial", maxLength: 3 },
+  { key: "gender", label: "Sex", kind: "select", options: GENDERS, required: true },
+  { key: "birthday", label: "Birthday", kind: "date", required: true, autoComplete: "bday" },
+  { key: "year", label: "Year level", kind: "select", options: YEARS },
+];
+
+const CONTACT: ProfileField[] = [
+  { key: "contact", label: "Contact number", required: true, maxLength: CONTACT_MAX, autoComplete: "tel",
+    hint: `Example: 0917 123 4567. ${CONTACT_HINT}` },
+  { key: "address", label: "Address", kind: "textarea", required: true, maxLength: 255, wide: true,
+    autoComplete: "street-address", hint: "House no., street, barangay, town/city, province" },
+];
+
+const FAMILY: ProfileField[] = [
+  { key: "parent", label: "Parent's name", required: true, maxLength: 255 },
+  { key: "guardian", label: "Guardian's name", maxLength: 255, hint: "If someone other than your parent takes care of you." },
+];
+
+function statusTone(status: string) {
+  const s = status.trim().toLowerCase();
+  if (s === "approved" || s === "completed") return "border-emerald-600/30 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400";
+  if (s === "deployed") return "border-blue-600/30 bg-blue-600/10 text-blue-700 dark:text-blue-400";
+  return "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400";
+}
+
+/** Halagang hindi nababago ng student (may lock at paliwanag) */
+function Fixed({ label, value, note }: { label: string; value: ReactNode; note?: string }) {
+  return (
+    <div className="min-w-0">
+      <dt className="flex items-center gap-1 text-xs text-muted-foreground">
+        {label}
+        <Lock className="h-3 w-3" aria-label={note ?? "Can't be changed here"} />
+      </dt>
+      <dd className="break-words text-sm font-medium">{value || <span className="font-normal text-muted-foreground">—</span>}</dd>
+    </div>
+  );
+}
+
 function StudentProfileView() {
   const [profile, setProfile] = useState<StudentProfile | null>(null);
   const [error, setError] = useState("");
+  const [emailOpen, setEmailOpen] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
 
   // Google account na wala pang sariling password (Batch 10): may "Set a password"
   const [googleOnly, setGoogleOnly] = useState(false);
@@ -39,67 +89,173 @@ function StudentProfileView() {
       .catch((err) => setError(getErrorMessage(err, "Failed to load your profile.")));
   }, [refreshKey]);
 
-  const rows: [string, string][] = profile
-    ? [
-        ["Student Number", profile.studentNumber],
-        ["Email", profile.email],
-        ["Status", profile.status],
-        ["Semester", profile.semester ?? "—"],
-        ["Coordinator", profile.coordinatorName ?? "—"],
-        ["Company", profile.companyName ?? "Not yet assigned"],
-        ["Department", profile.departmentName ?? "Not yet assigned"],
-        [
-          "Hours",
-          `${formatHours(profile.renderedHours ?? 0)} / ${formatHours(profile.trainingDuration)}`,
-        ],
-      ]
-    : [];
+  function saved(next: StudentProfile) {
+    setProfile(next);
+    rememberProfile(next);
+    try {
+      // Ang pangalan sa itaas at sa Home
+      localStorage.setItem("fullname", `${next.firstname} ${next.lastname}`.trim());
+    } catch {
+      // hindi kritikal
+    }
+  }
+
+  async function reloadProfile() {
+    try {
+      const res = await api.get<StudentProfile>("/student/profile");
+      setProfile(res.data);
+    } catch {
+      // mananatili ang nakikita
+    }
+  }
+
+  async function cancelEmail() {
+    setCancelling(true);
+    try {
+      const res = await api.delete<StudentProfile>("/student/profile/email");
+      setProfile(res.data);
+      notify.success("Email change cancelled.");
+    } catch (err) {
+      notify.error(getErrorMessage(err, "Couldn't cancel. Please try again."));
+    } finally {
+      setCancelling(false);
+    }
+  }
+
+  // Bawat pag-save ay bagong bersyon ng mga section (nagre-reset sa bagong datos)
+  const version = profile ? JSON.stringify([profile.firstname, profile.lastname, profile.details]) : "";
 
   return (
     <DashboardLayout>
-      <h1 className="mb-6 text-xl font-bold tracking-tight sm:text-2xl">Profile</h1>
-      {error && <p className="text-sm text-red-500">{error}</p>}
-      {profile && (
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              {profile.firstname} {profile.lastname}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-3 sm:grid-cols-2">
-            {rows.map(([label, value]) => (
-              <div key={label}>
-                <p className="text-xs text-muted-foreground">{label}</p>
-                <p className="text-sm font-medium">{value}</p>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
+      <h1 className="mb-4 text-xl font-bold tracking-tight sm:text-2xl">Profile</h1>
+      {error && <p className="text-sm text-destructive">{error}</p>}
+      {!profile && !error && (
+        <div className="grid gap-4 md:grid-cols-2" aria-busy="true">
+          <Skeleton className="h-24 w-full md:col-span-2" />
+          <Skeleton className="h-56 w-full" />
+          <Skeleton className="h-56 w-full" />
+        </div>
       )}
-      {profile && googleOnly && (
-        <Card className="mt-4">
-          <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <KeyRound className="hidden h-5 w-5 shrink-0 text-primary sm:block" aria-hidden="true" />
-            <p className="flex-1 text-sm">
-              <span className="font-medium">You sign in with Google.</span>{" "}
-              <span className="text-muted-foreground">
-                Set a password if you also want to sign in with your email or Student ID (for example on a shared
-                computer).
+      {profile && (
+        <div className="flex flex-col gap-4">
+          <Card>
+            <CardContent className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h2 className="min-w-0 break-words text-lg font-semibold">
+                {profile.firstname}{profile.details?.middleInitial ? ` ${profile.details.middleInitial.replace(/\.?$/, ".")}` : ""} {profile.lastname}
+              </h2>
+              <span className={cn("rounded-full border px-2.5 py-0.5 text-xs font-medium", statusTone(profile.status))}>
+                {profile.status}
               </span>
-            </p>
-            <Link to="/change-password" className={buttonVariants({ variant: "outline" })}>
-              Set a password
-            </Link>
-          </CardContent>
-        </Card>
-      )}
-      {profile && (
-        <StudentSkillsEditor
-          className="mt-4"
-          endpoint="/student/skills"
-          searchUrl="/student/skills/search"
-          description="Add what you can do, like Excel, Photoshop or Customer service. These help match you with companies."
-        />
+              <p className="w-full text-sm text-muted-foreground">
+                {[profile.studentNumber, profile.details?.course, profile.semester].filter(Boolean).join(" · ")}
+              </p>
+            </CardContent>
+          </Card>
+
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+            <div className="flex min-w-0 flex-col gap-4">
+              <ProfileSection key={`personal-${version}`} id="personal" title="Personal details" profile={profile}
+                fields={PERSONAL} onSaved={saved}
+                description="Use your name as it appears in your school records. It's printed on reports." />
+              <ProfileSection key={`contact-${version}`} id="contact" title="Contact and address" profile={profile}
+                fields={CONTACT} onSaved={saved} />
+              <ProfileSection key={`family-${version}`} id="family" title="Parent or guardian" profile={profile}
+                fields={FAMILY} onSaved={saved} description="Who we can contact in an emergency." />
+            </div>
+
+            <div className="flex min-w-0 flex-col gap-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base">Assigned to you</CardTitle>
+                  <p className="text-xs text-muted-foreground">
+                    Set by the system and your coordinator. Contact your coordinator if something is wrong.
+                  </p>
+                </CardHeader>
+                <CardContent>
+                  <dl className="grid gap-3">
+                    <Fixed label="Semester" value={profile.semester} note="Assigned by the system" />
+                    <Fixed label="Coordinator" value={profile.coordinatorName} note="Assigned by the system" />
+                    <Fixed label="Company" value={profile.companyName ?? "Not yet assigned"} note="Set by your coordinator" />
+                    <Fixed label="Department" value={profile.departmentName ?? "Not yet assigned"} note="Set by your coordinator" />
+                    <Fixed
+                      label="Hours"
+                      value={`${formatHours(profile.renderedHours ?? 0)} / ${formatHours(profile.trainingDuration)}`}
+                      note="Counted from your checked DTRs"
+                    />
+                  </dl>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base">Account</CardTitle>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs text-muted-foreground">Email</p>
+                    <p className="break-all text-sm font-medium">{profile.email}</p>
+                    {profile.pendingEmail ? (
+                      <div className="mt-2 rounded-lg border bg-muted/40 p-2 text-xs">
+                        <p className="flex items-start gap-1.5">
+                          <Mail className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                          <span>
+                            Waiting for you to confirm <span className="break-all font-medium">{profile.pendingEmail}</span>.
+                            Open the link we sent there.
+                          </span>
+                        </p>
+                        <div className="mt-2 flex gap-2">
+                          <Button type="button" size="sm" variant="outline" onClick={() => setEmailOpen(true)}>Send again</Button>
+                          <Button type="button" size="sm" variant="ghost" disabled={cancelling} onClick={() => void cancelEmail()}>
+                            Cancel change
+                          </Button>
+                        </div>
+                      </div>
+                    ) : profile.emailChangeAllowed === false ? (
+                      <p className="mt-1 text-xs text-muted-foreground">Set a password first to change your email.</p>
+                    ) : (
+                      <Button type="button" size="sm" variant="outline" className="mt-2" onClick={() => setEmailOpen(true)}>
+                        Change email
+                      </Button>
+                    )}
+                  </div>
+                  <dl className="grid grid-cols-2 gap-3">
+                    <Fixed label="Student ID" value={profile.studentNumber} note="Set by your coordinator" />
+                    <Fixed label="Course / Section" value={profile.details?.course} note="Set by your coordinator" />
+                  </dl>
+                  {googleOnly ? (
+                    <div className="flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-center">
+                      <KeyRound className="hidden h-5 w-5 shrink-0 text-primary sm:block" aria-hidden="true" />
+                      <p className="flex-1 text-xs text-muted-foreground">
+                        <span className="font-medium text-foreground">You sign in with Google.</span> Set a password if you
+                        also want to sign in with your email or Student ID.
+                      </p>
+                      <Link to="/change-password" className={buttonVariants({ variant: "outline", size: "sm" })}>
+                        Set a password
+                      </Link>
+                    </div>
+                  ) : (
+                    <Link to="/change-password" className={buttonVariants({ variant: "outline", size: "sm", className: "w-fit" })}>
+                      <KeyRound className="h-3.5 w-3.5" /> Change password
+                    </Link>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+
+          <StudentSkillsEditor
+            endpoint="/student/skills"
+            searchUrl="/student/skills/search"
+            description="Add what you can do, like Excel, Photoshop or Customer service. These help match you with companies."
+          />
+
+          <EmailChangeDialog
+            open={emailOpen}
+            currentEmail={profile.email}
+            onOpenChange={setEmailOpen}
+            onSent={() => void reloadProfile()}
+          />
+        </div>
       )}
     </DashboardLayout>
   );
