@@ -13,9 +13,6 @@ import type { AnnualContent, PendingMap, ReportContext, SignatorySet } from "@/t
 
 const CELL: CSSProperties = { border: "1px solid #000", padding: "4px 6px", verticalAlign: "top", overflowWrap: "anywhere" };
 const HEAD: CSSProperties = { ...CELL, background: "#e7e6e6", textAlign: "center", verticalAlign: "middle", fontWeight: 700 };
-/** Sumusunod sa laman ang lapad ng mga column ng buod, kaya hindi nahahati ang mga salita */
-const SUMMARY_TABLE: CSSProperties = { width: "100%", borderCollapse: "collapse", tableLayout: "auto" };
-const WHOLE_WORDS: CSSProperties = { overflowWrap: "break-word" };
 const SECTION: CSSProperties = { fontWeight: 700, margin: "12px 0 4px" };
 
 /** Mga koneksiyon ng papel sa editor (wala sa preview, print at PDF) */
@@ -27,7 +24,7 @@ export interface AnnualEditBindings {
   pin: { key: string; page: number } | null;
   onOversized: (keys: string[]) => void;
   /**
-   * Cell na may sariling input: buod (company at department = tunay na record; bilang = report lang) at pirmahan.
+   * Cell na may sariling input (pirmahan).
    * null = tekstong diretsong nae-edit sa papel.
    */
   typed: (id: string, kind: "text" | "number" | null) => CellSpec | null;
@@ -55,7 +52,7 @@ const plainText: TextRenderer = (_id, value, style) => (
 /** Ang papel ng Annual Report; iisang component para sa editor, preview, print at PDF */
 export function AnnualSheet({ content: c, context, signatories, mode, edit, manual }: AnnualSheetProps) {
   const editing = mode === "edit" && edit !== undefined;
-  const { summary, issues } = annualColumns(c);
+  const { issues } = annualColumns(c);
 
   const live = (multiline: boolean): TextRenderer => (id, value, style, placeholder) => {
     const spec = edit!.typed(id, null);
@@ -93,20 +90,6 @@ export function AnnualSheet({ content: c, context, signatories, mode, edit, manu
   const display = displayOf(c.display);
   const NOTE: CSSProperties = { whiteSpace: "pre-wrap", overflowWrap: "anywhere" };
   const stripe = (i: number) => (display.striped && i % 2 === 1 ? { background: STRIPE } : null);
-  // Ang buod ay bilang mula sa system: sa Edit mode, binabago sa report lang (numero), may marka at Reset
-  const summaryCell = (id: string, value: string, kind: "text" | "number") =>
-    editing ? (
-      <TypedCell
-        key={id}
-        spec={edit.typed(id, kind) as CellSpec}
-        pending={edit.pending}
-        value={value}
-        label={edit.labelOf(id)}
-        problems={edit.problems}
-        saved={edit.saved}
-        onOpen={edit.onOpen}
-      />
-    ) : plainText(id, value);
   const longText: TextRenderer = editing ? live(true) : plainText;
 
   const titleBlock = (tx: TextRenderer) => (
@@ -130,24 +113,7 @@ export function AnnualSheet({ content: c, context, signatories, mode, edit, manu
         )}
       </div>
       {c.headerText?.trim() && <div style={{ marginTop: 10, ...NOTE }}>{c.headerText}</div>}
-      <div style={SECTION}>A. SUMMARY OF STUDENT INTERNS</div>
-      <table style={SUMMARY_TABLE}>
-        <thead>
-          <tr>{summary.map((col) => <th key={col.key} style={{ ...HEAD, ...WHOLE_WORDS }}>{col.label}</th>)}</tr>
-        </thead>
-        <tbody>
-          {c.summary.map((r, ri) => (
-            <tr key={r.id} style={stripe(ri) ?? undefined}>
-              {summary.map((col) => (
-                <td key={col.key} style={{ ...CELL, ...WHOLE_WORDS, ...(col.kind === "number" || col.key === "program" ? { textAlign: "center" as const } : null) }}>
-                  {tx === plainText ? plainText(`sum:${r.id}:${col.key}`, shownCell(r[col.key], display)) : summaryCell(`sum:${r.id}:${col.key}`, r[col.key], col.kind)}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <div style={SECTION}>B. ISSUES AND CONCERNS, SOLUTIONS AND RECOMMENDATIONS</div>
+      <div style={SECTION}>ISSUES AND CONCERNS, SOLUTIONS AND RECOMMENDATIONS</div>
     </div>
   );
 

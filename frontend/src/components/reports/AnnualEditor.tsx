@@ -8,8 +8,8 @@ import { useReportDraft } from "@/hooks/useReportDraft";
 import { useSignatories } from "@/hooks/useSignatories";
 import { useUndoRedo } from "@/hooks/useUndoRedo";
 import {
-  ISSUE_COLUMNS, SUMMARY_COLUMNS, annualCells, annualLiveIndex, applyAnnualCell, blankIssue, buildAnnualContent,
-  parseAnnualContent, summaryHasEdits, summaryOf,
+  ISSUE_COLUMNS, annualCells, annualLiveIndex, applyAnnualCell, blankIssue, buildAnnualContent, defaultHeader,
+  parseAnnualContent,
 } from "@/lib/annualReport";
 import { signatoryOf } from "@/lib/hteCells";
 import { builtInAsSignatories } from "@/lib/manualSignatories";
@@ -25,10 +25,10 @@ import { ReportPreviewDialog } from "@/components/reports/ReportPreviewDialog";
 import { CellActions, CellActionsBar, type CellInfo } from "@/components/reports/editor/CellActions";
 import { CellSheet } from "@/components/reports/editor/CellSheet";
 import {
-  AdvancedControl, CheckField, ColumnsControl, FixedInfo, PageControl, ReportSettingsLayout, SettingsSection,
+  AdvancedControl, ColumnsControl, FixedInfo, PageControl, ReportSettingsLayout, SettingsSection,
   SignatoriesControl, TextAreaField, TextField,
 } from "@/components/reports/settings/ReportSettingsSidebar";
-import { ANNUAL_PAGE_DEFAULTS, DEFAULT_ISSUE_COLUMNS, DEFAULT_SUMMARY_COLUMNS } from "@/lib/annualReport";
+import { ANNUAL_PAGE_DEFAULTS, DEFAULT_ISSUE_COLUMNS } from "@/lib/annualReport";
 import { DEFAULT_DISPLAY } from "@/types/reports";
 import { EDIT_CSS } from "@/components/reports/editor/editCss";
 import { EditorContext, type ActiveCell, type CellFocusInfo, type EditorApi } from "@/components/reports/editor/editorContext";
@@ -44,7 +44,7 @@ interface Snapshot {
   sig: SignatoryOverrides | null;
 }
 
-type Confirm = "regenerate" | "clear" | { row: string } | { columns: string[] };
+type Confirm = "regenerate" | "clear" | { row: string };
 
 const noop = () => {};
 const issueOf = (cellId: string) => (cellId.startsWith("i:") ? cellId.split(":")[1] : null);
@@ -123,26 +123,6 @@ export function AnnualEditor({ reportId }: { reportId: number }) {
     mutate,
     onCommitted: (fresh, changes) => {
       replaceSource(fresh);
-      // Pinalitang pangalan ng company o department: inaayon ang mga label sa buod (ang mga bilang ay hindi ginagalaw)
-      const companyName = new Map(fresh.data.companies.map((x) => [x.id, x.name]));
-      const deptName = new Map(fresh.data.departments.map((x) => [x.id, x.name]));
-      const companies = new Set(changes.filter((x) => x.target === "company" && x.field === "name").map((x) => x.id));
-      const depts = new Set(changes.filter((x) => x.target === "department" && x.field === "name").map((x) => x.id));
-      if (companies.size > 0 || depts.size > 0) {
-        mutate((cur) => ({
-          ...cur,
-          summary: cur.summary.map((r) => {
-            const parts = r.key.split(":");
-            const cid = Number(parts.find((p) => p.startsWith("c"))?.slice(1));
-            const did = Number(parts.find((p) => p.startsWith("d"))?.slice(1));
-            return {
-              ...r,
-              company: companies.has(cid) ? (companyName.get(cid) ?? r.company) : r.company,
-              department: depts.has(did) ? (deptName.get(did) ?? r.department) : r.department,
-            };
-          }),
-        }));
-      }
       if (changes.some((x) => x.target === "signatory")) void sig.refresh();
     },
     onEditMode: () => {
@@ -271,11 +251,11 @@ export function AnnualEditor({ reportId }: { reportId: number }) {
   const c = content;
   const people = sig.values;
   const allCells = annualCells(c, people);
-  // Ang mga bilang sa buod ay may sariling input (numero); ang iba ay tekstong diretsong nae-edit sa papel
-  const cells = allCells.filter((x) => !x.id.startsWith("sum:") && !x.id.startsWith("sig:"));
+  // Ang pirmahan ay may sariling input; ang iba ay tekstong diretsong nae-edit sa papel
+  const cells = allCells.filter((x) => !x.id.startsWith("sig:"));
   const labels = new Map(allCells.map((x) => [x.id, x.label]));
   const paperWidth = paperSize(c.settings.orientation, c.settings.paper).width;
-  const live = annualLiveIndex(c, source);
+  const live = annualLiveIndex(source);
   const valueOf = new Map(allCells.map((x) => [x.id, x.value]));
 
   /** Teksto sa papel na binago: itinatala rin para sa buod ng Edit mode (sa report lang ito) */
@@ -294,25 +274,9 @@ export function AnnualEditor({ reportId }: { reportId: number }) {
   };
   const current = editMode && !touch ? cellInfo(currentCell) : null;
 
-  /** Ang Company at Department ang naghahati sa buod, kaya nagbabago ang mga row ng buod */
-  const setSummaryColumns = (columns: string[]) => {
-    mutate((cur) => {
-      const next = { ...cur, summaryColumns: columns };
-      const splitChanged = (["company", "department"] as const).some((k) => cur.summaryColumns.includes(k) !== columns.includes(k));
-      return splitChanged ? { ...next, summary: summaryOf(next, source) } : next;
-    });
-  };
-  const toggleSummary = (key: string, on: boolean) => {
-    const columns = on ? [...c.summaryColumns, key] : c.summaryColumns.filter((k) => k !== key);
-    const splits = key === "company" || key === "department";
-    if (splits && summaryHasEdits(c, source)) setConfirm({ columns });
-    else setSummaryColumns(columns);
-  };
-
   const bindings: AnnualEditBindings = {
     onText: onTextNoted,
-    typed: (id, kind) =>
-      annualCellSpec(c, id, source, labels.get(id) ?? "Text", kind, valueOf.get(id) ?? "", live.get(id) ?? null, (v) => onText(id, v)),
+    typed: (id) => annualCellSpec(id, valueOf.get(id) ?? ""),
     pending: session.pending,
     problems: session.problems,
     saved: session.saved,
@@ -332,7 +296,7 @@ export function AnnualEditor({ reportId }: { reportId: number }) {
   const confirmText = confirm === "regenerate"
     ? {
         title: "Regenerate from live data?",
-        description: "The summary table will be rebuilt from the system data, replacing your edits to it. The issues, solutions and recommendations you typed stay. You can undo this.",
+        description: "The title lines, school year, HEI, address and degree program go back to the system data. The issues, solutions and recommendations you typed stay. You can undo this.",
         label: "Regenerate",
       }
     : confirm === "clear"
@@ -341,26 +305,18 @@ export function AnnualEditor({ reportId }: { reportId: number }) {
           description: "Everything goes back to the system data and the template wording, and the issues you typed are removed. Signatories are kept. You can undo this.",
           label: "Clear",
         }
-      : typeof confirm === "object" && confirm !== null && "columns" in confirm
-        ? {
-            title: "Replace your edits in the summary?",
-            description: "Changing the Company or Department column rebuilds the summary rows from the system data, so your edits to the summary table will be replaced. You can undo this.",
-            label: "Replace",
-          }
-        : { title: "Delete this row?", description: "The row is removed from this report. You can undo this.", label: "Delete" };
+      : { title: "Delete this row?", description: "The row is removed from this report. You can undo this.", label: "Delete" };
 
   function doConfirm() {
     const cf = confirm;
     setConfirm(null);
     if (!cf || !source) return;
     if (cf === "regenerate") {
-      mutate((cur) => ({ ...cur, summary: summaryOf(cur, source) }));
+      mutate((cur) => ({ ...cur, ...defaultHeader(source.context) }));
       notify.success("Regenerated from the live data.");
     } else if (cf === "clear") {
       mutate(() => buildAnnualContent(source));
       notify.success("Cleared. The report is back to the system data.");
-    } else if ("columns" in cf) {
-      setSummaryColumns(cf.columns);
     } else {
       deleteRow(cf.row);
     }
@@ -404,7 +360,7 @@ export function AnnualEditor({ reportId }: { reportId: number }) {
 
       <p className="mb-2 text-xs text-muted-foreground">
         {!editMode
-          ? "This report is read-only. Turn on Edit mode to change it. Add the Company or Department column to split the summary."
+          ? "This report is read-only. Turn on Edit mode to change it."
           : touch
             ? "Tap any text on the paper to edit it. Tap a row for its actions. Pinch to zoom. Edits get a small dot."
             : "Click any text on the paper and type. Point at an issue row for its controls. Edits change this report only and get a small dot."}
@@ -426,7 +382,7 @@ export function AnnualEditor({ reportId }: { reportId: number }) {
             <SettingsSection title="Report" onReset={() => mutate((cur) => ({ ...cur, subtitle: "", headerText: "", footerText: "" }))}>
               <TextField label="Title" value={title} onChange={setTitle} placeholder="Annual Report" />
               <TextField label="Subtitle" value={c.subtitle ?? ""} onChange={(v) => mutate((cur) => ({ ...cur, subtitle: v }), "subtitle")} />
-              <TextAreaField label="Header text" value={c.headerText ?? ""} placeholder="Printed before the summary"
+              <TextAreaField label="Header text" value={c.headerText ?? ""} placeholder="Printed before the issues table"
                 onChange={(v) => mutate((cur) => ({ ...cur, headerText: v }), "header")} />
               <TextAreaField label="Footer text" value={c.footerText ?? ""} placeholder="Printed after the tables, on the last page"
                 onChange={(v) => mutate((cur) => ({ ...cur, footerText: v }), "footer")} />
@@ -438,23 +394,10 @@ export function AnnualEditor({ reportId }: { reportId: number }) {
                 { label: "Semester", value: ctx.semesterName },
                 { label: "Course", value: ctx.programAbbreviation || ctx.programName },
               ]} />
-              <p className="text-xs text-muted-foreground">The summary counts every student. Use Regenerate to recount it from live data.</p>
             </SettingsSection>
 
-            <SettingsSection title="Columns" onReset={() => {
-              const split = c.summaryColumns.filter((k) => ["company", "department"].includes(k));
-              mutate((cur) => ({ ...cur, summaryColumns: [...DEFAULT_SUMMARY_COLUMNS, ...split], issueColumns: [...DEFAULT_ISSUE_COLUMNS] }));
-            }}>
+            <SettingsSection title="Columns" onReset={() => mutate((cur) => ({ ...cur, issueColumns: [...DEFAULT_ISSUE_COLUMNS] }))}>
               <ColumnsControl groups={[
-                {
-                  legend: "Summary table",
-                  columns: SUMMARY_COLUMNS.filter((x) => !["company", "department"].includes(x.key)).map((x) => ({ key: x.key, label: x.label })),
-                  selected: c.summaryColumns.filter((k) => !["company", "department"].includes(k)),
-                  onChange: (next) => mutate((cur) => ({
-                    ...cur,
-                    summaryColumns: [...next, ...cur.summaryColumns.filter((k) => ["company", "department"].includes(k))],
-                  }), "columns"),
-                },
                 {
                   legend: "Issues table",
                   columns: ISSUE_COLUMNS.map((x) => ({ key: x.key, label: x.label })),
@@ -462,17 +405,6 @@ export function AnnualEditor({ reportId }: { reportId: number }) {
                   onChange: (next) => mutate((cur) => ({ ...cur, issueColumns: next }), "columns"),
                 },
               ]} />
-            </SettingsSection>
-
-            <SettingsSection title="Sorting and grouping" onReset={() => {
-              if (c.summaryColumns.includes("company")) toggleSummary("company", false);
-              else if (c.summaryColumns.includes("department")) toggleSummary("department", false);
-            }}>
-              <CheckField label="Split the summary by company" checked={c.summaryColumns.includes("company")}
-                onChange={(v) => toggleSummary("company", v)} />
-              <CheckField label="Split the summary by department" checked={c.summaryColumns.includes("department")}
-                onChange={(v) => toggleSummary("department", v)}
-                hint="Splitting rebuilds the summary rows from the system and asks first if you edited them." />
             </SettingsSection>
 
             <SettingsSection title="Page" onReset={() => mutate((cur) => ({ ...cur, settings: { ...ANNUAL_PAGE_DEFAULTS } }), "settings")}>

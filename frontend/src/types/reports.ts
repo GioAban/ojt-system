@@ -288,22 +288,6 @@ export type HteVariant = "report" | "list";
 
 // ---- Annual Report ---------------------------------------------------------
 
-export interface AnnualSummaryRow {
-  id: string;
-  /** Susi ng pangkat: "all", o ang company at department; para mahanap ang halaga sa system */
-  key: string;
-  program: string;
-  company: string;
-  department: string;
-  male: string;
-  female: string;
-  total: string;
-  deployed: string;
-  completed: string;
-  htes: string;
-  hours: string;
-}
-
 export interface AnnualIssue {
   id: string;
   issue: string;
@@ -318,8 +302,9 @@ export interface AnnualContent {
   hei: string;
   address: string;
   degreeProgram: string;
-  summary: AnnualSummaryRow[];
-  summaryColumns: string[];
+  /** Batch 11: inalis ang buod ("SUMMARY OF STUDENT INTERNS"). Nasa lumang kopya pa; hindi ginagamit. */
+  summary?: unknown;
+  summaryColumns?: unknown;
   issues: AnnualIssue[];
   issueColumns: string[];
   settings: PageSettings;

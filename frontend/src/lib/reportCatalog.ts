@@ -16,7 +16,7 @@ export const REPORT_TYPES: ReportTypeInfo[] = [
   {
     type: "annual",
     title: "Annual Report (Annex C)",
-    description: "Summary of interns, issues and concerns, solutions and recommendations.",
+    description: "Issues and concerns, solutions and recommendations.",
     group: "Official reports",
   },
   {

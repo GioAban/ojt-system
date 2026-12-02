@@ -268,7 +268,7 @@ export function hteExcel(c: HteContent, title: string, context: ReportContext, v
 }
 
 export function annualExcel(c: AnnualContent, title: string, context: ReportContext): ExcelDocument {
-  const { summary, issues } = annualColumns(c);
+  const { issues } = annualColumns(c);
   const display = displayOf(c.display);
   return {
     title,
@@ -279,12 +279,7 @@ export function annualExcel(c: AnnualContent, title: string, context: ReportCont
     dateFormat: display.dateFormat,
     tables: [
       {
-        heading: "A. SUMMARY OF STUDENT INTERNS",
-        columns: summary.map((col) => ({ label: col.label, kind: col.kind })),
-        rows: c.summary.map((r) => ({ cells: summary.map((col) => filled(r[col.key], display)) })),
-      },
-      {
-        heading: "B. ISSUES AND CONCERNS, SOLUTIONS AND RECOMMENDATIONS",
+        heading: "ISSUES AND CONCERNS, SOLUTIONS AND RECOMMENDATIONS",
         columns: issues.map((col) => ({ label: col.label })),
         rows: c.issues.map((r) => ({ cells: issues.map((col) => filled(r[col.key], display)) })),
       },

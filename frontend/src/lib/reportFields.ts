@@ -961,57 +961,9 @@ export function hteCellSpec(
 
 // ---- Annual ------------------------------------------------------------------
 
-/**
- * Cell ng Annual Report. Ang Company at Department sa buod ay ang pangalan ng tunay na company o department
- * (nasa key ng row ang id); ang pirmahan ay naka-save sa coordinator. Ang iba sa buod ay bilang (report lang).
- * null = tekstong diretsong nae-edit sa papel (pamagat, salaysay).
- */
-export function annualCellSpec(
-  content: { summary: { id: string; key: string }[] }, id: string, source: ReportSource,
-  label: string, kind: "text" | "number" | null, value: string, system: string | null, setText: (value: string) => void,
-): CellSpec | null {
-  const sig = signatoryField(id, value);
-  if (sig) return sig;
-  const m = /^sum:([^:]+):(\w+)$/.exec(id);
-  if (!m) return null;
-  const row = content.summary.find((r) => r.id === m[1]);
-  const col = m[2];
-  const idOf = (prefix: string) => {
-    const part = row?.key.split(":").find((p) => p.startsWith(prefix));
-    const n = part ? Number(part.slice(1)) : NaN;
-    return Number.isInteger(n) && part!.length > 1 ? n : null;
-  };
-  if (col === "company") {
-    const cid = idOf("c");
-    const field = cid === null ? null : companyField(source, cid, "name");
-    if (field) return field;
-  }
-  if (col === "department") {
-    const did = idOf("d");
-    if (did !== null) {
-      const built = departmentNameField(source, did);
-      if (!isLockedBuilt(built)) return built;
-    }
-  }
-  return annualSummarySpec(id, label, kind ?? "text", value, system, setText, col === "program"
-    ? "The program is managed by the director, so it can't be changed here."
-    : col === "company" || col === "department"
-      ? "This row isn't tied to one company or department."
-      : undefined);
-}
-
-/** Bilang sa buod ng Annual Report: laging sa report lang (kinukuwenta ng system) */
-export function annualSummarySpec(
-  id: string, label: string, kind: "text" | "number", value: string, system: string | null, setText: (value: string) => void,
-  reason?: string,
-): OverrideSpec {
-  return {
-    type: "override", key: `annual:${id}`, label, who: "", input: kind === "number" ? "number" : "text",
-    min: kind === "number" ? 0 : undefined, max: kind === "number" ? 100000 : undefined,
-    system, value,
-    reason: reason ?? "Summary numbers are computed from the system. Regenerate to refresh them.",
-    apply: (v) => setText(v === null ? (system ?? "") : v),
-  };
+/** Cell ng Annual Report na may sariling input: ang pirmahan lang (naka-save sa coordinator) */
+export function annualCellSpec(id: string, value: string): CellSpec | null {
+  return signatoryField(id, value);
 }
 
 /** Sinusuri ang input ng edit sa report lang */
