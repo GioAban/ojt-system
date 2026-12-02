@@ -12,6 +12,8 @@ export interface DepartmentItem {
   moaExpiration: string | null;
   archived: boolean;
   moaFiles: MoaFileItem[];
+  /** Deployed + Completed ngayon (Batch 11; parehong kahulugan ng Analytics) */
+  deployed: number;
 }
 
 export interface CompanyItem {
@@ -35,6 +37,8 @@ export interface CompanyItem {
   idNumber: string | null;
   archived: boolean;
   placed: number;
+  /** Deployed + Completed ngayon (Batch 11; parehong kahulugan ng Company information at Analytics) */
+  deployed: number;
   slots: number;
   departments: DepartmentItem[];
   /** Skills na kailangan ng company (para sa pagtutugma sa students) */
@@ -65,4 +69,43 @@ export interface ListingRow {
   key: string;
   company: CompanyItem;
   department: DepartmentItem | null;
+}
+
+// ---- Batch 11: Deployed students ng isang company -------------------------
+
+export interface DeploymentRow {
+  studentId: number;
+  studentNumber: string;
+  name: string;
+  section: string | null;
+  departmentId: number | null;
+  departmentName: string | null;
+  status: string;
+  deployedAt: string | null;
+  startDate: string | null;
+  endDate: string | null;
+}
+
+export interface DeploymentDepartment {
+  id: number;
+  name: string;
+  slots: number;
+  filled: number;
+}
+
+export interface CompanyDeployments {
+  companyId: number;
+  companyName: string;
+  departments: DeploymentDepartment[];
+  deployed: DeploymentRow[];
+  assigned: DeploymentRow[];
+}
+
+export interface DeployableStudent {
+  studentId: number;
+  studentNumber: string;
+  name: string;
+  section: string | null;
+  status: string;
+  currentCompany: string | null;
 }

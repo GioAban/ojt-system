@@ -198,7 +198,7 @@ function formOf(r: LinkRequest): Form {
 /** Para sa MoaFilesDialog (iisang hugis ng department sa Companies tab) */
 function asDepartmentItem(d: LinkDepartment): DepartmentItem {
   return {
-    id: d.id, name: d.name, slots: d.slots, filled: 0,
+    id: d.id, name: d.name, slots: d.slots, filled: 0, deployed: 0,
     supervisorFullname: d.supervisorFullname, supervisorPosition: d.supervisorPosition,
     supervisorContactNumber: d.supervisorContactNumber, supervisorEmail: d.supervisorEmail,
     status: d.status, moaStart: d.moaStart, moaExpiration: d.moaExpiration, archived: false,
