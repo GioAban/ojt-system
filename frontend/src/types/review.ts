@@ -51,6 +51,8 @@ export interface CellDetail {
   hours: number | null;
   files: string[];
   updatedAt: string | null;
+  /** Kapareho ng haba ng files: URL kapag link, null kapag file */
+  links?: (string | null)[];
 }
 
 export interface CellResult {

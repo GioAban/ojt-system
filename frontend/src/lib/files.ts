@@ -1,7 +1,3 @@
-import axios from "axios";
-import api from "@/lib/api";
-import { getErrorMessage } from "@/lib/errors";
-
 export const ALLOWED_EXTENSIONS = [
   "pdf",
   "png",
@@ -34,59 +30,6 @@ export function formatFileSize(bytes: number | null | undefined) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-async function errorText(err: unknown, fallback: string) {
-  // Sa blob na request, nasa Blob ang mensahe ng server
-  if (axios.isAxiosError(err) && err.response?.data instanceof Blob) {
-    try {
-      const text = await err.response.data.text();
-      if (text) return text;
-    } catch {
-      // gamitin ang fallback
-    }
-  }
-  return getErrorMessage(err, fallback);
-}
-
-function previewable(type: string) {
-  return (
-    type.startsWith("image/") ||
-    type === "application/pdf" ||
-    type === "text/plain"
-  );
-}
-
-/**
- * Binubuksan ang file na nasa likod ng login (kailangan ng token, kaya hindi pwede ang simpleng link).
- * Larawan at PDF ay bubukas sa bagong tab; ang iba ay ida-download.
- */
-export async function openProtectedFile(path: string, name: string) {
-  // Buksan agad ang tab habang hawak pa ang click, para hindi harangin ng browser
-  const popup = window.open("", "_blank");
-
-  try {
-    const res = await api.get<Blob>(path, { responseType: "blob" });
-    const url = URL.createObjectURL(res.data);
-
-    if (previewable(res.data.type) && popup) {
-      popup.opener = null;
-      popup.location.href = url;
-    } else {
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = name;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      popup?.close();
-    }
-
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  } catch (err) {
-    popup?.close();
-    throw new Error(await errorText(err, "Couldn't open the file."));
-  }
 }
 
 export function openExternalLink(url: string) {

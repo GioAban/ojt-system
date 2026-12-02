@@ -1,6 +1,6 @@
 import { useRef, useState, type DragEvent } from "react";
 import {
-  ExternalLink,
+  Eye,
   FileText,
   Image as ImageIcon,
   Trash2,
@@ -8,6 +8,7 @@ import {
   X,
 } from "lucide-react";
 import api from "@/lib/api";
+import { useFilePreview } from "@/hooks/useFilePreview";
 import { formatLongDate } from "@/lib/dates";
 import { getErrorMessage } from "@/lib/errors";
 import { notify } from "@/lib/notify";
@@ -50,13 +51,6 @@ function formatSize(bytes: number) {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-function isInline(file: MoaFileItem) {
-  return (
-    file.contentType === "application/pdf" ||
-    file.contentType.startsWith("image/")
-  );
-}
-
 function typeLabel(file: MoaFileItem) {
   if (file.contentType === "application/pdf") return "PDF";
   if (file.contentType.startsWith("image/")) return "Image";
@@ -88,7 +82,7 @@ export function MoaFilesDialog({
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
-  const [openingId, setOpeningId] = useState<number | null>(null);
+  const preview = useFilePreview();
   const [confirmId, setConfirmId] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
 
@@ -140,36 +134,15 @@ export function MoaFilesDialog({
     }
   }
 
-  async function openFile(file: MoaFileItem) {
-    setOpeningId(file.id);
-    setError("");
-
-    // Binubuksan agad ang tab para hindi ito harangin ng browser
-    const tab = isInline(file) ? window.open("about:blank", "_blank") : null;
-
-    try {
-      const res = await api.get(`${base}/${file.id}/file`, {
-        responseType: "blob",
-      });
-      const url = URL.createObjectURL(
-        new Blob([res.data], { type: file.contentType }),
-      );
-
-      if (tab) {
-        tab.location.href = url;
-      } else {
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = file.name;
-        link.click();
-      }
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    } catch (err) {
-      tab?.close();
-      setError(getErrorMessage(err, "Couldn't open the file."));
-    } finally {
-      setOpeningId(null);
-    }
+  // Bukas sa page (FilePreview); may Download sa loob para sa ibang uri ng file
+  function openFile(file: MoaFileItem) {
+    const files = department.moaFiles;
+    preview.show(files.map((f) => ({
+      name: f.name,
+      path: `${base}/${f.id}/file`,
+      size: f.size,
+      contentType: f.contentType,
+    })), Math.max(0, files.indexOf(file)), { title: `MOA files · ${department.name ?? "Department"}` });
   }
 
   async function removeFile(file: MoaFileItem) {
@@ -236,11 +209,10 @@ export function MoaFilesDialog({
                     type="button"
                     size="sm"
                     variant="outline"
-                    disabled={openingId === f.id}
-                    onClick={() => void openFile(f)}
+                    onClick={() => openFile(f)}
                   >
-                    <ExternalLink className="h-3.5 w-3.5" />
-                    {isInline(f) ? "View" : "Download"}
+                    <Eye className="h-3.5 w-3.5" />
+                    View
                   </Button>
 
                   {!readOnly &&
@@ -410,6 +382,7 @@ export function MoaFilesDialog({
           )}
         </DialogFooter>
       </DialogContent>
+      {preview.element}
     </Dialog>
   );
 }

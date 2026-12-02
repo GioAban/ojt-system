@@ -11,8 +11,7 @@ import {
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { formatFullDate, formatShortDate, isPastDue } from "@/lib/dates";
-import { openExternalLink, openProtectedFile } from "@/lib/files";
-import { notify } from "@/lib/notify";
+import { useFilePreview } from "@/hooks/useFilePreview";
 import type { MaterialItem, RequirementStats } from "@/types/requirements";
 import { MaterialChip } from "@/components/requirements/MaterialChip";
 import { Badge } from "@/components/ui/badge";
@@ -76,6 +75,7 @@ export function ItemCard({
   emptyStatsText = "No students in this semester yet.",
 }: ItemCardProps) {
   const [open, setOpen] = useState(false);
+  const preview = useFilePreview();
   const [loaded, setLoaded] = useState<{
     token: number;
     data: MaterialItem[];
@@ -109,24 +109,16 @@ export function ItemCard({
     };
   }, [open, mode, requirementId, refreshKey, materials]);
 
-  async function openMaterial(material: MaterialItem) {
-    if (material.kind === "LINK") {
-      if (!material.url || !openExternalLink(material.url)) {
-        notify.error("That link can't be opened.");
-      }
-      return;
-    }
-
-    try {
-      await openProtectedFile(
-        `/coordinator/requirements/${requirementId}/materials/${material.id}/file`,
-        material.name,
-      );
-    } catch (err) {
-      notify.error(
-        err instanceof Error ? err.message : "Couldn't open the file.",
-      );
-    }
+  // Bukas sa page (FilePreview), hindi download; ang link ay sa bagong tab
+  function openMaterial(material: MaterialItem) {
+    const list = materials ?? [];
+    preview.show(list.map((m) => ({
+      name: m.name,
+      path: m.kind === "LINK" ? undefined : `/coordinator/requirements/${requirementId}/materials/${m.id}/file`,
+      url: m.kind === "LINK" ? m.url : null,
+      size: m.size,
+      contentType: m.contentType,
+    })), list.indexOf(material));
   }
 
   const labels = MODE_LABELS[mode];
@@ -266,7 +258,7 @@ export function ItemCard({
                         url={m.url}
                         size={m.size}
                         contentType={m.contentType}
-                        onOpen={() => void openMaterial(m)}
+                        onOpen={() => openMaterial(m)}
                       />
                     ))}
                   </div>
@@ -358,6 +350,7 @@ export function ItemCard({
           </div>
         </div>
       )}
+      {preview.element}
     </div>
   );
 }

@@ -33,6 +33,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2,webmanifest}"],
+        // Batch 11: ang pdf.js (FilePreview sa phone) ay kinukuha lang kapag kailangan; hindi kasama sa offline install
+        globIgnores: ["**/PdfPages-*.js", "**/pdf.worker*"],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallback: "/index.html",
         // Hindi kailanman sinasagot ng service worker ang API (maliban sa logo ng college sa ibaba)

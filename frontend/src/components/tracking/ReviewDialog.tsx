@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, ExternalLink, FileText, Loader2 } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import api from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { notify } from "@/lib/notify";
@@ -13,6 +13,7 @@ import {
   STATUS_ORDER,
 } from "@/components/tracking/statusConfig";
 import { EvaluationReview, type EvaluationReviewHandle } from "@/components/evaluation/EvaluationReview";
+import { FilePreviewInline } from "@/components/files/FilePreview";
 import { PrivateComments } from "@/components/requirements/PrivateComments";
 import { Button } from "@/components/ui/button";
 import {
@@ -107,7 +108,6 @@ export function ReviewDialog({
   const [rating, setRating] = useState<ReviewRating | "NONE">("NONE");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(hint ?? "");
-  const [opening, setOpening] = useState<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -127,24 +127,6 @@ export function ReviewDialog({
       cancelled = true;
     };
   }, [kind, studentId, itemId]);
-
-  async function openFile(index: number) {
-    setOpening(index);
-    // Binubuksan agad ang tab para hindi ito harangin ng browser pagkatapos ng request
-    const tab = window.open("about:blank", "_blank");
-    try {
-      const res = await api.get<{ url: string }>("/coordinator/review/file-url", {
-        params: { kind, studentId, itemId, index },
-      });
-      if (tab) tab.location.href = res.data.url;
-      else window.location.href = res.data.url;
-    } catch (err) {
-      tab?.close();
-      notify.error(getErrorMessage(err, "Couldn't open the file."));
-    } finally {
-      setOpening(null);
-    }
-  }
 
   async function save() {
     setError("");
@@ -200,7 +182,14 @@ export function ReviewDialog({
 
   return (
     <Dialog open onOpenChange={onOpenChange}>
-      <DialogContent className={evaluation ? "max-h-[92vh] overflow-y-auto sm:max-w-6xl" : "sm:max-w-lg"}>
+      <DialogContent
+        className={cn(
+          "max-h-[92dvh] overflow-y-auto",
+          evaluation ? "sm:max-w-6xl" : "sm:max-w-5xl",
+          // Phone: buong screen para may lugar ang preview
+          "max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-full max-sm:rounded-none",
+        )}
+      >
         <DialogHeader>
           <DialogTitle>{KIND_TITLE[kind]}: {itemLabel}</DialogTitle>
           <DialogDescription>{studentName}</DialogDescription>
@@ -233,7 +222,12 @@ export function ReviewDialog({
           )}
         </DialogHeader>
 
-        <div className="flex flex-col gap-4">
+        <div
+          className={cn(
+            "flex flex-col gap-4",
+            !evaluation && "md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] md:items-start",
+          )}
+        >
           {evaluation ? (
             <>
               {loading && <Skeleton className="h-96 w-full" />}
@@ -248,38 +242,30 @@ export function ReviewDialog({
               )}
             </>
           ) : (
-          <section aria-label="Submitted file" className="flex flex-col gap-2">
-            <h3 className="text-sm font-medium">Submitted file</h3>
-            {loading && <Skeleton className="h-10 w-full" />}
+          <section aria-label="Submitted file" className="flex min-w-0 flex-col gap-2">
+            <h3 className="text-sm font-medium">Submitted work</h3>
+            {loading && <Skeleton className="h-[50dvh] w-full" />}
             {loadError && <p className="text-sm text-destructive">{loadError}</p>}
-            {detail && detail.files.length === 0 && (
-              <p className="rounded-lg border border-dashed px-3 py-3 text-sm text-muted-foreground">
-                No scanned copy has been uploaded yet.
-              </p>
+            {detail && (
+              <FilePreviewInline
+                key={`${kind}-${itemId}-${studentId}`}
+                tall={false}
+                emptyText="Nothing has been submitted yet. You can still set the status (for example, for a paper copy)."
+                files={detail.files.map((name, index) => {
+                  const link = detail.links?.[index] ?? null;
+                  return link
+                    ? { name, url: link }
+                    : {
+                        name,
+                        path: `/coordinator/review/file?kind=${kind}&studentId=${studentId}&itemId=${itemId}&index=${index}`,
+                      };
+                })}
+              />
             )}
-            {detail?.files.map((name, index) => (
-              <div key={`${name}-${index}`} className="flex items-center gap-2 rounded-lg border px-3 py-2">
-                <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
-                <span className="min-w-0 flex-1 truncate text-sm" title={name}>{name}</span>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={opening !== null}
-                  onClick={() => void openFile(index)}
-                >
-                  {opening === index ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  )}
-                  Open
-                </Button>
-              </div>
-            ))}
           </section>
           )}
 
+          <div className="flex min-w-0 flex-col gap-4">
           {kind === "dtr" && (
             <section className="flex flex-col gap-1.5">
               <label htmlFor="review-hours" className="text-sm font-medium">
@@ -339,7 +325,7 @@ export function ReviewDialog({
 
           <section className="flex flex-col gap-1.5">
             <h3 className="text-sm font-medium">Status</h3>
-            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+            <div className={cn("grid grid-cols-2 gap-1.5 sm:grid-cols-4", !evaluation && "md:grid-cols-2")}>
               {STATUS_ORDER.map((option) => {
                 const config = STATUS_CONFIG[option];
                 const active = status === option;
@@ -388,6 +374,7 @@ export function ReviewDialog({
             }
             studentName={studentName}
           />
+          </div>
         </div>
 
         <DialogFooter>

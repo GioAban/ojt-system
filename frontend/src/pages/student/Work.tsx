@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
-  ArrowLeft, CalendarClock, CheckCircle2, Download, FileText,
+  ArrowLeft, CalendarClock, CheckCircle2, Eye, FileText,
   Link2, Loader2, Lock, Plus, Trash2, Undo2, Upload, XCircle,
   CloudOff,
 } from "lucide-react";
@@ -9,7 +9,7 @@ import api from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
-import { openExternalLink, openProtectedFile } from "@/lib/files";
+import { useFilePreview } from "@/hooks/useFilePreview";
 import type { MaterialItem } from "@/types/requirements";
 import type { SubmissionItem, WorkDetail } from "@/types/studentProfile";
 import { MaterialChip } from "@/components/requirements/MaterialChip";
@@ -53,24 +53,20 @@ function statusChip(status: string) {
 }
 
 function ItemRow({
-  item, removable, busy, onRemove,
-}: { item: SubmissionItem; removable: boolean; busy: boolean; onRemove: () => void }) {
+  item, removable, busy, onRemove, onOpen,
+}: { item: SubmissionItem; removable: boolean; busy: boolean; onRemove: () => void; onOpen: () => void }) {
   const isLink = item.kind === "LINK";
   const Icon = isLink ? Link2 : FileText;
-  const open = item.url ?? undefined;
   return (
     <li className="flex items-center gap-3 rounded-lg border bg-background p-2.5">
       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
         <Icon className="h-5 w-5" />
       </div>
       <div className="min-w-0 flex-1">
-        {open ? (
-          <a href={open} target="_blank" rel="noopener noreferrer" className="block truncate text-sm font-medium hover:underline">
-            {item.name}
-          </a>
-        ) : (
-          <p className="truncate text-sm font-medium">{item.name}</p>
-        )}
+        {/* Bukas sa page (preview); ang link ay sa bagong tab */}
+        <button type="button" onClick={onOpen} className="block max-w-full truncate text-left text-sm font-medium hover:underline focus-visible:underline focus-visible:outline-none">
+          {item.name}
+        </button>
         <p className="truncate text-xs text-muted-foreground">
           {isLink ? item.url : formatSize(item.sizeBytes) || "File"}
         </p>
@@ -90,6 +86,8 @@ function ItemRow({
 export default function WorkPage() {
   const { scope, id } = useParams();
   const base = `/student/work/${scope}/${id}`;
+  // Bukas sa page ang mga file (FilePreview), hindi download
+  const preview = useFilePreview();
   const [data, setData] = useState<WorkDetail | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -261,17 +259,24 @@ export default function WorkPage() {
     }, "Unsubmitted. You can edit your work again.");
   }
 
-  async function openMaterial(material: MaterialItem) {
-    if (material.kind === "LINK") {
-      if (!material.url || !openExternalLink(material.url)) notify.error("That link can't be opened.");
-      return;
-    }
-    try {
-      await openProtectedFile(`${base}/materials/${material.id}/file`, material.name);
-    } catch (err) {
-      notify.error(err instanceof Error ? err.message : "Couldn't open the file.");
-    }
+  function openMaterial(material: MaterialItem) {
+    // Bukas sa page; ang link ay sa bagong tab
+    const files = data?.materials ?? [];
+    preview.show(files.map((m) => ({
+      name: m.name,
+      path: m.kind === "LINK" ? undefined : `${base}/materials/${m.id}/file`,
+      url: m.kind === "LINK" ? m.url : null,
+      size: m.size,
+      contentType: m.contentType,
+    })), files.indexOf(material));
   }
+
+  const previewItems = (data?.items ?? []).map((it) => ({
+    name: it.name,
+    path: it.kind === "FILE" ? `${base}/items/${it.id}/file` : undefined,
+    url: it.kind === "LINK" ? it.url : null,
+    size: it.sizeBytes,
+  }));
 
   const hoursValid = hours.trim() !== "" && Number(hours) >= 0 && Number(hours) <= 744 && Number.isFinite(Number(hours));
   const chip = data ? statusChip(data.status) : null;
@@ -335,22 +340,23 @@ export default function WorkPage() {
               <p className="text-sm text-muted-foreground">No instructions were added.</p>
             )}
 
-            {data.templateUrl && (
+            {data.templateName && (
               <>
                 <h2 className="mb-2 mt-6 text-sm font-semibold">Template</h2>
-                <a
-                  href={data.templateUrl} target="_blank" rel="noopener noreferrer"
-                  className="flex items-center gap-3 rounded-lg border bg-background p-2.5 transition hover:bg-muted/50"
+                <button
+                  type="button"
+                  onClick={() => preview.show([{ name: data.templateName ?? "Template", path: `${base}/template/file` }])}
+                  className="flex w-full items-center gap-3 rounded-lg border bg-background p-2.5 text-left transition hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
                     <FileText className="h-5 w-5" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{data.templateName ?? "Template"}</p>
-                    <p className="text-xs text-muted-foreground">Download, fill it out, then upload it on the right</p>
+                    <p className="truncate text-sm font-medium">{data.templateName}</p>
+                    <p className="text-xs text-muted-foreground">View it, then Download, fill it out and upload it on the right</p>
                   </div>
-                  <Download className="h-4 w-4 text-muted-foreground" />
-                </a>
+                  <Eye className="h-4 w-4 text-muted-foreground" />
+                </button>
               </>
             )}
 
@@ -366,7 +372,7 @@ export default function WorkPage() {
                       url={m.url}
                       size={m.size}
                       contentType={m.contentType}
-                      onOpen={() => void openMaterial(m)}
+                      onOpen={() => openMaterial(m)}
                     />
                   ))}
                 </div>
@@ -448,7 +454,8 @@ export default function WorkPage() {
             {data.items.length > 0 && (
               <ul className="mt-4 flex flex-col gap-2">
                 {data.items.map((it) => (
-                  <ItemRow key={it.id} item={it} removable={data.canEdit} busy={busy} onRemove={() => void remove(it)} />
+                  <ItemRow key={it.id} item={it} removable={data.canEdit} busy={busy} onRemove={() => void remove(it)}
+                    onOpen={() => preview.show(previewItems, data.items.indexOf(it), { title: data.title })} />
                 ))}
               </ul>
             )}
@@ -607,6 +614,7 @@ export default function WorkPage() {
         onConfirm={() => void unsubmit()}
         onCancel={() => setConfirmUnsubmit(false)}
       />
+      {preview.element}
     </DashboardLayout>
   );
 }

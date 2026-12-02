@@ -1,8 +1,5 @@
-import { useState } from "react";
-import { ExternalLink, FileText, Image as ImageIcon } from "lucide-react";
-import api from "@/lib/api";
-import { getErrorMessage } from "@/lib/errors";
-import { notify } from "@/lib/notify";
+import { Eye, FileText, Image as ImageIcon } from "lucide-react";
+import { useFilePreview } from "@/hooks/useFilePreview";
 import { Button } from "@/components/ui/button";
 
 export interface AnnouncementFileItem {
@@ -27,28 +24,18 @@ interface Props {
 }
 
 /** Listahan ng attachment; binubuksan sa bagong tab (may login token kaya blob ang gamit) */
+/** Listahan ng attachment; bukas sa page (FilePreview), may Download sa loob */
 export function AnnouncementFileList({ base, announcementId, files }: Props) {
-  const [openingId, setOpeningId] = useState<number | null>(null);
+  const preview = useFilePreview();
 
   if (files.length === 0) return null;
 
-  async function open(file: AnnouncementFileItem) {
-    setOpeningId(file.id);
-    // Binubuksan agad ang tab para hindi ito harangin ng browser
-    const tab = window.open("about:blank", "_blank");
-    try {
-      const res = await api.get(`${base}/${announcementId}/files/${file.id}`, { responseType: "blob" });
-      const url = URL.createObjectURL(new Blob([res.data], { type: file.contentType }));
-      if (tab) tab.location.href = url;
-      else window.location.href = url;
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    } catch (err) {
-      tab?.close();
-      notify.error(getErrorMessage(err, "Couldn't open the file."));
-    } finally {
-      setOpeningId(null);
-    }
-  }
+  const previewFiles = files.map((f) => ({
+    name: f.name,
+    path: `${base}/${announcementId}/files/${f.id}`,
+    size: f.size,
+    contentType: f.contentType,
+  }));
 
   return (
     <ul className="mt-3 flex flex-col gap-2">
@@ -61,11 +48,12 @@ export function AnnouncementFileList({ base, announcementId, files }: Props) {
             <p className="truncate text-sm font-medium" title={f.name}>{f.name}</p>
             <p className="text-xs text-muted-foreground">{formatSize(f.size)}</p>
           </div>
-          <Button type="button" size="sm" variant="outline" disabled={openingId === f.id} onClick={() => void open(f)}>
-            <ExternalLink className="h-3.5 w-3.5" /> View
+          <Button type="button" size="sm" variant="outline" onClick={() => preview.show(previewFiles, files.indexOf(f))}>
+            <Eye className="h-3.5 w-3.5" /> View
           </Button>
         </li>
       ))}
+      {preview.element}
     </ul>
   );
 }

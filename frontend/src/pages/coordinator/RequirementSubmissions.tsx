@@ -21,7 +21,7 @@ import { postBulk } from "@/lib/bulk";
 import { BulkHoursDialog } from "@/components/tracking/BulkHoursDialog";
 import { formatFullDate, formatPeriod } from "@/lib/dates";
 import { getErrorMessage } from "@/lib/errors";
-import { openExternalLink, openProtectedFile } from "@/lib/files";
+import { useFilePreview } from "@/hooks/useFilePreview";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import type { TrackingStatus } from "@/types/tracking";
@@ -340,6 +340,7 @@ export default function RequirementSubmissions({
   const [searchParams] = useSearchParams();
 
   const evaluationRef = useRef<EvaluationReviewHandle>(null);
+  const preview = useFilePreview();
   const [tab, setTab] = useState<Tab>("work");
   const [reloadToken, setReloadToken] = useState(0);
   const [state, setState] = useState<LoadState | null>(null);
@@ -787,42 +788,24 @@ export default function RequirementSubmissions({
     }
   }
 
-  async function openFile(file: SubmissionFile) {
-    if (file.kind === "LINK") {
-      if (!file.url || !openExternalLink(file.url))
-        notify.error("That link can't be opened.");
-      return;
-    }
-
-    try {
-      await openProtectedFile(
-        `${API_BASE[kind]}/${requirementId}/submissions/${file.id}/file`,
-        file.name,
-      );
-    } catch (err) {
-      notify.error(
-        err instanceof Error ? err.message : "Couldn't open the file.",
-      );
-    }
+  // Bukas sa page ang mga file (FilePreview), hindi download; ang link ay sa bagong tab
+  function openFile(file: SubmissionFile, files: SubmissionFile[], title?: string) {
+    preview.show(files.map((f) => ({
+      name: f.name,
+      path: f.kind === "LINK" ? undefined : `${API_BASE[kind]}/${requirementId}/submissions/${f.id}/file`,
+      url: f.kind === "LINK" ? f.url : null,
+    })), files.indexOf(file), { title });
   }
 
-  async function openMaterial(material: MaterialItem) {
-    if (material.kind === "LINK") {
-      if (!material.url || !openExternalLink(material.url))
-        notify.error("That link can't be opened.");
-      return;
-    }
-
-    try {
-      await openProtectedFile(
-        `/coordinator/requirements/${requirementId}/materials/${material.id}/file`,
-        material.name,
-      );
-    } catch (err) {
-      notify.error(
-        err instanceof Error ? err.message : "Couldn't open the file.",
-      );
-    }
+  function openMaterial(material: MaterialItem) {
+    const list = data?.materials ?? [];
+    preview.show(list.map((m) => ({
+      name: m.name,
+      path: m.kind === "LINK" ? undefined : `/coordinator/requirements/${requirementId}/materials/${m.id}/file`,
+      url: m.kind === "LINK" ? m.url : null,
+      size: m.size,
+      contentType: m.contentType,
+    })), list.indexOf(material));
   }
 
   const activeTab: Tab = kind === "document" ? tab : "work";
@@ -942,7 +925,7 @@ export default function RequirementSubmissions({
                   url={m.url}
                   size={m.size}
                   contentType={m.contentType}
-                  onOpen={() => void openMaterial(m)}
+                  onOpen={() => openMaterial(m)}
                 />
               ))}
             </div>
@@ -1355,7 +1338,7 @@ export default function RequirementSubmissions({
                         kind={f.kind}
                         name={f.name}
                         url={f.url}
-                        onOpen={() => void openFile(f)}
+                        onOpen={() => openFile(f, selected.files, nameOf(selected))}
                       />
                     ))}
                   </div>
@@ -1424,6 +1407,7 @@ export default function RequirementSubmissions({
           onSubmit={(values) => savePair(pair.student, values)}
         />
       )}
+      {preview.element}
     </DashboardLayout>
   );
 }
