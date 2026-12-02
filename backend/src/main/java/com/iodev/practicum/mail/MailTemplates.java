@@ -92,6 +92,29 @@ public class MailTemplates {
                 "You're receiving this to keep your account safe.");
     }
 
+    /** Sa BAGONG address lang (ito ang verification email nito) */
+    public static MailContent confirmNewEmail(String college, String firstName, String url) {
+        String c = college(college);
+        return new MailContent(c, "Confirm your new email for the OJT System", "Confirm your new email",
+                List.of(greeting(firstName),
+                        "You asked to use this email for your " + c + " OJT System account. "
+                                + "Tap the button to confirm it. Until you do, your old email keeps working."),
+                "Confirm my new email", url,
+                "This link expires in 24 hours and works once. If you didn't ask for this, you can ignore this email.");
+    }
+
+    /** Sa LUMANG address (na-verify na), pagkatapos mapalitan */
+    public static MailContent emailChanged(String college, String firstName, String newEmailMasked, String whoToContact) {
+        String c = college(college);
+        return new MailContent(c, "Your OJT System email was changed", "Your email was changed",
+                List.of(greeting(firstName),
+                        "Your " + c + " OJT System account now uses " + newEmailMasked + ". "
+                                + "Use the new email the next time you log in.",
+                        "If this wasn't you, contact " + whoToContact + " right away."),
+                null, null,
+                "You're receiving this to keep your account safe.");
+    }
+
     private static String greeting(String firstName) {
         String n = firstName == null ? "" : firstName.trim();
         return n.isEmpty() ? "Hi," : "Hi " + n + ",";

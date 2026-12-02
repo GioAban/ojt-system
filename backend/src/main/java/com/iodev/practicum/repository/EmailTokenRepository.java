@@ -41,4 +41,10 @@ public interface EmailTokenRepository extends JpaRepository<EmailToken, Long> {
     @Modifying
     @Query("delete from EmailToken t where t.createdAt < :cutoff")
     int deleteCreatedBefore(@Param("cutoff") LocalDateTime cutoff);
+
+    /** Ang mga bukas pa (hindi nagamit) na link ng isang subject para sa isang layunin, pinakabago ang una */
+    @Query("select t from EmailToken t where t.subjectType = :type and t.subjectId = :id and t.purpose = :purpose "
+            + "and t.usedAt is null order by t.createdAt desc, t.id desc")
+    List<EmailToken> findOpen(@Param("type") String subjectType, @Param("id") Long subjectId,
+                              @Param("purpose") String purpose);
 }

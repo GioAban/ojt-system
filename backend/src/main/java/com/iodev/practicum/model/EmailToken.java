@@ -19,6 +19,8 @@ public class EmailToken {
 
     public static final String VERIFY_REGISTRATION = "VERIFY_REGISTRATION";
     public static final String PASSWORD_RESET = "PASSWORD_RESET";
+    /** Batch 11: bagong email ng student; ang "email" ng token ay ang BAGONG address */
+    public static final String CHANGE_EMAIL = "CHANGE_EMAIL";
 
     public static final String REGISTRATION = "REGISTRATION";
     public static final String STUDENT = "STUDENT";

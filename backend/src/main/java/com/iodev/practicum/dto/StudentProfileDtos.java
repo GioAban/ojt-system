@@ -13,7 +13,20 @@ public final class StudentProfileDtos {
             String companyName, String departmentName,
             BigDecimal renderedHours, BigDecimal trainingDuration,
             boolean mustChangePassword, boolean privacyAcknowledged,
-            boolean profileRequired, ProfileDetails details) {}
+            boolean profileRequired, ProfileDetails details,
+            /* Batch 11: naghihintay na bagong email (hindi pa nakukumpirma), at kung puwedeng magpalit */
+            String pendingEmail, boolean emailChangeAllowed) {}
+
+    /** PATCH /student/profile: ang mga field na puwedeng baguhin ng student (null = hindi babaguhin) */
+    public record ProfileUpdate(String firstname, String lastname, String middleInitial, String gender,
+                                String birthday, String year, String contact, String address,
+                                String parent, String guardian) {}
+
+    public record EmailChangeRequest(String email, String password) {}
+
+    public record EmailChangeSent(String sentTo) {}
+
+    public record EmailConfirmRequest(String token) {}
 
     /** Mga detalye para sa "Complete your profile" (ang unang 5 ay read-only doon) */
     public record ProfileDetails(
@@ -35,7 +48,8 @@ public final class StudentProfileDtos {
                            String instructions, String dueDate, String status, boolean hasWork,
                            boolean closed, boolean locked, String systemKey) {}
 
-    public record HomeResponse(String studentStatus, List<WorkCard> items) {}
+    /** semester: pangalan ng semester ng student (Batch 11: ipinapakita sa Home) */
+    public record HomeResponse(String studentStatus, List<WorkCard> items, String semester) {}
 
     /** Isang file o link sa loob ng isang gawain */
     public record SubmissionItem(Long id, String kind, String name, String url, Long sizeBytes) {}

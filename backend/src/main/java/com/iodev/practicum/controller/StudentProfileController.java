@@ -15,6 +15,13 @@ import com.iodev.practicum.dto.RegistrationDtos.CompleteProfileRequest;
 import com.iodev.practicum.service.ActionException;
 import com.iodev.practicum.service.FieldErrors;
 import com.iodev.practicum.service.StudentProfileService;
+import com.iodev.practicum.service.StudentEmailChangeService;
+import com.iodev.practicum.service.PreparedChange;
+import com.iodev.practicum.dto.StudentProfileDtos.EmailChangeRequest;
+import com.iodev.practicum.dto.StudentProfileDtos.EmailChangeSent;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import com.iodev.practicum.model.Company;
 import com.iodev.practicum.model.Coordinator;
 import com.iodev.practicum.model.Department;
@@ -60,6 +67,8 @@ public class StudentProfileController {
     @Autowired private PrivacySettings privacySettings;
     @Autowired private StudentProfileService studentProfiles;
     @Autowired private com.iodev.practicum.service.SkillService skillService;
+    @Autowired private StudentEmailChangeService emailChanges;
+    @Autowired private com.iodev.practicum.service.CoordinatorNotifier coordinatorNotifier;
 
     @GetMapping("/profile")
     @Transactional(readOnly = true)
@@ -67,12 +76,16 @@ public class StudentProfileController {
         Student s = current(authentication);
         if (s == null) return ResponseEntity.status(403).body("Student account not found.");
 
+        return ResponseEntity.ok(profileOf(s));
+    }
+
+    private Profile profileOf(Student s) {
         Coordinator coordinator = s.getCoordinator();
         String coordinatorName = coordinator == null || coordinator.getUser() == null
                 ? null : coordinator.getUser().getFullname();
 
         Department d = s.getDepartment();
-        return ResponseEntity.ok(new Profile(
+        return new Profile(
                 s.getId(), s.getStudentNumber(), s.getFirstname(), s.getLastname(), s.getEmail(),
                 s.getStatus(), s.getSemester() == null ? null : s.getSemester().getSemester(),
                 coordinatorName,
@@ -83,7 +96,98 @@ public class StudentProfileController {
                 !privacySettings.needsAcknowledgement(s.getPrivacyAckVersion()),
                 s.needsProfile(),
                 new ProfileDetails(s.getMiddleInitial(), s.getGender(), s.getYear(), s.getSubjectCode(),
-                        s.getContact(), s.getBirthday(), s.getAddress(), s.getParent(), s.getGuardian())));
+                        s.getContact(), s.getBirthday(), s.getAddress(), s.getParent(), s.getGuardian()),
+                emailChanges.pending(s), StudentEmailChangeService.allowed(s));
+    }
+
+    // ---------------------------------------------------------------------
+    // Batch 11: sariling pag-edit ng student (Profile)
+    // ---------------------------------------------------------------------
+
+    /** Mga field na puwedeng baguhin ng student. Ang iba (Student ID, course, email, status) ay hindi. */
+    private static final List<String> EDITABLE = List.of("firstname", "lastname", "middleInitial", "gender",
+            "birthday", "year", "contact", "address", "parent", "guardian");
+    /** Kailangang may laman (gaya ng Complete your profile at ng Students page) */
+    private static final Set<String> REQUIRED = Set.of("firstname", "lastname", "gender", "contact", "birthday",
+            "address", "parent");
+    /** Ginagamit sa mga report: may tahimik na abiso sa coordinator kapag binago */
+    private static final Set<String> IDENTITY = Set.of("firstname", "lastname", "middleInitial", "gender", "year");
+
+    /**
+     * Binabago ng student ang sariling impormasyon (anumang bahagi ng EDITABLE). Parehong pagsusuri ng Students page
+     * (StudentProfileService.check). 400 kasama ang error bawat field; ang ibang key (hal. studentNumber) ay 400.
+     */
+    @PatchMapping("/profile")
+    @Transactional
+    public ResponseEntity<?> updateProfile(@RequestBody(required = false) Map<String, Object> body,
+                                           Authentication authentication) {
+        Student s = current(authentication);
+        if (s == null) return ResponseEntity.status(403).body("Student account not found.");
+        if (s.needsProfile()) return ResponseEntity.status(409).body("Complete your profile first.");
+        if (body == null || body.isEmpty()) return ResponseEntity.badRequest().body("Nothing to save.");
+        for (String key : body.keySet()) {
+            if (!EDITABLE.contains(key)) {
+                return ResponseEntity.badRequest().body("That field can't be edited here: " + key + ".");
+            }
+        }
+
+        FieldErrors errors = new FieldErrors();
+        List<PreparedChange> changes = new ArrayList<>();
+        List<String> identity = new ArrayList<>();
+        for (String key : EDITABLE) {
+            if (!body.containsKey(key)) continue;
+            Object raw = body.get(key);
+            String value = raw == null ? "" : raw.toString();
+            if (REQUIRED.contains(key) && value.isBlank()) {
+                errors.add(key, StudentProfileService.labelOf(key) + " is required.");
+                continue;
+            }
+            try {
+                PreparedChange change = studentProfiles.check(s, key, value);
+                if (change.unchanged()) continue;
+                changes.add(change);
+                if (IDENTITY.contains(key)) {
+                    identity.add(change.label() + (change.oldValue().isEmpty() ? "" : " (was " + change.oldValue() + ")"));
+                }
+            } catch (ActionException e) {
+                errors.add(key, e.getMessage());
+            }
+        }
+        if (!errors.isEmpty()) return errors.toResponse();
+
+        changes.forEach(PreparedChange::run);
+        if (!identity.isEmpty() && s.getCoordinator() != null) {
+            String who = (s.getFirstname() + " " + s.getLastname()).trim();
+            coordinatorNotifier.quietToCoordinator(s.getCoordinator().getId(), "profile_update",
+                    who + " updated their profile",
+                    String.join(", ", identity) + ".", "/coordinator/students");
+        }
+        return ResponseEntity.ok(profileOf(s));
+    }
+
+    /** Pagpapalit ng email: link sa bagong address; hindi pa nagbabago hanggang makumpirma */
+    @PostMapping("/profile/email")
+    @Transactional
+    public ResponseEntity<?> requestEmailChange(@RequestBody(required = false) EmailChangeRequest body,
+                                                Authentication authentication) {
+        Student s = current(authentication);
+        if (s == null) return ResponseEntity.status(403).body("Student account not found.");
+        if (body == null) return ResponseEntity.badRequest().body("Enter your new email.");
+        try {
+            return ResponseEntity.accepted().body(new EmailChangeSent(
+                    emailChanges.request(s, body.email(), body.password())));
+        } catch (ActionException e) {
+            return e.toResponse();
+        }
+    }
+
+    @DeleteMapping("/profile/email")
+    @Transactional
+    public ResponseEntity<?> cancelEmailChange(Authentication authentication) {
+        Student s = current(authentication);
+        if (s == null) return ResponseEntity.status(403).body("Student account not found.");
+        emailChanges.cancel(s);
+        return ResponseEntity.ok(profileOf(s));
     }
 
     /**
@@ -154,7 +258,8 @@ public class StudentProfileController {
                     r.dueDate() == null ? null : r.dueDate().toInstant().toString(),
                     StudentWorkService.statusLabel(r.statusKey()), hasWork, r.closed(), r.locked(), r.systemKey()));
         }
-        return ResponseEntity.ok(new HomeResponse(status, cards));
+        return ResponseEntity.ok(new HomeResponse(status, cards,
+                s.getSemester() == null ? null : s.getSemester().getSemester()));
     }
 
     @GetMapping("/companies")
