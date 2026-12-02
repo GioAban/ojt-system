@@ -84,6 +84,8 @@ public class BulkController {
     @Autowired private DocumentRequirementAttachmentRepository attachmentRepository;
     @Autowired private DepartmentRepository departmentRepository;
     @Autowired private PlacementHistory placementHistory;
+    @Autowired private com.iodev.practicum.service.TrainingDatesService trainingDates;
+    @Autowired private com.iodev.practicum.service.DeploymentService deploymentService;
     @Autowired private MonthlyWeeklyReportRepository weeklyRepository;
     @Autowired private SignedWeeklyReportRepository signedWeeklyRepository;
     @Autowired private MonthlyDtrRepository dtrRepository;
@@ -451,11 +453,14 @@ public class BulkController {
                 continue;
             }
 
-            placementHistory.end(s, now, PlacementHistory.UNASSIGNED);
+            // Ang Completed ay hindi inaalis (ibalik muna sa Deployed), para walang Completed na walang company
+            if ("Completed".equalsIgnoreCase(s.getStatus() == null ? "" : s.getStatus().trim())) {
+                tally.skip("have completed the OJT");
+                continue;
+            }
 
-            s.setDepartment(null);
-            // Wala nang company: bumalik sa Approved
-            if ("Deployed".equalsIgnoreCase(s.getStatus())) s.setStatus("Approved");
+            // Iisang tuntunin: sarado ang panahon sa kasaysayan, Deployed → Approved
+            deploymentService.unplace(s, now, null);
             tally.ok();
         }
 
@@ -521,7 +526,8 @@ public class BulkController {
                 continue;
             }
 
-            s.setStatus("Deployed");
+            // Walang company (hal. inalis noon): Approved, para walang Deployed na walang company
+            s.setStatus(s.getDepartment() == null ? "Approved" : "Deployed");
             s.setCompletedDate(null);
             s.setHiredDate(null);
             s.setJobRelatedToCourse(null);
@@ -854,31 +860,26 @@ public class BulkController {
     public ResponseEntity<?> startDate(@RequestBody BulkStartDateRequest request, Authentication authentication) {
         if (request == null) return bad("Request body is required.");
 
-        String raw = request.startDate() == null ? "" : request.startDate().trim();
-        String stored = null;
-
-        if (!raw.isEmpty()) {
-            try {
-                LocalDate date = LocalDate.parse(raw);
-                if (date.getYear() < 2000 || date.getYear() > 2100) {
-                    return bad("Please enter a year between 2000 and 2100.");
-                }
-                stored = date.toString();
-            } catch (DateTimeParseException e) {
-                return bad("Date must look like 2026-02-10.");
-            }
+        // Sinusuri muna ang petsa (pareho ang mensahe para sa lahat)
+        try {
+            com.iodev.practicum.service.TrainingDatesService.parse(request.startDate());
+        } catch (com.iodev.practicum.service.ActionException e) {
+            return bad(e.getMessage());
         }
 
         Scope scope = scope(request.studentIds(), authentication);
         if (scope.error() != null) return scope.error();
 
+        // Iisang tuntunin sa lahat ng nagtatakda ng petsa ng training (end >= start, kasaysayan, talaan)
         Tally tally = new Tally(scope.foreign());
         for (Student s : scope.students()) {
-            s.setStartTrainingDate(stored);
-            tally.ok();
+            try {
+                trainingDates.checkStart(scope.coordinator(), s, request.startDate(), null).run();
+                tally.ok();
+            } catch (com.iodev.practicum.service.ActionException e) {
+                tally.skip("have an end of training before that date");
+            }
         }
-
-        studentRepository.saveAll(scope.students());
         return ResponseEntity.ok(tally.done());
     }
 }

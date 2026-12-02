@@ -32,6 +32,9 @@ import java.util.Map;
 @RequestMapping("/api/coordinator/tracking/dtr")
 public class DtrTrackingController {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.iodev.practicum.service.TrainingDatesService trainingDates;
+
     private static final List<String> MONTHS = List.of(
             "January", "February", "March", "April", "May", "June",
             "July", "August", "September", "October", "November", "December");
@@ -217,21 +220,6 @@ public class DtrTrackingController {
             return ResponseEntity.badRequest().body("Student is required.");
         }
 
-        String raw = request.startDate() == null ? "" : request.startDate().trim();
-        String stored = null;
-
-        if (!raw.isEmpty()) {
-            try {
-                LocalDate date = LocalDate.parse(raw);
-                if (date.getYear() < 2000 || date.getYear() > 2100) {
-                    return ResponseEntity.badRequest().body("Please enter a year between 2000 and 2100.");
-                }
-                stored = date.toString();
-            } catch (DateTimeParseException e) {
-                return ResponseEntity.badRequest().body("Date must look like 2026-02-10.");
-            }
-        }
-
         Coordinator coordinator = coordinatorRepository.findByUserEmail(authentication.getName()).orElse(null);
         if (coordinator == null) {
             return ResponseEntity.status(403).body("Coordinator profile not found.");
@@ -245,9 +233,14 @@ public class DtrTrackingController {
             return ResponseEntity.status(403).body("You can only update your own students.");
         }
 
-        student.setStartTrainingDate(stored);
-        studentRepository.save(student);
+        // Iisang tuntunin sa lahat ng nagtatakda ng petsa ng training (end >= start, kasaysayan, talaan)
+        try {
+            trainingDates.checkStart(coordinator, student, request.startDate(), null).run();
+        } catch (com.iodev.practicum.service.ActionException e) {
+            return ResponseEntity.status(e.getStatus()).body(e.getMessage());
+        }
 
+        String stored = student.getStartTrainingDate();
         String shown = stored != null ? stored : student.getDeployedDate();
         return ResponseEntity.ok(new DtrStartDateResult(shown));
     }

@@ -2,6 +2,8 @@ package com.iodev.practicum.controller;
 
 import com.iodev.practicum.service.ActionException;
 import com.iodev.practicum.service.CompanyInfoService;
+import com.iodev.practicum.service.CompanyInfoListService;
+import com.iodev.practicum.service.CompanyInfoExportService;
 import com.iodev.practicum.service.PreparedChange;
 import com.iodev.practicum.service.SupervisorResolver;
 import com.iodev.practicum.dto.CompanyInfoDtos.CompanyInfoEdit;
@@ -12,7 +14,6 @@ import com.iodev.practicum.model.Company;
 import com.iodev.practicum.model.Coordinator;
 import com.iodev.practicum.model.Department;
 import com.iodev.practicum.model.Student;
-import com.iodev.practicum.repository.CompanyInfoRepository;
 import com.iodev.practicum.repository.CompanyRepository;
 import com.iodev.practicum.repository.CoordinatorRepository;
 import com.iodev.practicum.repository.DepartmentRepository;
@@ -32,11 +33,15 @@ public class CompanyInfoController {
 
 
     @Autowired private CoordinatorRepository coordinatorRepository;
-    @Autowired private CompanyInfoRepository companyInfoRepository;
     @Autowired private CompanyRepository companyRepository;
     @Autowired private DepartmentRepository departmentRepository;
     @Autowired private StudentRepository studentRepository;
     @Autowired private CompanyInfoService companyInfoService;
+    @Autowired private com.iodev.practicum.repository.DeploymentQueries deploymentQueries;
+    @Autowired private CompanyInfoListService listService;
+    @Autowired private CompanyInfoExportService exportService;
+    @Autowired private com.iodev.practicum.repository.SemesterRepository semesterRepository;
+    @Autowired private com.iodev.practicum.service.TrainingDatesService trainingDates;
 
     // ---------------------------------------------------------------------
     // Listahan
@@ -49,7 +54,8 @@ public class CompanyInfoController {
         if (coordinator == null) return noProfile();
 
         List<CompanyInfoRow> rows = new ArrayList<>();
-        for (Student s : companyInfoRepository.findPlaced(coordinator.getId(), semesterId)) {
+        // Iisang pinagkukunan (Batch 11): hindi na kasama ang naka-archive na student
+        for (Student s : deploymentQueries.placed(coordinator.getId(), semesterId)) {
             Department d = s.getDepartment();
             Company c = d.getCompany();
 
@@ -64,6 +70,87 @@ public class CompanyInfoController {
         }
 
         return ResponseEntity.ok(new CompanyInfoResponse(semesterId, rows));
+    }
+
+    /**
+     * Company information (Companies tab): may pagsasala, ayos at pahina sa server. Ang listahan ay ang mga
+     * student sa kasalukuyan nilang company (DeploymentQueries), kaya pareho ang bilang sa Companies at Analytics.
+     */
+    @GetMapping("/page")
+    @Transactional(readOnly = true)
+    public ResponseEntity<?> page(@RequestParam Long semesterId,
+                                  @RequestParam(required = false) String q,
+                                  @RequestParam(required = false) Long companyId,
+                                  @RequestParam(required = false) Long departmentId,
+                                  @RequestParam(required = false) String section,
+                                  @RequestParam(required = false) String status,
+                                  @RequestParam(required = false) String sort,
+                                  @RequestParam(required = false) String dir,
+                                  @RequestParam(defaultValue = "0") int page,
+                                  @RequestParam(defaultValue = "10") int size,
+                                  Authentication authentication) {
+        Coordinator coordinator = current(authentication);
+        if (coordinator == null) return noProfile();
+        ResponseEntity<?> denied = checkFilters(coordinator, companyId, departmentId);
+        if (denied != null) return denied;
+        return ResponseEntity.ok(listService.page(coordinator.getId(), semesterId,
+                new CompanyInfoListService.Filter(q, companyId, departmentId, section, status, sort, dir), page, size));
+    }
+
+    /** Excel ng Company information: ang mga column na nakikita, sa parehong ayos at pagsasala */
+    @GetMapping("/export.xlsx")
+    @Transactional(readOnly = true)
+    public ResponseEntity<?> export(@RequestParam Long semesterId,
+                                    @RequestParam(required = false) String q,
+                                    @RequestParam(required = false) Long companyId,
+                                    @RequestParam(required = false) Long departmentId,
+                                    @RequestParam(required = false) String section,
+                                    @RequestParam(required = false) String status,
+                                    @RequestParam(required = false) String sort,
+                                    @RequestParam(required = false) String dir,
+                                    @RequestParam(required = false) String columns,
+                                    Authentication authentication) {
+        Coordinator coordinator = current(authentication);
+        if (coordinator == null) return noProfile();
+        ResponseEntity<?> denied = checkFilters(coordinator, companyId, departmentId);
+        if (denied != null) return denied;
+
+        List<CompanyInfoListService.Row> rows = listService.rows(coordinator.getId(), semesterId,
+                new CompanyInfoListService.Filter(q, companyId, departmentId, section, status, sort, dir));
+        String semester = semesterRepository.findById(semesterId).map(com.iodev.practicum.model.Semester::getSemester)
+                .orElse("");
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        try {
+            exportService.write(rows, CompanyInfoExportService.columns(columns),
+                    "Company information · " + semester + " · " + java.time.LocalDate.now(), bytes);
+        } catch (java.io.IOException e) {
+            return ResponseEntity.status(500).body("Couldn't create the Excel file.");
+        }
+        String filename = ("Company information - " + semester).replaceAll("[\\\\/:*?\"<>|]+", " ").trim() + ".xlsx";
+        return ResponseEntity.ok()
+                .contentType(org.springframework.http.MediaType.parseMediaType(
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
+                        org.springframework.http.ContentDisposition.attachment()
+                                .filename(filename, java.nio.charset.StandardCharsets.UTF_8).build().toString())
+                .body(bytes.toByteArray());
+    }
+
+    /** Ang company/department sa filter ay dapat sa coordinator na ito */
+    private ResponseEntity<?> checkFilters(Coordinator coordinator, Long companyId, Long departmentId) {
+        if (companyId != null) {
+            Company c = companyRepository.findById(companyId).orElse(null);
+            if (c == null || !c.getCoordinator().getId().equals(coordinator.getId())) {
+                return ResponseEntity.status(403).body("You can only filter by your own companies.");
+            }
+        }
+        if (departmentId != null) {
+            Department d = departmentRepository.findById(departmentId).orElse(null);
+            if (d == null || !d.getCompany().getCoordinator().getId().equals(coordinator.getId())) {
+                return ResponseEntity.status(403).body("You can only filter by your own departments.");
+            }
+        }
+        return null;
     }
 
     // ---------------------------------------------------------------------
@@ -173,7 +260,7 @@ public class CompanyInfoController {
         }
 
         try {
-            companyInfoService.checkStartDate(student, request == null ? null : request.value()).run();
+            trainingDates.checkStart(coordinator, student, request == null ? null : request.value(), null).run();
         } catch (ActionException e) {
             return e.toResponse();
         }

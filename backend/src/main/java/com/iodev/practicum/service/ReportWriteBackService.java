@@ -46,6 +46,8 @@ import java.util.Set;
 @Service
 public class ReportWriteBackService {
 
+    @Autowired private TrainingDatesService trainingDates;
+
     private static final String STUDENT = "student";
     private static final String DEPARTMENT = "department";
     private static final String COMPANY = "company";
@@ -175,7 +177,7 @@ public class ReportWriteBackService {
                 case "startDate" -> {
                     String old = nz(s.getStartTrainingDate());
                     if (stale(c, old)) yield changed(c, who, "Start of training", old, value, 1);
-                    yield ok(c, who, companyInfoService.checkStartDate(s, value));
+                    yield ok(c, who, trainingDates.checkStart(coordinator, s, value, null));
                 }
                 case "completedDate" -> {
                     String old = nz(s.getCompletedDate());

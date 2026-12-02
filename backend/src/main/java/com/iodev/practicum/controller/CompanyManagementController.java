@@ -41,6 +41,8 @@ import com.iodev.practicum.service.SupervisorResolver;
 @RequestMapping("/api/coordinator/companies")
 public class CompanyManagementController {
 
+    @Autowired private com.iodev.practicum.repository.DeploymentQueries deploymentQueries;
+
 
     @Autowired
     private CoordinatorRepository coordinatorRepository;
@@ -82,6 +84,9 @@ public class CompanyManagementController {
                 : departmentRepository.findAllByCompanyIds(companies.stream().map(Company::getId).toList());
 
         Map<Long, Long> filled = filledCounts(departments);
+        // Iisang kahulugan ng "deployed" (Companies, Company information, Analytics, Dashboard)
+        Map<Long, Long> deployedByDepartment = deploymentQueries.deployedByDepartment(coordinator.getId(), semesterId);
+        Map<Long, Long> deployedByCompany = deploymentQueries.deployedByCompany(coordinator.getId(), semesterId);
         Map<Long, List<Department>> byCompany =
                 departments.stream().collect(Collectors.groupingBy(d -> d.getCompany().getId()));
 
@@ -101,7 +106,8 @@ public class CompanyManagementController {
                     .map(d -> toItem(
                             d,
                             filled.getOrDefault(d.getId(), 0L),
-                            moaFiles.getOrDefault(d.getId(), List.of())))
+                            moaFiles.getOrDefault(d.getId(), List.of()),
+                            deployedByDepartment.getOrDefault(d.getId(), 0L)))
                     .toList();
 
             long placed = deptItems.stream().mapToLong(DepartmentItem::filled).sum();
@@ -120,7 +126,8 @@ public class CompanyManagementController {
                     c.getImsupCompEvidIdentity(), c.getImsupCompEvidIdentityNo(),
                     Boolean.TRUE.equals(c.getIsArchived()), placed, slots, deptItems,
                     skillsOf.getOrDefault(c.getId(), List.of()),
-                    CompanyNatures.isOther(nature) ? CompanyNatures.cleanOther(c.getNatureOther()) : null));
+                    CompanyNatures.isOther(nature) ? CompanyNatures.cleanOther(c.getNatureOther()) : null,
+                    deployedByCompany.getOrDefault(c.getId(), 0L)));
         }
 
         List<NatureItem> natures = natureRepository.findAll(Sort.by("name")).stream()
@@ -422,6 +429,10 @@ public class CompanyManagementController {
     }
 
     private DepartmentItem toItem(Department d, long filled, List<MoaFileItem> files) {
+        return toItem(d, filled, files, 0L);
+    }
+
+    private DepartmentItem toItem(Department d, long filled, List<MoaFileItem> files, long deployed) {
         String status = d.getStatus() == null || d.getStatus().isBlank()
                 ? "PENDING"
                 : d.getStatus().trim().toUpperCase();
@@ -433,7 +444,7 @@ public class CompanyManagementController {
                 SupervisorResolver.cleanOrNull(d.getSupervisorContactNumber()),
                 SupervisorResolver.cleanOrNull(d.getSupervisorEmail()),
                 status, d.getMoaStart(), d.getMoaExpiration(),
-                Boolean.TRUE.equals(d.getIsArchived()), files);
+                Boolean.TRUE.equals(d.getIsArchived()), files, deployed);
     }
 
     private LocalDate parseDate(String raw, String label) {

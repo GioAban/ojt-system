@@ -21,7 +21,9 @@ public final class CompanyManagementDtos {
             String supervisorFullname, String supervisorPosition,
             String supervisorContactNumber, String supervisorEmail,
             String status, String moaStart, String moaExpiration, boolean archived,
-            List<MoaFileItem> moaFiles) {}
+            List<MoaFileItem> moaFiles,
+            /* Batch 11: Deployed + Completed ngayon (DeploymentQueries) */
+            long deployed) {}
 
     public record CompanyItem(
             Long id, String name, String address, String location, String contactNumber,
@@ -30,7 +32,9 @@ public final class CompanyManagementDtos {
             String supervisorContactNumber, String supervisorEmail, String idType, String idNumber,
             boolean archived, long placed, int slots, List<DepartmentItem> departments, List<String> skills,
             /* Paliwanag ng "Other" (para sa Edit). Ang "nature" ay ang ipinapakita: ang paliwanag kapag Other. */
-            String natureOther) {}
+            String natureOther,
+            /* Batch 11: Deployed + Completed ngayon (iisang kahulugan sa Company information at Analytics) */
+            long deployed) {}
 
     public record NatureItem(Long id, String name) {}
 
@@ -61,4 +65,29 @@ public final class CompanyManagementDtos {
             String moaStart, String moaExpiration) {}
 
     public record ApprovalRequest(String status) {}
+
+    // ---------------------------------------------------------------------
+    // Batch 11: Deployed students ng isang company
+    // ---------------------------------------------------------------------
+
+    /** Isang student sa company. startDate/endDate = petsa ng training; deployedAt = petsa at oras ng deploy */
+    public record DeploymentRow(Long studentId, String studentNumber, String name, String section,
+                                Long departmentId, String departmentName, String status,
+                                String deployedAt, String startDate, String endDate) {}
+
+    public record DeploymentDepartment(Long id, String name, int slots, long filled) {}
+
+    /** deployed = Deployed + Completed; assigned = may company pero hindi pa deployed (Approved) */
+    public record CompanyDeployments(Long companyId, String companyName, List<DeploymentDepartment> departments,
+                                     List<DeploymentRow> deployed, List<DeploymentRow> assigned) {}
+
+    /** Puwedeng i-deploy: Approved na walang company, o (transfer) Deployed sa ibang company */
+    public record DeployableStudent(Long studentId, String studentNumber, String name, String section,
+                                    String status, String currentCompany) {}
+
+    public record DeployRequest(Long studentId, Long departmentId, String deployedAt, String startDate, String reason) {}
+
+    public record RemoveRequest(String reason) {}
+
+    public record RemoveResult(String status) {}
 }

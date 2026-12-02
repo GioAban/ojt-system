@@ -72,7 +72,28 @@ public class CoordinatorStudentController {
     private PlacementHistory placementHistory;
 
     @Autowired
+    private com.iodev.practicum.service.TrainingDatesService trainingDates;
+
+    @Autowired
+    private com.iodev.practicum.service.DeploymentService deploymentService;
+
+    @Autowired
     private com.iodev.practicum.service.CompanyHistoryService companyHistory;
+
+    @Autowired
+    private com.iodev.practicum.service.StudentComplianceService complianceService;
+
+    /** Buod ng nagawa ng student (requirements, hours, weekly, evaluation); sariling student lang */
+    @GetMapping("/{studentId}/compliance")
+    @Transactional(readOnly = true)
+    public ResponseEntity<?> compliance(@PathVariable Long studentId, Authentication authentication) {
+        Coordinator coordinator = currentCoordinator(authentication);
+        if (coordinator == null) return ResponseEntity.status(403).body("Coordinator profile not found.");
+        Student student = studentRepository.findById(studentId).orElse(null);
+        if (student == null) return ResponseEntity.notFound().build();
+        if (!owns(coordinator, student)) return ResponseEntity.status(403).body("You can only view your own students.");
+        return ResponseEntity.ok(complianceService.of(student));
+    }
 
     /** Kasaysayan ng company ng student (hindi binubura ang luma); sariling student lang */
     @GetMapping("/{studentId}/company-history")
@@ -206,10 +227,13 @@ public class CoordinatorStudentController {
             return ResponseEntity.ok(new AssignmentResultResponse(null, null, null));
         }
 
-        placementHistory.end(student, new Timestamp(System.currentTimeMillis()), PlacementHistory.UNASSIGNED);
-
-        student.setDepartment(null);
-        studentRepository.save(student);
+        // Iisang tuntunin (Batch 11): sarado ang panahon sa kasaysayan at bumabalik sa Approved, kaya walang
+        // Deployed na walang company. Hindi puwede sa Completed.
+        try {
+            deploymentService.remove(coordinator, student, null, null);
+        } catch (ActionException e) {
+            return e.toResponse();
+        }
 
         return ResponseEntity.ok(new AssignmentResultResponse(null, null, null));
     }
@@ -397,7 +421,8 @@ public class CoordinatorStudentController {
             return ResponseEntity.badRequest().body("This student isn't marked as completed.");
         }
 
-        student.setStatus("Deployed");
+        // Walang company (hal. inalis noon): Approved, para walang Deployed na walang company
+        student.setStatus(student.getDepartment() == null ? "Approved" : "Deployed");
         student.setCompletedDate(null);
         student.setHiredDate(null);
         student.setJobRelatedToCourse(null);
@@ -408,7 +433,7 @@ public class CoordinatorStudentController {
         placementHistory.reopen(student);
 
         Map<String, Object> result = new HashMap<>();
-        result.put("status", "Deployed");
+        result.put("status", student.getStatus());
         result.put("completedDate", null);
         return ResponseEntity.ok(result);
     }
@@ -419,7 +444,7 @@ public class CoordinatorStudentController {
 
     public record DeploymentRequest(String deployedAt) {}
 
-    public record TrainingPeriodRequest(String from, String to) {}
+    public record TrainingPeriodRequest(String from, String to, String reason) {}
 
     @PatchMapping("/{studentId}/deployment")
     @Transactional
@@ -457,16 +482,12 @@ public class CoordinatorStudentController {
         if (!owns(coordinator, student)) return ResponseEntity.status(403).body("You can only manage your own students.");
         if (body == null) return ResponseEntity.badRequest().body("Request body is required.");
 
-        LocalDate to;
+        // Iisang tuntunin sa lahat ng nagtatakda ng petsa ng training (end >= start, kasaysayan, talaan)
         try {
-            to = TrainingPeriod.parseOptional(body.to());
-            // "from" ay ang dating start_training_date (iisang tuntunin sa DTR panel at company info)
-            companyInfoService.checkStartDate(student, body.from()).run();
+            trainingDates.checkPeriod(coordinator, student, body.from(), body.to(), body.reason()).run();
         } catch (ActionException e) {
             return ResponseEntity.status(e.getStatus()).body(e.getMessage());
         }
-        student.setEndTrainingDate(to);
-        studentRepository.save(student);
         Map<String, Object> out = new HashMap<>();
         out.put("from", TrainingPeriod.from(student));
         out.put("to", TrainingPeriod.to(student));

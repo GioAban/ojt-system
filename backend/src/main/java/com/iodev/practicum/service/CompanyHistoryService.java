@@ -22,7 +22,13 @@ public class CompanyHistoryService {
     /** Isang panahon sa isang company/department */
     public record Period(Long id, String company, String department, LocalDateTime startedAt, boolean startEstimated,
                          LocalDateTime endedAt, String endReason, String reason, String changedBy, String source,
-                         long dtrs, long weeklyReports, long evaluations) {}
+                         long dtrs, long weeklyReports, long evaluations,
+                         /* Batch 11: dahilan ng pag-alis, petsa ng training sa panahong ito, mga binagong petsa */
+                         String endNote, String trainingStart, String trainingEnd, List<DateChange> dateChanges) {}
+
+    /** Isang pagbabago ng petsa ng training (placement_date_changes) */
+    public record DateChange(String field, String oldValue, String newValue, String changedBy, String reason,
+                             LocalDateTime at) {}
 
     @PersistenceContext private EntityManager em;
 
@@ -31,7 +37,8 @@ public class CompanyHistoryService {
     public List<Period> history(Long studentId) {
         List<Object[]> rows = em.createNativeQuery("SELECT h.id, COALESCE(h.company_name, c.name), "
                         + "COALESCE(h.department_name, d.name), h.started_at, COALESCE(h.start_estimated, 0), h.ended_at, "
-                        + "h.end_reason, h.reason, u.fullname, h.source FROM student_department_history h "
+                        + "h.end_reason, h.reason, u.fullname, h.source, h.end_note, h.training_start, h.training_end "
+                        + "FROM student_department_history h "
                         + "LEFT JOIN departments d ON d.id = h.department_id LEFT JOIN companies c ON c.id = d.company_id "
                         + "LEFT JOIN users u ON u.id = h.changed_by_user_id WHERE h.student_id = :s "
                         + "ORDER BY h.started_at DESC, h.id DESC")
@@ -43,13 +50,26 @@ public class CompanyHistoryService {
         List<LocalDateTime> evalDates = dates("SELECT se.created_at FROM signed_evaluations se WHERE se.student_id = :s",
                 studentId);
 
+        // Mga binagong petsa ng training, nakapangkat ayon sa panahon (history_id)
+        java.util.Map<Long, List<DateChange>> changes = new java.util.HashMap<>();
+        for (Object[] c : (List<Object[]>) em.createNativeQuery("SELECT p.history_id, p.field, p.old_value, p.new_value, "
+                        + "u.fullname, p.reason, p.created_at FROM placement_date_changes p "
+                        + "LEFT JOIN users u ON u.id = p.changed_by_user_id WHERE p.student_id = :s ORDER BY p.id DESC")
+                .setParameter("s", studentId).getResultList()) {
+            if (c[0] == null) continue;
+            changes.computeIfAbsent(((Number) c[0]).longValue(), k -> new ArrayList<>())
+                    .add(new DateChange(str(c[1]), str(c[2]), str(c[3]), str(c[4]), str(c[5]), time(c[6])));
+        }
+
         List<Period> out = new ArrayList<>();
         for (Object[] r : rows) {
             LocalDateTime start = time(r[3]), end = time(r[5]);
-            out.add(new Period(((Number) r[0]).longValue(), str(r[1]), str(r[2]), start,
+            long id = ((Number) r[0]).longValue();
+            out.add(new Period(id, str(r[1]), str(r[2]), start,
                     r[4] instanceof Number n ? n.intValue() != 0 : Boolean.TRUE.equals(r[4]), end, str(r[6]), str(r[7]),
                     str(r[8]), str(r[9]), within(dtrDates, start, end), within(weekDates, start, end),
-                    within(evalDates, start, end)));
+                    within(evalDates, start, end), str(r[10]), day(r[11]), day(r[12]),
+                    changes.getOrDefault(id, List.of())));
         }
         return out;
     }
@@ -68,7 +88,7 @@ public class CompanyHistoryService {
             out.computeIfAbsent(((Number) r[0]).longValue(), k -> new ArrayList<>()).add(new Period(
                     ((Number) r[1]).longValue(), str(r[2]), str(r[3]), time(r[4]),
                     r[5] instanceof Number n ? n.intValue() != 0 : Boolean.TRUE.equals(r[5]), time(r[6]),
-                    null, null, null, null, 0, 0, 0));
+                    null, null, null, null, 0, 0, 0, null, null, null, List.of()));
         }
         return out;
     }
@@ -108,6 +128,12 @@ public class CompanyHistoryService {
         } catch (RuntimeException e) {
             return null;
         }
+    }
+
+    /** Petsa lang ("2026-02-10") o null */
+    private static String day(Object o) {
+        LocalDateTime t = time(o);
+        return t == null ? null : t.toLocalDate().toString();
     }
 
     private static String str(Object o) {

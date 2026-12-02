@@ -57,6 +57,19 @@ public class StudentDepartmentHistory {
     @Column(name = "start_estimated", nullable = false, columnDefinition = "TINYINT(1) NOT NULL DEFAULT 0")
     private Boolean startEstimated = false;
 
+    // Batch 11
+
+    /** Opsyonal na dahilan kapag inalis ang student sa company */
+    @Column(name = "end_note", length = 300)
+    private String endNote;
+
+    /** Petsa ng simula at katapusan ng training sa panahong ito (kopya ng nasa student habang ito ang kasalukuyan) */
+    @Column(name = "training_start")
+    private java.time.LocalDate trainingStart;
+
+    @Column(name = "training_end")
+    private java.time.LocalDate trainingEnd;
+
     @org.hibernate.annotations.CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private Timestamp createdAt;
@@ -106,4 +119,11 @@ public class StudentDepartmentHistory {
 
     public Timestamp getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Timestamp updatedAt) { this.updatedAt = updatedAt; }
+
+    public String getEndNote() { return endNote; }
+    public void setEndNote(String v) { this.endNote = v; }
+    public java.time.LocalDate getTrainingStart() { return trainingStart; }
+    public void setTrainingStart(java.time.LocalDate v) { this.trainingStart = v; }
+    public java.time.LocalDate getTrainingEnd() { return trainingEnd; }
+    public void setTrainingEnd(java.time.LocalDate v) { this.trainingEnd = v; }
 }

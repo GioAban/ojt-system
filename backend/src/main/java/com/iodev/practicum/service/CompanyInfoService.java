@@ -146,33 +146,6 @@ public class CompanyInfoService {
     // Student: date started
     // ---------------------------------------------------------------------
 
-    public PreparedChange checkStartDate(Student student, String raw) {
-        String trimmed = raw == null ? "" : raw.trim();
-        String stored = null;
-
-        if (!trimmed.isEmpty()) {
-            try {
-                LocalDate date = LocalDate.parse(trimmed);
-                if (date.getYear() < 2000 || date.getYear() > 2100) {
-                    throw ActionException.bad("Please enter a year between 2000 and 2100.");
-                }
-                stored = date.toString();
-            } catch (DateTimeParseException e) {
-                throw ActionException.bad("Date must look like 2026-02-10.");
-            }
-        }
-
-        String old = student.getStartTrainingDate() == null ? "" : student.getStartTrainingDate().trim();
-        String next = stored;
-        if (old.equals(next == null ? "" : next)) {
-            return new PreparedChange("Start of training", old, old, 1, null);
-        }
-        return new PreparedChange("Start of training", old, next == null ? "" : next, 1, () -> {
-            student.setStartTrainingDate(next);
-            studentRepository.save(student);
-        });
-    }
-
     /** Ang petsang ipinapakita: start date, o ang deployed date kapag wala */
     public static String startDate(Student s) {
         String raw = s.getStartTrainingDate() != null && !s.getStartTrainingDate().isBlank()

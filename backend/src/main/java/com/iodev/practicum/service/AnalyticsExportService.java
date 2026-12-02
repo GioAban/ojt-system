@@ -5,6 +5,8 @@ import com.iodev.practicum.dto.AnalyticsDtos.Overview;
 import com.iodev.practicum.dto.AnalyticsDtos.TrendRow;
 import com.iodev.practicum.service.AnalyticsService.Scope;
 import com.iodev.practicum.service.CompanyHistoryService.Period;
+import com.iodev.practicum.service.excel.XlsxSheets.Styles;
+import com.iodev.practicum.service.excel.XlsxSheets.Table;
 import com.iodev.practicum.util.SchoolYears;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -31,6 +33,9 @@ import java.util.*;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
+
+import static com.iodev.practicum.service.excel.XlsxSheets.cell;
+import static com.iodev.practicum.service.excel.XlsxSheets.put;
 
 /**
  * Excel ng Analytics na may RAW na rows (hindi lang ang mga bilang ng chart), at ang "Backup my data" na ZIP.
@@ -547,98 +552,4 @@ public class AnalyticsExportService {
         return r + 1;
     }
 
-    private static void cell(Row row, int i, String text, CellStyle style) {
-        Cell c = row.createCell(i);
-        c.setCellValue(text);
-        if (style != null) c.setCellStyle(style);
-    }
-
-    /** Totoong uri ng cell: numero, petsa (may format), o text */
-    static int put(Row row, int i, Object v, Styles st) {
-        if (v == null) return 0;
-        Cell c = row.createCell(i);
-        if (v instanceof Number n) {
-            c.setCellValue(n.doubleValue());
-            return String.valueOf(n).length();
-        }
-        if (v instanceof java.sql.Timestamp ts) v = ts.toLocalDateTime();
-        if (v instanceof java.sql.Date d) v = d.toLocalDate();
-        if (v instanceof LocalDateTime dt) {
-            if (dt.toLocalTime().equals(java.time.LocalTime.MIDNIGHT)) {
-                c.setCellValue(dt.toLocalDate());
-                c.setCellStyle(st.date);
-                return 10;
-            }
-            c.setCellValue(dt);
-            c.setCellStyle(st.dateTime);
-            return 16;
-        }
-        if (v instanceof LocalDate d) {
-            c.setCellValue(d);
-            c.setCellStyle(st.date);
-            return 10;
-        }
-        String s = v.toString();
-        if (s.length() > 32000) s = s.substring(0, 32000);
-        c.setCellValue(s);
-        return s.length();
-    }
-
-    static final class Styles {
-        final CellStyle header, bold, date, dateTime, wrap;
-
-        Styles(Workbook wb) {
-            Font b = wb.createFont();
-            b.setBold(true);
-            header = wb.createCellStyle();
-            header.setFont(b);
-            header.setFillForegroundColor(IndexedColors.GREY_25_PERCENT.getIndex());
-            header.setFillPattern(FillPatternType.SOLID_FOREGROUND);
-            header.setBorderBottom(BorderStyle.THIN);
-            bold = wb.createCellStyle();
-            bold.setFont(b);
-            CreationHelper h = wb.getCreationHelper();
-            date = wb.createCellStyle();
-            date.setDataFormat(h.createDataFormat().getFormat("yyyy-mm-dd"));
-            dateTime = wb.createCellStyle();
-            dateTime.setDataFormat(h.createDataFormat().getFormat("yyyy-mm-dd hh:mm"));
-            wrap = wb.createCellStyle();
-            wrap.setWrapText(false);
-        }
-    }
-
-    /** Isang sheet: header na bold at naka-freeze, AutoFilter, at lapad ng column ayon sa header at laman */
-    static final class Table {
-        private final SXSSFSheet sheet;
-        private final Styles st;
-        private final int[] widths;
-        private int row = 1;
-
-        Table(SXSSFWorkbook wb, Styles st, String name, String... headers) {
-            this.sheet = wb.createSheet(name);
-            this.st = st;
-            this.widths = new int[headers.length];
-            Row h = sheet.createRow(0);
-            for (int i = 0; i < headers.length; i++) {
-                cell(h, i, headers[i], st.header);
-                widths[i] = headers[i].length() + 2;
-            }
-            sheet.createFreezePane(0, 1);
-        }
-
-        void add(Object... values) {
-            Row r = sheet.createRow(row++);
-            for (int i = 0; i < values.length && i < widths.length; i++) {
-                int len = put(r, i, values[i], st);
-                if (row <= 200) widths[i] = Math.max(widths[i], len + 2);
-            }
-        }
-
-        /** Ibinabalik ang bilang ng rows (walang header) */
-        int finish() {
-            for (int i = 0; i < widths.length; i++) sheet.setColumnWidth(i, Math.min(60, Math.max(10, widths[i])) * 256);
-            sheet.setAutoFilter(new CellRangeAddress(0, Math.max(0, row - 1), 0, widths.length - 1));
-            return row - 1;
-        }
-    }
 }
