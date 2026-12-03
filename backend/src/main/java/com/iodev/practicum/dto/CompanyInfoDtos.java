@@ -16,8 +16,15 @@ public final class CompanyInfoDtos {
 
     public record CompanyInfoResponse(Long semesterId, List<CompanyInfoRow> students) {}
 
-    /** Para sa company at department: field + value. Para sa student: value lang. */
-    public record CompanyInfoEdit(String field, String value) {}
+    /**
+     * Para sa company at department: field + value. Para sa student: value lang.
+     * Batch 13: previous = ang nakita ng user; kapag may laman at iba na ang nasa system, 409 STALE.
+     */
+    public record CompanyInfoEdit(String field, String value, String previous) {
+        public CompanyInfoEdit(String field, String value) {
+            this(field, value, null);
+        }
+    }
 
     public record CompanyInfoEditResult(String value, long affected) {}
 }

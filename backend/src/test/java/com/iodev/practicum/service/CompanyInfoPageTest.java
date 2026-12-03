@@ -61,7 +61,7 @@ class CompanyInfoPageTest {
     }
 
     private Page page(Data d, Long companyId, String section, String status, String sort, String dir, int p, int size) {
-        ResponseEntity<?> res = controller.page(d.sem().getId(), null, companyId, null, section, status, sort, dir, p, size,
+        ResponseEntity<?> res = controller.page(d.sem().getId(), null, companyId, null, section, status, sort, dir, null, p, size,
                 auth(d.mine()));
         assertEquals(200, res.getStatusCode().value());
         return (Page) res.getBody();
@@ -97,12 +97,12 @@ class CompanyInfoPageTest {
     @Test
     void anotherCoordinatorsCompanyCantBeUsedAsAFilter() {
         Data d = seed(new TestData(em));
-        assertEquals(403, controller.page(d.sem().getId(), null, d.theirCo().getId(), null, null, null, null, null, 0, 10,
+        assertEquals(403, controller.page(d.sem().getId(), null, d.theirCo().getId(), null, null, null, null, null, null, 0, 10,
                 auth(d.mine())).getStatusCode().value());
         assertEquals(403, controller.export(d.sem().getId(), null, d.theirCo().getId(), null, null, null, null, null, null,
-                auth(d.mine())).getStatusCode().value());
+                null, null, null, auth(d.mine())).getStatusCode().value());
         // Ang iba ay walang nakikitang student ko
-        Page theirs = (Page) controller.page(d.sem().getId(), null, null, null, null, null, null, null, 0, 50,
+        Page theirs = (Page) controller.page(d.sem().getId(), null, null, null, null, null, null, null, null, 0, 50,
                 auth(d.theirs())).getBody();
         assertEquals(1, theirs.total());
     }
@@ -111,7 +111,7 @@ class CompanyInfoPageTest {
     void excelHasTheVisibleColumnsInOrderAndOnlyMyRows() throws Exception {
         Data d = seed(new TestData(em));
         ResponseEntity<?> res = controller.export(d.sem().getId(), null, null, null, null, null, "name", "asc",
-                "num,studentId,name,company,started,department", auth(d.mine()));
+                "num,studentId,name,company,started,department", null, null, null, auth(d.mine()));
         assertEquals(200, res.getStatusCode().value());
         assertTrue(res.getHeaders().getFirst("Content-Disposition").contains("attachment"));
 

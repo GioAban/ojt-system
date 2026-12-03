@@ -50,11 +50,15 @@ public final class XlsxSheets {
         String s = v.toString();
         if (s.length() > 32000) s = s.substring(0, 32000);
         c.setCellValue(s);
+        // Batch 13: ang text na mukhang formula (= + - @) ay text pa rin kahit i-edit sa Excel
+        if (SafeText.risky(s)) c.setCellStyle(st.quoted);
         return s.length();
     }
 
     public static final class Styles {
         public final CellStyle header, bold, date, dateTime, wrap;
+        /** Batch 13: text na may "quote prefix" (hindi mababasang formula); para sa SafeText.risky */
+        public final CellStyle quoted;
 
         public Styles(Workbook wb) {
             Font b = wb.createFont();
@@ -73,6 +77,8 @@ public final class XlsxSheets {
             dateTime.setDataFormat(h.createDataFormat().getFormat("yyyy-mm-dd hh:mm"));
             wrap = wb.createCellStyle();
             wrap.setWrapText(false);
+            quoted = wb.createCellStyle();
+            quoted.setQuotePrefixed(true);
         }
     }
 

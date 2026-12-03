@@ -86,6 +86,7 @@ public class CompanyInfoController {
                                   @RequestParam(required = false) String status,
                                   @RequestParam(required = false) String sort,
                                   @RequestParam(required = false) String dir,
+                                  @RequestParam(required = false) String group,
                                   @RequestParam(defaultValue = "0") int page,
                                   @RequestParam(defaultValue = "10") int size,
                                   Authentication authentication) {
@@ -93,12 +94,20 @@ public class CompanyInfoController {
         if (coordinator == null) return noProfile();
         ResponseEntity<?> denied = checkFilters(coordinator, companyId, departmentId);
         if (denied != null) return denied;
-        return ResponseEntity.ok(listService.page(coordinator.getId(), semesterId,
-                new CompanyInfoListService.Filter(q, companyId, departmentId, section, status, sort, dir), page, size));
+        try {
+            return ResponseEntity.ok(listService.page(coordinator.getId(), semesterId,
+                    new CompanyInfoListService.Filter(q, companyId, departmentId, section, status, sort, dir, group),
+                    page, size));
+        } catch (ActionException e) {
+            return e.toResponse();
+        }
     }
 
-    /** Excel ng Company information: ang mga column na nakikita, sa parehong ayos at pagsasala */
-    @GetMapping("/export.xlsx")
+    /**
+     * Excel o CSV (Batch 13) ng Company information: ang mga column na nakikita (o lahat kapag scope=all), sa parehong
+     * ayos at pagsasala, lahat ng tumutugma (hindi lang ang pahina)
+     */
+    @GetMapping({"/export.xlsx", "/export.csv"})
     @Transactional(readOnly = true)
     public ResponseEntity<?> export(@RequestParam Long semesterId,
                                     @RequestParam(required = false) String q,
@@ -109,27 +118,42 @@ public class CompanyInfoController {
                                     @RequestParam(required = false) String sort,
                                     @RequestParam(required = false) String dir,
                                     @RequestParam(required = false) String columns,
+                                    @RequestParam(required = false) String group,
+                                    @RequestParam(required = false) String scope,
+                                    jakarta.servlet.http.HttpServletRequest httpRequest,
                                     Authentication authentication) {
         Coordinator coordinator = current(authentication);
         if (coordinator == null) return noProfile();
         ResponseEntity<?> denied = checkFilters(coordinator, companyId, departmentId);
         if (denied != null) return denied;
 
-        List<CompanyInfoListService.Row> rows = listService.rows(coordinator.getId(), semesterId,
-                new CompanyInfoListService.Filter(q, companyId, departmentId, section, status, sort, dir));
+        List<CompanyInfoListService.Row> rows;
+        try {
+            rows = listService.rows(coordinator.getId(), semesterId,
+                    new CompanyInfoListService.Filter(q, companyId, departmentId, section, status, sort, dir, group));
+        } catch (ActionException e) {
+            return e.toResponse();
+        }
+        List<String> keys = "all".equalsIgnoreCase(scope) ? CompanyInfoExportService.allColumns()
+                : CompanyInfoExportService.columns(columns);
+        boolean csv = httpRequest != null && httpRequest.getRequestURI().endsWith(".csv");
         String semester = semesterRepository.findById(semesterId).map(com.iodev.practicum.model.Semester::getSemester)
                 .orElse("");
         java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
         try {
-            exportService.write(rows, CompanyInfoExportService.columns(columns),
+            if (csv) exportService.writeCsv(rows, keys, bytes);
+            else exportService.write(rows, keys,
                     "Company information · " + semester + " · " + java.time.LocalDate.now(), bytes);
         } catch (java.io.IOException e) {
-            return ResponseEntity.status(500).body("Couldn't create the Excel file.");
+            return ResponseEntity.status(500).body(csv ? "Couldn't create the CSV file." : "Couldn't create the Excel file.");
         }
-        String filename = ("Company information - " + semester).replaceAll("[\\\\/:*?\"<>|]+", " ").trim() + ".xlsx";
+        String filename = ("Company information - " + semester).replaceAll("[\\\\/:*?\"<>|]+", " ").trim()
+                + (csv ? ".csv" : ".xlsx");
         return ResponseEntity.ok()
-                .contentType(org.springframework.http.MediaType.parseMediaType(
-                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .contentType(csv
+                        ? new org.springframework.http.MediaType("text", "csv", java.nio.charset.StandardCharsets.UTF_8)
+                        : org.springframework.http.MediaType.parseMediaType(
+                                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
                 .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
                         org.springframework.http.ContentDisposition.attachment()
                                 .filename(filename, java.nio.charset.StandardCharsets.UTF_8).build().toString())
@@ -175,6 +199,7 @@ public class CompanyInfoController {
         String field = request == null || request.field() == null ? "" : request.field();
         String value = clean(request == null ? null : request.value());
         try {
+            stale(request, com.iodev.practicum.service.CompanyListingService.current("company", company, field));
             PreparedChange change = companyInfoService.checkCompany(company, field, value);
             change.run();
             return ResponseEntity.ok(new CompanyInfoEditResult(value, change.affected()));
@@ -204,6 +229,7 @@ public class CompanyInfoController {
         String field = request == null || request.field() == null ? "" : request.field();
         String value = clean(request == null ? null : request.value());
         try {
+            stale(request, com.iodev.practicum.service.CompanyListingService.current("department", department, field));
             PreparedChange change = companyInfoService.checkDepartment(department, field, value, null);
             change.run();
             return ResponseEntity.ok(new CompanyInfoEditResult(change.newValue(), change.affected()));
@@ -233,6 +259,7 @@ public class CompanyInfoController {
         String field = request == null || request.field() == null ? "" : request.field();
         String value = clean(request == null ? null : request.value());
         try {
+            stale(request, com.iodev.practicum.service.CompanyListingService.current("companySupervisor", company, field));
             PreparedChange change = companyInfoService.checkCompanySupervisor(company, field, value, null);
             change.run();
             return ResponseEntity.ok(new CompanyInfoEditResult(change.newValue(), change.affected()));
@@ -283,6 +310,14 @@ public class CompanyInfoController {
 
     private ResponseEntity<?> bad(String message) {
         return ResponseEntity.badRequest().body(message);
+    }
+
+    /** Batch 13: may nagbago na bago ang pag-save → 409 STALE (kapag nagpadala ang client ng "previous") */
+    private static void stale(CompanyInfoEdit request, String stored) {
+        if (request == null || request.previous() == null) return;
+        if (!com.iodev.practicum.service.CompanyListingService.sameValue(stored, request.previous())) {
+            throw ActionException.stale(stored);
+        }
     }
 
     private String clean(String value) {

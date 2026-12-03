@@ -10,24 +10,30 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Function;
 
 /**
- * Company information (Companies → Company information) at ang Excel nito: iisang listahan, iisang pagsasala.
+ * Company information (Companies → Company information) at ang Excel/CSV nito: iisang listahan, iisang pagsasala.
  * Ang mga row ay galing sa DeploymentQueries (kasalukuyang company ng student), kaya pareho ang bilang sa
  * "Deployed students" ng Companies at sa Analytics. Walang hiwalay na table.
+ * Batch 13: ayos sa anumang column (whitelist, hanggang dalawa), pangkat ayon sa company o department, at required
+ * hours (mula sa program o custom) kasama ang Checked na oras.
  */
 @Service
 @Transactional(readOnly = true)
 public class CompanyInfoListService {
 
     public static final Set<String> STATUSES = Set.of("deployed_completed", "deployed", "completed", "assigned", "all");
-    public static final Set<String> SORTS = Set.of("name", "company", "started", "ended");
+    public static final Set<String> GROUPS = Set.of("none", "company", "department");
 
     /** Isang row (isang student sa kasalukuyan niyang company) */
     public record Row(Long id, String studentNumber, String firstname, String lastname, String middleInitial,
@@ -35,10 +41,43 @@ public class CompanyInfoListService {
                       Long companyId, String companyName, Long departmentId, String departmentName,
                       String address, String contactNumber, String location,
                       String supervisorName, String supervisorPosition, String supervisorEditTarget,
-                      String startDate, String endDate, String deployedAt) {}
+                      String startDate, String endDate, String deployedAt,
+                      /* Batch 13: required hours ng student, saan galing ("program"/"custom"/null), ang sa program,
+                         at ang Checked na oras (students.rendered_hours, gaya ng Dashboard) */
+                      BigDecimal requiredHours, String requiredSource, BigDecimal programHours,
+                      BigDecimal renderedHours) {
 
+        /** Ang dating anyo (walang required hours) */
+        public Row(Long id, String studentNumber, String firstname, String lastname, String middleInitial,
+                   String subjectCode, String year, String status,
+                   Long companyId, String companyName, Long departmentId, String departmentName,
+                   String address, String contactNumber, String location,
+                   String supervisorName, String supervisorPosition, String supervisorEditTarget,
+                   String startDate, String endDate, String deployedAt) {
+            this(id, studentNumber, firstname, lastname, middleInitial, subjectCode, year, status, companyId,
+                    companyName, departmentId, departmentName, address, contactNumber, location, supervisorName,
+                    supervisorPosition, supervisorEditTarget, startDate, endDate, deployedAt, null, null, null, null);
+        }
+
+        /** % ng required hours (0-100), hanggang 100 lang gaya ng Dashboard; null kapag walang required */
+        public Double progress() {
+            if (requiredHours == null || requiredHours.signum() <= 0) return null;
+            BigDecimal done = renderedHours == null ? BigDecimal.ZERO : renderedHours.min(requiredHours);
+            return Math.round(done.doubleValue() * 1000.0 / requiredHours.doubleValue()) / 10.0;
+        }
+    }
+
+    /**
+     * @param sort "name" (gamit ang dir) o "company:asc,department:desc" (hanggang dalawa)
+     * @param group "none", "company" o "department"
+     */
     public record Filter(String q, Long companyId, Long departmentId, String section, String status,
-                         String sort, String dir) {}
+                         String sort, String dir, String group) {
+        public Filter(String q, Long companyId, Long departmentId, String section, String status,
+                      String sort, String dir) {
+            this(q, companyId, departmentId, section, status, sort, dir, null);
+        }
+    }
 
     public record Option(Long id, String name) {}
 
@@ -46,13 +85,55 @@ public class CompanyInfoListService {
 
     public record Filters(List<Option> companies, List<DepartmentOption> departments, List<String> sections) {}
 
-    public record Page(List<Row> rows, long total, int page, int size, Filters filters) {}
+    /** Isang pangkat na makikita sa pahina: kabuuang bilang (sa lahat ng pahina) at kung nagsimula sa naunang pahina */
+    public record Group(String key, String label, long rows, boolean startsBefore) {}
+
+    public record Page(List<Row> rows, long total, int page, int size, Filters filters, List<Group> groups) {}
 
     @Autowired private DeploymentQueries deploymentQueries;
     @Autowired private CompanyRepository companyRepository;
     @Autowired private DepartmentRepository departmentRepository;
 
-    /** Lahat ng tumutugma (para sa Excel at sa pahina) */
+    // ---------------------------------------------------------------------
+    // Whitelist ng ayos
+    // ---------------------------------------------------------------------
+
+    private static final Map<String, Function<Row, Comparable<?>>> SORT_FIELDS = new LinkedHashMap<>();
+
+    static {
+        SORT_FIELDS.put("name", r -> TableSort.text(nz(r.lastname()) + ", " + nz(r.firstname())));
+        SORT_FIELDS.put("studentId", r -> TableSort.text(r.studentNumber()));
+        SORT_FIELDS.put("code", r -> TableSort.text(r.subjectCode()));
+        // Magkakatabi ang parehong company (pati magkaparehong pangalan na magkaibang company), saka department
+        SORT_FIELDS.put("company", r -> TableSort.text(r.companyName()) + "\u0001" + String.format("%012d", r.companyId())
+                + "\u0001" + TableSort.text(r.departmentName()));
+        SORT_FIELDS.put("address", r -> TableSort.text(r.address()));
+        SORT_FIELDS.put("contact", r -> TableSort.text(r.contactNumber()));
+        SORT_FIELDS.put("supervisor", r -> TableSort.text(r.supervisorName()));
+        SORT_FIELDS.put("position", r -> TableSort.text(r.supervisorPosition()));
+        SORT_FIELDS.put("started", Row::startDate);
+        SORT_FIELDS.put("ended", Row::endDate);
+        SORT_FIELDS.put("location", r -> TableSort.text(r.location()));
+        SORT_FIELDS.put("department", r -> TableSort.text(r.departmentName()));
+        SORT_FIELDS.put("status", r -> TableSort.text(r.status()));
+        SORT_FIELDS.put("year", r -> TableSort.text(r.year()));
+        SORT_FIELDS.put("deployedOn", Row::deployedAt);
+        SORT_FIELDS.put("requiredHours", Row::requiredHours);
+        SORT_FIELDS.put("hours", Row::renderedHours);
+        SORT_FIELDS.put("progress", Row::progress);
+    }
+
+    public static final Set<String> SORTS = SORT_FIELDS.keySet();
+
+    /** Panghuling ayos: pangalan, saka id (hindi nagbabago ang pahina) */
+    private static final Comparator<Row> TIE = Comparator
+            .comparing((Row r) -> TableSort.text(r.lastname()))
+            .thenComparing(r -> TableSort.text(r.firstname()))
+            .thenComparing(Row::id);
+
+    // ---------------------------------------------------------------------
+
+    /** Lahat ng tumutugma (para sa Excel, CSV at sa pahina) */
     public List<Row> rows(Long coordinatorId, Long semesterId, Filter f) {
         String status = f.status() == null || !STATUSES.contains(f.status()) ? "deployed_completed" : f.status();
         String q = f.q() == null ? "" : f.q().trim().toLowerCase(Locale.ROOT);
@@ -70,7 +151,7 @@ public class CompanyInfoListService {
             if (!q.isEmpty() && !haystack(r).contains(q)) continue;
             out.add(r);
         }
-        out.sort(comparator(f.sort(), f.dir()));
+        out.sort(comparator(f));
         return out;
     }
 
@@ -82,7 +163,8 @@ public class CompanyInfoListService {
         int p = Math.min(Math.max(0, page), last);
         int from = p * pageSize;
         List<Row> slice = from >= all.size() ? List.of() : all.subList(from, Math.min(all.size(), from + pageSize));
-        return new Page(slice, all.size(), p, pageSize, filters(coordinatorId, semesterId));
+        return new Page(slice, all.size(), p, pageSize, filters(coordinatorId, semesterId),
+                groups(all, from, slice.size(), group(f)));
     }
 
     /** Mga pagpipilian sa filter: sariling company/department sa semester na ito, at mga section ng mga student */
@@ -103,6 +185,72 @@ public class CompanyInfoListService {
             if (s.getSubjectCode() != null && !s.getSubjectCode().isBlank()) sections.add(s.getSubjectCode().trim());
         }
         return new Filters(companyOptions, departments, List.copyOf(sections));
+    }
+
+    // ---------------------------------------------------------------------
+    // Ayos at pangkat
+    // ---------------------------------------------------------------------
+
+    static String group(Filter f) {
+        return f.group() == null || !GROUPS.contains(f.group()) ? "none" : f.group();
+    }
+
+    /** Ang mga susi: ang luma ("name" + dir) o ang bago ("company:asc,department:desc") */
+    static List<TableSort.Key> keys(Filter f) {
+        String sort = f.sort() == null || f.sort().isBlank() ? "name" : f.sort();
+        if (!sort.contains(":") && !sort.contains(",")) {
+            sort = sort.trim() + ":" + ("desc".equalsIgnoreCase(f.dir()) ? "desc" : "asc");
+        }
+        return TableSort.parse(List.of(sort), SORTS, List.of(new TableSort.Key("name", false)));
+    }
+
+    static Comparator<Row> comparator(Filter f) {
+        Comparator<Row> main = TableSort.comparator(keys(f), SORT_FIELDS, TIE);
+        // Sa pangkat: magkakatabi ang parehong company (o department), saka ang piniling ayos sa loob nito
+        return switch (group(f)) {
+            case "company" -> byCompany().thenComparing(main);
+            case "department" -> byCompany()
+                    .thenComparing((Row r) -> TableSort.text(r.departmentName()))
+                    .thenComparing(Row::departmentId)
+                    .thenComparing(main);
+            default -> main;
+        };
+    }
+
+    private static Comparator<Row> byCompany() {
+        return Comparator.comparing((Row r) -> TableSort.text(r.companyName())).thenComparing(Row::companyId);
+    }
+
+    static String groupKey(Row r, String group) {
+        return switch (group) {
+            case "company" -> "c:" + r.companyId();
+            case "department" -> "d:" + r.departmentId();
+            default -> null;
+        };
+    }
+
+    static String groupLabel(Row r, String group) {
+        if (group.equals("department")) {
+            String d = nz(r.departmentName());
+            return d.isEmpty() || d.equalsIgnoreCase("N/A") ? nz(r.companyName()) : nz(r.companyName()) + " – " + d;
+        }
+        return nz(r.companyName());
+    }
+
+    /** Mga pangkat sa pahinang ito, na may kabuuang bilang sa lahat ng pahina */
+    static List<Group> groups(List<Row> all, int from, int count, String group) {
+        if (group.equals("none") || count == 0) return List.of();
+        Map<String, Long> totals = new LinkedHashMap<>();
+        for (Row r : all) totals.merge(groupKey(r, group), 1L, Long::sum);
+        List<Group> out = new ArrayList<>();
+        String prevKey = from > 0 ? groupKey(all.get(from - 1), group) : null;
+        for (int i = from; i < from + count; i++) {
+            Row r = all.get(i);
+            String key = groupKey(r, group);
+            if (out.stream().anyMatch(g -> g.key().equals(key))) continue;
+            out.add(new Group(key, groupLabel(r, group), totals.get(key), i == from && key.equals(prevKey)));
+        }
+        return out;
     }
 
     // ---------------------------------------------------------------------
@@ -127,7 +275,10 @@ public class CompanyInfoListService {
                 c.getId(), c.getName(), d.getId(), SupervisorResolver.departmentLabel(d.getName()),
                 c.getAddress(), c.getContactNumber(), c.getLocation(),
                 sup.nameOrNull(), sup.positionOrNull(), editTarget(d),
-                TrainingPeriod.from(s), TrainingPeriod.to(s), DeployDates.display(s));
+                TrainingPeriod.from(s), TrainingPeriod.to(s), DeployDates.display(s),
+                s.getTrainingDuration(), RequiredHoursService.sourceOf(s),
+                RequiredHoursService.programHours(s.getCoordinator()),
+                s.getRenderedHours() == null ? BigDecimal.ZERO : s.getRenderedHours());
     }
 
     /** Kung saan isusulat ang pagbabago ng supervisor: "department" o "company" (immediate supervisor) */
@@ -142,28 +293,6 @@ public class CompanyInfoListService {
         return String.join(" ", nz(r.studentNumber()), nz(r.lastname()), nz(r.firstname()), nz(r.subjectCode()),
                 nz(r.companyName()), nz(r.departmentName()), nz(r.address()), nz(r.contactNumber()),
                 nz(r.supervisorName()), nz(r.supervisorPosition()), nz(r.location())).toLowerCase(Locale.ROOT);
-    }
-
-    private static Comparator<Row> comparator(String sort, String dir) {
-        Comparator<Row> byName = Comparator.comparing((Row r) -> nz(r.lastname()), String.CASE_INSENSITIVE_ORDER)
-                .thenComparing(r -> nz(r.firstname()), String.CASE_INSENSITIVE_ORDER)
-                .thenComparing(Row::id);
-        // Ang walang petsa ay laging nasa huli
-        Comparator<Row> main = switch (sort == null ? "name" : sort) {
-            case "company" -> Comparator.comparing((Row r) -> nz(r.companyName()), String.CASE_INSENSITIVE_ORDER)
-                    .thenComparing(r -> nz(r.departmentName()), String.CASE_INSENSITIVE_ORDER);
-            case "started" -> Comparator.comparing(Row::startDate, Comparator.nullsLast(Comparator.naturalOrder()));
-            case "ended" -> Comparator.comparing(Row::endDate, Comparator.nullsLast(Comparator.naturalOrder()));
-            default -> byName;
-        };
-        if ("desc".equalsIgnoreCase(dir)) {
-            main = switch (sort == null ? "name" : sort) {
-                case "started" -> Comparator.comparing(Row::startDate, Comparator.nullsLast(Comparator.reverseOrder()));
-                case "ended" -> Comparator.comparing(Row::endDate, Comparator.nullsLast(Comparator.reverseOrder()));
-                default -> main.reversed();
-            };
-        }
-        return main.thenComparing(byName);
     }
 
     private static String nz(String v) {

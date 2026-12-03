@@ -51,6 +51,35 @@ public class CompanyInfoExportService {
         COLUMNS.put("status", new Column("Status", 12, false, (i, r) -> r.status()));
         COLUMNS.put("year", new Column("Year level", 12, false, (i, r) -> r.year()));
         COLUMNS.put("deployedOn", new Column("Deployed on", 18, false, (i, r) -> date(r.deployedAt())));
+        // Batch 13: required hours (program o custom), Checked na oras at % (hanggang 100, gaya ng Dashboard)
+        COLUMNS.put("requiredHours", new Column("Required hours", 14, false, (i, r) -> r.requiredHours()));
+        COLUMNS.put("requiredSource", new Column("Required hours from", 16, false,
+                (i, r) -> r.requiredSource() == null ? null : r.requiredSource().equals("custom") ? "Custom" : "Program"));
+        COLUMNS.put("hours", new Column("Hours rendered (Checked)", 16, false, (i, r) -> r.renderedHours()));
+        COLUMNS.put("progress", new Column("Progress %", 12, false,
+                (i, r) -> r.progress() == null ? null : java.math.BigDecimal.valueOf(r.progress())));
+    }
+
+    /** Lahat ng column (para sa "CSV (all columns)"), sa ayos ng mapa */
+    public static List<String> allColumns() {
+        return List.copyOf(COLUMNS.keySet());
+    }
+
+    /**
+     * Batch 13: CSV ng parehong mga column at ayos (UTF-8 na may BOM, RFC 4180, ISO na petsa, laban sa formula
+     * injection). Isang halaga bawat column.
+     */
+    public void writeCsv(List<Row> rows, List<String> keys, OutputStream out) throws IOException {
+        com.iodev.practicum.service.excel.CsvWriter csv = new com.iodev.practicum.service.excel.CsvWriter(out);
+        csv.row(headers(keys));
+        int i = 1;
+        for (Row row : rows) {
+            List<Object> values = new ArrayList<>();
+            for (String k : keys) values.add(COLUMNS.get(k).value().apply(i, row));
+            csv.row(values);
+            i++;
+        }
+        csv.flush();
     }
 
     /** Ang default (ang mga column sa larawan ng listahan) */
@@ -86,6 +115,17 @@ public class CompanyInfoExportService {
             date.setDataFormat(wb.getCreationHelper().createDataFormat().getFormat("mmmm d, yyyy"));
             date.setVerticalAlignment(VerticalAlignment.TOP);
             date.setAlignment(org.apache.poi.ss.usermodel.HorizontalAlignment.LEFT);
+            // Batch 13: ang text na mukhang formula (= + - @, hindi numero ng telepono) ay laging text
+            CellStyle wrapQuoted = wb.createCellStyle();
+            wrapQuoted.cloneStyleFrom(wrap);
+            wrapQuoted.setQuotePrefixed(true);
+            CellStyle topQuoted = wb.createCellStyle();
+            topQuoted.cloneStyleFrom(top);
+            topQuoted.setQuotePrefixed(true);
+            CellStyle hours = wb.createCellStyle();
+            hours.setDataFormat(wb.getCreationHelper().createDataFormat().getFormat("0.##"));
+            hours.setVerticalAlignment(VerticalAlignment.TOP);
+            hours.setAlignment(org.apache.poi.ss.usermodel.HorizontalAlignment.LEFT);
             CellStyle header = wb.createCellStyle();
             header.cloneStyleFrom(st.header);
             header.setWrapText(true);
@@ -113,12 +153,17 @@ public class CompanyInfoExportService {
                     if (v instanceof Integer n) {
                         cell.setCellValue(n);
                         cell.setCellStyle(top);
+                    } else if (v instanceof java.math.BigDecimal n) {
+                        cell.setCellValue(n.doubleValue());
+                        cell.setCellStyle(hours);
                     } else if (v instanceof LocalDate d) {
                         cell.setCellValue(d);
                         cell.setCellStyle(date);
                     } else {
-                        cell.setCellValue(v.toString());
-                        cell.setCellStyle(col.wrap() ? wrap : top);
+                        String text = v.toString();
+                        cell.setCellValue(text);
+                        boolean quoted = com.iodev.practicum.service.excel.SafeText.risky(text);
+                        cell.setCellStyle(col.wrap() ? (quoted ? wrapQuoted : wrap) : (quoted ? topQuoted : top));
                     }
                 }
                 r++;
