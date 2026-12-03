@@ -87,6 +87,8 @@ export interface StudentHomeData {
   items: WorkCard[];
   /** Semester ng student (Batch 11: ipinapakita sa Home) */
   semester?: string | null;
+  /** Pangalan ng coordinator (Batch 15: katabi ng semester sa Home); null kapag wala */
+  coordinatorName?: string | null;
 }
 
 export interface SubmissionItem {

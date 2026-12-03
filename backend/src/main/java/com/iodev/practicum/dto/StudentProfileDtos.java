@@ -48,8 +48,11 @@ public final class StudentProfileDtos {
                            String instructions, String dueDate, String status, boolean hasWork,
                            boolean closed, boolean locked, String systemKey) {}
 
-    /** semester: pangalan ng semester ng student (Batch 11: ipinapakita sa Home) */
-    public record HomeResponse(String studentStatus, List<WorkCard> items, String semester) {}
+    /**
+     * semester: pangalan ng semester ng student (Batch 11: ipinapakita sa Home).
+     * coordinatorName: pangalan ng coordinator (Batch 15: katabi ng semester sa Home); null kapag wala.
+     */
+    public record HomeResponse(String studentStatus, List<WorkCard> items, String semester, String coordinatorName) {}
 
     /** Isang file o link sa loob ng isang gawain */
     public record SubmissionItem(Long id, String kind, String name, String url, Long sizeBytes) {}

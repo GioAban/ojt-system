@@ -166,7 +166,7 @@ export function CompleteProfile({ profile, onDone }: { profile: StudentProfile; 
             <div>
               <h1 className="text-lg font-semibold">Complete your profile</h1>
               <p className="text-sm text-muted-foreground">
-                Welcome, {profile.firstname}! Your coordinator verified your account. Fill this in once to start using the
+                Your coordinator verified your account. Fill this in once to start using the
                 system. Fields with <span className="text-destructive">*</span> are required.
               </p>
             </div>

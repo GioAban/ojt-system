@@ -81,8 +81,7 @@ public class StudentProfileController {
 
     private Profile profileOf(Student s) {
         Coordinator coordinator = s.getCoordinator();
-        String coordinatorName = coordinator == null || coordinator.getUser() == null
-                ? null : coordinator.getUser().getFullname();
+        String coordinatorName = coordinatorName(s);
 
         Department d = s.getDepartment();
         return new Profile(
@@ -225,6 +224,14 @@ public class StudentProfileController {
         return ResponseEntity.ok().build();
     }
 
+    /** Pangalan ng coordinator ng student (Profile at Home, iisang pinanggagalingan); null kapag wala o blangko */
+    public static String coordinatorName(Student s) {
+        Coordinator c = s.getCoordinator();
+        if (c == null || c.getUser() == null || c.getUser().getFullname() == null) return null;
+        String name = c.getUser().getFullname().trim();
+        return name.isEmpty() ? null : name;
+    }
+
     /** Kailangang may laman; ang mensahe ng validator ang gamit kapag mali ang anyo */
     private static String required(FieldErrors errors, String key, String label, Supplier<String> check) {
         try {
@@ -259,7 +266,7 @@ public class StudentProfileController {
                     StudentWorkService.statusLabel(r.statusKey()), hasWork, r.closed(), r.locked(), r.systemKey()));
         }
         return ResponseEntity.ok(new HomeResponse(status, cards,
-                s.getSemester() == null ? null : s.getSemester().getSemester()));
+                s.getSemester() == null ? null : s.getSemester().getSemester(), coordinatorName(s)));
     }
 
     @GetMapping("/companies")

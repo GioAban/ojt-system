@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarClock, CalendarDays, CheckCircle2, ClipboardList, FileText, Info, Lock, Paperclip } from "lucide-react";
+import { CalendarClock, CalendarDays, CheckCircle2, ClipboardList, FileText, Info, Lock, Paperclip, UserRound } from "lucide-react";
 import api from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { cn } from "@/lib/utils";
@@ -10,7 +10,7 @@ import { DashboardLayout } from "@/components/DashboardLayout";
 import { TabBar, type TabDef } from "@/components/TabBar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useOnRefresh } from "@/lib/refresh";
-import { rememberedSemester } from "@/lib/studentSession";
+import { rememberCoordinator, rememberedCoordinator, rememberedSemester } from "@/lib/studentSession";
 
 type MainTab = "INITIAL" | "PRE_DEPLOYMENT" | "POST_DEPLOYMENT";
 type PreTab = "requirement" | "weekly" | "dtr" | "midterm" | "final";
@@ -170,6 +170,8 @@ export default function StudentHome() {
       .then((res) => {
         setData(res.data);
         setError("");
+        // Bagong sagot lang ang may coordinatorName; ang lumang naka-cache ay wala nito
+        if (res.data.coordinatorName !== undefined) rememberCoordinator(res.data.coordinatorName);
       })
       .catch((err) => setError(getErrorMessage(err, "Failed to load your requirements.")));
   }, []);
@@ -263,11 +265,13 @@ export default function StudentHome() {
   const name = localStorage.getItem("fullname");
   // Galing sa Home (naka-cache offline); kung wala pa, ang huling nakita sa Profile
   const semester = data?.semester || rememberedSemester();
+  // Batch 15: null = hindi pa alam (walang pill); "" = walang coordinator
+  const coordinator = data?.coordinatorName !== undefined ? (data.coordinatorName ?? "").trim() : rememberedCoordinator();
 
   return (
     <DashboardLayout>
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="min-w-0 break-words text-xl font-bold tracking-tight sm:text-2xl">Welcome{name ? `, ${name}` : ""}!</h1>
+        <h1 className="min-w-0 break-words text-xl font-bold tracking-tight sm:text-2xl">{name || "Your practicum"}</h1>
         {data && (
           <span className={cn("rounded-full border px-2.5 py-0.5 text-xs font-medium", statusTone(status))}>{status}</span>
         )}
@@ -278,6 +282,17 @@ export default function StudentHome() {
             {semester}
           </span>
         )}
+        {coordinator !== null && (coordinator ? (
+          <span className="inline-flex min-w-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+            <UserRound className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span className="break-words">Coordinator: {coordinator}</span>
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1 rounded-full border border-dashed px-2.5 py-0.5 text-xs text-muted-foreground">
+            <UserRound className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            No coordinator yet
+          </span>
+        ))}
       </div>
       <p className="mb-4 mt-1 text-sm text-muted-foreground">Your requirements for the practicum.</p>
 
