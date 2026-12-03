@@ -1,19 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Building2, Clock, Layers, Plus, Search, Sparkles, Users } from "lucide-react";
 import api from "@/lib/api";
 import { isApproved } from "@/lib/company";
 import { getErrorMessage } from "@/lib/errors";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
-import { stackedTableWrap } from "@/lib/responsive";
+import { useUrlState } from "@/hooks/useTrackingUrlState";
 import { useSemester } from "@/contexts/semesterContext";
 import { useSectionData } from "@/hooks/useTracking";
 import type {
   CompaniesData,
   CompanyItem,
   DepartmentItem,
-  ListingRow,
 } from "@/types/company";
 import type { CompanyRequestsData } from "@/types/companyRequest";
 import { CountBadge } from "@/components/companies/CountBadge";
@@ -43,8 +42,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 type Tab = "companies" | "listing" | "requests" | "applicants";
 type StatusFilter = "active" | "archived" | "all";
-type ApprovalFilter = "all" | "approved" | "pending";
-type SlotsFilter = "all" | "open" | "full";
 
 interface ConfirmTarget {
   kind: "company" | "department";
@@ -131,6 +128,8 @@ export default function HostTraining() {
     try {
       const t = new URLSearchParams(window.location.search).get("tab");
       if (t === "requests") return "requests";
+      // Batch 13: may sariling link na ang Company & department list
+      if (t === "listing") return "listing";
       return t === "applicants" || t === "applications"
         ? "applicants"
         : "companies";
@@ -138,11 +137,24 @@ export default function HostTraining() {
       return "companies";
     }
   });
+  // Batch 13: ang tab ay nasa link (?tab=listing); ang "cl_" na filter ng listahan ay inaalis kapag umalis sa tab
+  const [redirecting] = useState(() => new URLSearchParams(window.location.search).get("tab") === "company-info");
+  useUrlState(redirecting ? {} : { tab }, { tab: "companies" });
+  const [, setSearchParams] = useSearchParams();
+  useEffect(() => {
+    if (tab === "listing" || redirecting) return;
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      let changed = false;
+      for (const k of [...next.keys()]) {
+        if (k.startsWith("cl_")) { next.delete(k); changed = true; }
+      }
+      return changed ? next : prev;
+    }, { replace: true });
+  }, [tab, redirecting, setSearchParams]);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<StatusFilter>("active");
   const [natureId, setNatureId] = useState("");
-  const [approval, setApproval] = useState<ApprovalFilter>("all");
-  const [slotsFilter, setSlotsFilter] = useState<SlotsFilter>("all");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
@@ -220,61 +232,21 @@ export default function HostTraining() {
     });
   }, [companies, status, natureId, q]);
 
-  // ---------- Tab 2: isang row bawat company at department ----------
-  const rows = useMemo(() => {
-    const result: ListingRow[] = [];
-
-    const statusOk = (archived: boolean) =>
-      status === "all" || (status === "active" ? !archived : archived);
-
-    for (const c of companies) {
-      if (natureId && String(c.natureId) !== natureId) continue;
-
-      if (c.departments.length === 0) {
-        // Ang company na walang department ay walang approval o slots na maisasala
-        if (approval !== "all" || slotsFilter !== "all") continue;
-        if (!statusOk(c.archived)) continue;
-        if (q && !companyText(c).includes(q)) continue;
-        result.push({ key: `c-${c.id}`, company: c, department: null });
-        continue;
-      }
-
-      for (const d of c.departments) {
-        if (!statusOk(c.archived || d.archived)) continue;
-        if (approval === "approved" && !isApproved(d.status)) continue;
-        if (approval === "pending" && isApproved(d.status)) continue;
-        if (slotsFilter === "open" && d.filled >= d.slots) continue;
-        if (slotsFilter === "full" && d.filled < d.slots) continue;
-        if (q && !companyText(c).includes(q) && !departmentText(d).includes(q))
-          continue;
-
-        result.push({ key: `d-${d.id}`, company: c, department: d });
-      }
-    }
-
-    return result;
-  }, [companies, status, natureId, approval, slotsFilter, q]);
-
-  const total = tab === "companies" ? companyList.length : rows.length;
+  const total = companyList.length;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const currentPage = Math.min(page, totalPages);
   const start = (currentPage - 1) * pageSize;
   const companyPage = companyList.slice(start, start + pageSize);
-  const rowPage = rows.slice(start, start + pageSize);
 
   const filtersActive =
     q !== "" ||
     natureId !== "" ||
-    approval !== "all" ||
-    slotsFilter !== "all" ||
     status !== "active";
 
   function resetFilters() {
     setSearch("");
     setStatus("active");
     setNatureId("");
-    setApproval("all");
-    setSlotsFilter("all");
     setPage(1);
   }
 
@@ -467,7 +439,7 @@ export default function HostTraining() {
             ))}
           </nav>
 
-          {tab !== "requests" && tab !== "applicants" && (
+          {tab === "companies" && (
             <>
               <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div className="flex flex-wrap items-center gap-2">
@@ -502,47 +474,6 @@ export default function HostTraining() {
                     ))}
                   </NativeSelect>
 
-                  {tab === "listing" && (
-                    <>
-                      <NativeSelect
-                        aria-label="Filter by approval"
-                        value={approval}
-                        onChange={(e) => {
-                          setApproval(e.target.value as ApprovalFilter);
-                          setPage(1);
-                        }}
-                      >
-                        <NativeSelectOption value="all">
-                          Any approval
-                        </NativeSelectOption>
-                        <NativeSelectOption value="approved">
-                          Approved
-                        </NativeSelectOption>
-                        <NativeSelectOption value="pending">
-                          Pending
-                        </NativeSelectOption>
-                      </NativeSelect>
-
-                      <NativeSelect
-                        aria-label="Filter by slots"
-                        value={slotsFilter}
-                        onChange={(e) => {
-                          setSlotsFilter(e.target.value as SlotsFilter);
-                          setPage(1);
-                        }}
-                      >
-                        <NativeSelectOption value="all">
-                          Any slots
-                        </NativeSelectOption>
-                        <NativeSelectOption value="open">
-                          With open slots
-                        </NativeSelectOption>
-                        <NativeSelectOption value="full">
-                          Full
-                        </NativeSelectOption>
-                      </NativeSelect>
-                    </>
-                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1">
@@ -651,41 +582,26 @@ export default function HostTraining() {
                 </>
               )}
 
-              {!loading && total > 0 && tab === "listing" && (
-                <div className={cn("isolate rounded-xl border bg-card", stackedTableWrap)}>
-                  <CompanyListing
-                    rows={rowPage}
-                    offset={start}
-                    onEditCompany={(c) => setCompanyForm({ company: c })}
-                    onArchiveCompany={askCompany}
-                    onAddDepartment={(c) =>
-                      setDeptForm({ company: c, department: null })
-                    }
-                    onEditDepartment={(c, d) =>
-                      setDeptForm({ company: c, department: d })
-                    }
-                    onToggleApproval={(c, d) => void toggleApproval(c, d)}
-                    onArchiveDepartment={askDepartment}
-                    onManageMoa={(c, d) =>
-                      setMoaTarget({ companyId: c.id, departmentId: d.id })
-                    }
-                    onShowDeployed={(c) => setDeployedOf({ id: c.id, name: c.name })}
-                  />
-
-                  <DataTablePagination
-                    page={currentPage}
-                    pageSize={pageSize}
-                    total={total}
-                    pageSizeOptions={[10, 20, 50]}
-                    onPageChange={setPage}
-                    onPageSizeChange={(size) => {
-                      setPageSize(size);
-                      setPage(1);
-                    }}
-                  />
-                </div>
-              )}
             </>
+          )}
+
+          {/* Batch 13: sariling filter, ayos, pangkat at pahina sa server; bawat field ay sariling column */}
+          {tab === "listing" && semesterId !== null && (
+            <CompanyListing
+              semesterId={semesterId}
+              companies={companies}
+              version={data}
+              onAddCompany={() => setCompanyForm({ company: null })}
+              onEditCompany={(c) => setCompanyForm({ company: c })}
+              onArchiveCompany={askCompany}
+              onAddDepartment={(c) => setDeptForm({ company: c, department: null })}
+              onEditDepartment={(c, d) => setDeptForm({ company: c, department: d })}
+              onToggleApproval={(c, d) => void toggleApproval(c, d)}
+              onArchiveDepartment={askDepartment}
+              onManageMoa={(c, d) => setMoaTarget({ companyId: c.id, departmentId: d.id })}
+              onShowDeployed={(c) => setDeployedOf({ id: c.id, name: c.name })}
+              onChanged={() => void refresh()}
+            />
           )}
 
           {tab === "requests" && (

@@ -22,10 +22,23 @@ export interface CompanyInfoRow {
   startDate: string | null;
   endDate: string | null;
   deployedAt: string | null;
+  /** Batch 13: required hours ng student; saan galing; ang sa program; at ang Checked na oras (gaya ng Dashboard) */
+  requiredHours: number | null;
+  requiredSource: "program" | "custom" | null;
+  programHours: number | null;
+  renderedHours: number;
 }
 
 export type CompanyInfoStatus = "deployed_completed" | "deployed" | "completed" | "assigned" | "all";
-export type CompanyInfoSort = "name" | "company" | "started" | "ended";
+/** Batch 13: anumang column na nasa whitelist ng server (CompanyInfoListService.SORT_FIELDS) */
+export type CompanyInfoSort = string;
+
+export interface CompanyInfoGroup {
+  key: string;
+  label: string;
+  rows: number;
+  startsBefore: boolean;
+}
 
 /** GET /coordinator/tracking/company-info/page */
 export interface CompanyInfoPage {
@@ -39,6 +52,8 @@ export interface CompanyInfoPage {
     departments: { id: number; companyId: number; name: string }[];
     sections: string[];
   };
+  /** Batch 13: mga pangkat sa pahinang ito (kapag may Group) */
+  groups: CompanyInfoGroup[];
 }
 
 export interface CompanyInfoEditResult {

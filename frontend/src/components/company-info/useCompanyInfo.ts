@@ -2,9 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { getErrorMessage } from "@/lib/errors";
 import { useUrlState } from "@/hooks/useTrackingUrlState";
-import type { CompanyInfoPage, CompanyInfoRow, CompanyInfoSort, CompanyInfoStatus } from "@/types/companyInfo";
+import { useTableView } from "@/hooks/useTableView";
+import type { CompanyInfoPage, CompanyInfoRow, CompanyInfoStatus } from "@/types/companyInfo";
 import { fetchCompanyInfoPage, type CompanyInfoQuery } from "@/components/company-info/api";
-import { PAGE_SIZES, STATUS_OPTIONS, STORAGE_KEY } from "@/components/company-info/columns";
+import {
+  DEFAULT_SORT, GROUPS, PAGE_SIZES, SORT_FIELDS, STATUS_OPTIONS, STORAGE_KEY,
+} from "@/components/company-info/columns";
 
 export interface CompanyInfoFilters {
   q: string;
@@ -14,11 +17,10 @@ export interface CompanyInfoFilters {
   status: CompanyInfoStatus;
 }
 
-const SORTS: CompanyInfoSort[] = ["name", "company", "started", "ended"];
 const DEFAULT_STATUS: CompanyInfoStatus = "deployed_completed";
 
 /** Ang filter ay nasa URL na may "ci_" sa unahan, para hindi bumangga sa sariling params ng Tracking o Students */
-const P = { q: "ci_q", company: "ci_company", department: "ci_dept", section: "ci_section", status: "ci_status", sort: "ci_sort", dir: "ci_dir", page: "ci_page" };
+const P = { q: "ci_q", company: "ci_company", department: "ci_dept", section: "ci_section", status: "ci_status", page: "ci_page" };
 
 function sizeKey() {
   try {
@@ -53,11 +55,10 @@ export function useCompanyInfo(semesterId: number, initial?: Partial<CompanyInfo
     const v = initial?.status ?? pick(P.status);
     return STATUS_OPTIONS.some((o) => o.value === v) ? (v as CompanyInfoStatus) : DEFAULT_STATUS;
   });
-  const [sort, setSort] = useState<CompanyInfoSort>(() => {
-    const v = pick(P.sort);
-    return SORTS.includes(v as CompanyInfoSort) ? (v as CompanyInfoSort) : "name";
+  // Batch 13: ayos (hanggang dalawa) at pangkat: kada coordinator at nasa URL (ci_sort, ci_group)
+  const view = useTableView({
+    storageKey: STORAGE_KEY, urlPrefix: "ci_", sortFields: SORT_FIELDS, defaultSort: DEFAULT_SORT, groups: GROUPS,
   });
-  const [dir, setDir] = useState<"asc" | "desc">(() => (pick(P.dir) === "desc" ? "desc" : "asc"));
   const [page, setPage] = useState(() => Math.max(1, Number(pick(P.page, "1")) || 1));
   const [size, setSizeState] = useState(readSize);
   const [data, setData] = useState<CompanyInfoPage | null>(null);
@@ -67,8 +68,8 @@ export function useCompanyInfo(semesterId: number, initial?: Partial<CompanyInfo
 
   useUrlState(
     { [P.q]: query, [P.company]: companyId, [P.department]: departmentId, [P.section]: section, [P.status]: status,
-      [P.sort]: sort, [P.dir]: dir, [P.page]: page },
-    { [P.status]: DEFAULT_STATUS, [P.sort]: "name", [P.dir]: "asc", [P.page]: 1 },
+      [P.page]: page },
+    { [P.status]: DEFAULT_STATUS, [P.page]: 1 },
   );
 
   // Paghahanap: may kaunting antala para hindi tumawag sa bawat titik
@@ -83,7 +84,16 @@ export function useCompanyInfo(semesterId: number, initial?: Partial<CompanyInfo
     return () => window.clearTimeout(id);
   }, [q]);
 
-  const request: CompanyInfoQuery = { semesterId, q: query, companyId, departmentId, section, status, sort, dir };
+  const request: CompanyInfoQuery = {
+    semesterId, q: query, companyId, departmentId, section, status, sort: view.sortParam, group: view.group,
+  };
+
+  // Bagong ayos o pangkat: balik sa unang pahina
+  const [lastView, setLastView] = useState(`${view.sortParam}|${view.group}`);
+  if (lastView !== `${view.sortParam}|${view.group}`) {
+    setLastView(`${view.sortParam}|${view.group}`);
+    setPage(1);
+  }
   const requestKey = JSON.stringify(request);
 
   useEffect(() => {
@@ -108,15 +118,6 @@ export function useCompanyInfo(semesterId: number, initial?: Partial<CompanyInfo
   }, [requestKey, page, size, reloadKey]);
 
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);
-
-  function sortBy(key: CompanyInfoSort) {
-    if (sort === key) setDir((d) => (d === "asc" ? "desc" : "asc"));
-    else {
-      setSort(key);
-      setDir("asc");
-    }
-    setPage(1);
-  }
 
   function setFilter<K extends keyof Omit<CompanyInfoFilters, "q">>(key: K, value: CompanyInfoFilters[K]) {
     if (key === "companyId") {
@@ -145,7 +146,7 @@ export function useCompanyInfo(semesterId: number, initial?: Partial<CompanyInfo
   const filtered = !!(query || companyId || departmentId || section || status !== DEFAULT_STATUS);
 
   return {
-    q, setQ, companyId, departmentId, section, status, sort, dir, page, setPage, size, setSize,
-    data, error, loading, reload, sortBy, setFilter, patchRows, filtered, request,
+    q, setQ, companyId, departmentId, section, status, page, setPage, size, setSize,
+    data, error, loading, reload, setFilter, patchRows, filtered, request, view,
   };
 }

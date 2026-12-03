@@ -1,324 +1,606 @@
+import { Fragment, useState } from "react";
 import {
-  Archive,
-  ArchiveRestore,
-  CheckCircle2,
-  Ellipsis,
-  Paperclip,
-  Pencil,
-  Plus,
-  UserRound,
+  Archive, ArchiveRestore, CheckCircle2, Ellipsis, Info, Paperclip, Pencil, Plus, Search, WifiOff,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { ContactText } from "@/components/ContactText";
-import { SkillChips } from "@/components/skills/SkillChips";
-import { stackedTable } from "@/lib/responsive";
-import { isApproved, supervisorMissing } from "@/lib/company";
-import type { CompanyItem, DepartmentItem, ListingRow } from "@/types/company";
+import { CONTACT_MAX, EMAIL_PATTERN, contactError, isApproved, moaState } from "@/lib/company";
+import { formatLongDate } from "@/lib/dates";
+import { notify } from "@/lib/notify";
+import { useConnection } from "@/offline/connection";
+import { ariaSort } from "@/hooks/useTableView";
+import type { CompanyItem, DepartmentItem } from "@/types/company";
+import type { ListingRow } from "@/types/companyListing";
+import { exportListing, patchListingCell, type CellTarget } from "@/components/companies/listing/api";
 import {
-  ApprovalBadge,
-  ArchivedBadge,
-  DepartmentSupervisorLines,
-  MoaInfo,
-  SlotsMeter, SupervisorMissingBadge } from "@/components/companies/parts";
-import { Badge } from "@/components/ui/badge";
+  LISTING_COLUMNS, LISTING_DEFAULT_HIDDEN, LISTING_LOCKED, LISTING_PAGE_SIZES, LISTING_STORAGE_KEY, type ListingColumn,
+  type ListingColumnKey,
+} from "@/components/companies/listing/columns";
+import { useCompanyListing } from "@/components/companies/listing/useCompanyListing";
+import { ApprovalBadge, SupervisorMissingBadge } from "@/components/companies/parts";
+import { DataTablePagination } from "@/components/DataTablePagination";
+import { SkillChips } from "@/components/skills/SkillChips";
+import { ExportMenu } from "@/components/table/ExportMenu";
+import { GroupHeader } from "@/components/table/GroupHeader";
+import { SortHeader } from "@/components/table/SortHeader";
+import { TableSettings } from "@/components/table/TableSettings";
+import { useHiddenColumns } from "@/components/tracking/ColumnsMenu";
+import { EditableCell } from "@/components/tracking/EditableCell";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Skeleton } from "@/components/ui/skeleton";
+
+const NUM_W = 44;
+const ACT_W = 52;
+
+const STATUS_OPTIONS = [
+  { value: "active", label: "Active" },
+  { value: "archived", label: "Archived" },
+  { value: "all", label: "All" },
+] as const;
 
 interface CompanyListingProps {
-  rows: ListingRow[];
-  offset: number;
+  semesterId: number;
+  /** Ang buong listahan ng Companies (para sa mga dialog) */
+  companies: CompanyItem[];
+  /** Nagbabago kapag kinuha ulit ang datos ng Companies (hal. pagkatapos ng dialog): kinukuha ulit ang listahan */
+  version: unknown;
+  onAddCompany: () => void;
   onEditCompany: (company: CompanyItem) => void;
   onArchiveCompany: (company: CompanyItem) => void;
   onAddDepartment: (company: CompanyItem) => void;
   onEditDepartment: (company: CompanyItem, department: DepartmentItem) => void;
   onToggleApproval: (company: CompanyItem, department: DepartmentItem) => void;
-  onArchiveDepartment: (
-    company: CompanyItem,
-    department: DepartmentItem,
-  ) => void;
+  onArchiveDepartment: (company: CompanyItem, department: DepartmentItem) => void;
   onManageMoa: (company: CompanyItem, department: DepartmentItem) => void;
-  /** Batch 11: listahan ng deployed sa company */
   onShowDeployed: (company: CompanyItem) => void;
+  /** May binago sa isang cell: kunin ulit ang datos ng Companies (bilang sa taas, Companies tab) */
+  onChanged: () => void;
 }
 
-const CELL = "whitespace-normal align-top";
+const students = (n: number) => `${n} student${n === 1 ? "" : "s"}`;
 
+/**
+ * Batch 13: Companies → "Company & department list". Isang row = isang department (o company na walang department);
+ * bawat field ay sariling column. Pagsasala, ayos (hanggang dalawa), pangkat ayon sa company at pahina sa server;
+ * mga column, ayos at pangkat ay naaalala kada coordinator. Ang cell ay nae-edit (Enter/blur = save, Esc = cancel,
+ * Tab = susunod); offline: basa lang.
+ */
 export function CompanyListing({
-  rows,
-  offset,
-  onEditCompany,
-  onArchiveCompany,
-  onAddDepartment,
-  onEditDepartment,
-  onToggleApproval,
-  onArchiveDepartment,
-  onManageMoa,
-  onShowDeployed,
+  semesterId, companies, version, onAddCompany, onEditCompany, onArchiveCompany, onAddDepartment, onEditDepartment,
+  onToggleApproval, onArchiveDepartment, onManageMoa, onShowDeployed, onChanged,
 }: CompanyListingProps) {
-  return (
-    <Table className={cn("text-sm md:min-w-[1200px]", stackedTable)}>
-      <TableHeader>
-        <TableRow>
-          <TableHead className="w-10">#</TableHead>
-          <TableHead>Company</TableHead>
-          <TableHead>Department</TableHead>
-          <TableHead>Supervisor</TableHead>
-          <TableHead>MOA</TableHead>
-          <TableHead>Signed MOA</TableHead>
-          <TableHead>Slots</TableHead>
-          <TableHead>Deployed</TableHead>
-          <TableHead className="w-12 text-right">Actions</TableHead>
-        </TableRow>
-      </TableHeader>
+  const list = useCompanyListing(semesterId, version);
+  const { view } = list;
+  const { online } = useConnection();
+  const columns = useHiddenColumns(LISTING_STORAGE_KEY, LISTING_DEFAULT_HIDDEN);
+  const visible = LISTING_COLUMNS.filter((c) => LISTING_LOCKED.includes(c.key) || !columns.isHidden(c.key));
+  const [askAgain, setAskAgain] = useState(true);
 
-      <TableBody>
-        {rows.map((row, index) => {
-          const { company, department: d } = row;
-          const dimmed = company.archived || Boolean(d?.archived);
-          const editable = Boolean(d) && !d!.archived && !company.archived;
-          const frozen = company.archived || Boolean(d?.archived);
-          const fileCount = d?.moaFiles.length ?? 0;
+  const companyOf = (r: ListingRow) => companies.find((c) => c.id === r.companyId) ?? null;
+  const departmentOf = (r: ListingRow) => companyOf(r)?.departments.find((d) => d.id === r.departmentId) ?? null;
 
+  // ---------- Pag-save ng isang cell ----------
+  async function save(r: ListingRow, target: CellTarget, field: string, value: string, seen: string | null,
+    patch: (saved: string) => Partial<ListingRow>, match: (x: ListingRow) => boolean) {
+    const id = target === "department" ? r.departmentId! : r.companyId;
+    const res = await patchListingCell(target, id, field, value, seen);
+    list.patchRows(match, patch(res.value ?? ""));
+    if (res.affected > 1 && target !== "department") {
+      notify.success(`Saved. Applies to ${students(res.affected)} at ${r.company}.`);
+    }
+    list.reload();
+    onChanged();
+  }
+
+  function companyField(r: ListingRow, field: "name" | "address" | "location" | "contactNumber", key: keyof ListingRow) {
+    const current = (r[key] as string | null) ?? null;
+    const n = r.companyStudents;
+    return {
+      note: n > 0 ? `Applies to ${students(n)} at this company.` : "Applies to every department of this company.",
+      confirm: n > 0 && askAgain ? `This changes ${r.company} for all ${students(n)} placed there. Save?` : null,
+      onSave: (v: string, previous?: string | null) =>
+        save(r, "company", field, v, previous !== undefined ? previous : current,
+          (saved) => ({ [key]: saved || null }) as Partial<ListingRow>, (x) => x.companyId === r.companyId),
+      onTakeTheirs: (theirs: string | null) => list.patchRows((x) => x.companyId === r.companyId,
+        { [key]: theirs } as Partial<ListingRow>),
+    };
+  }
+
+  function supervisorField(r: ListingRow, field: "supervisorName" | "supervisorPosition" | "supervisorContactNumber" | "supervisorEmail",
+    key: "supervisor" | "position" | "supervisorContact" | "supervisorEmail") {
+    const toCompany = r.supervisorEditTarget === "company" || r.departmentId === null;
+    const current = r[key];
+    const n = toCompany ? r.companyStudents : r.departmentStudents;
+    const match = (x: ListingRow) => (toCompany
+      ? x.companyId === r.companyId && (x.supervisorEditTarget === "company" || x.departmentId === null)
+      : x.departmentId === r.departmentId);
+    return {
+      note: toCompany
+        ? `Company's immediate supervisor. Applies to ${students(n)} at this company.`
+        : `This department's supervisor. Applies to ${students(n)}.`,
+      confirm: toCompany && n > 0 && askAgain ? `This changes the immediate supervisor of ${r.company} for ${students(n)}. Save?` : null,
+      onSave: (v: string, previous?: string | null) =>
+        save(r, toCompany ? "companySupervisor" : "department", field, v, previous !== undefined ? previous : current,
+          (saved) => ({ [key]: saved || null }) as Partial<ListingRow>, match),
+      onTakeTheirs: (theirs: string | null) => list.patchRows(match, { [key]: theirs } as Partial<ListingRow>),
+    };
+  }
+
+  function departmentField(r: ListingRow, field: "name" | "moaStart" | "moaExpiration" | "slots",
+    key: "department" | "moaStart" | "moaExpiration" | "slots") {
+    const raw = r[key];
+    const current = raw === null || raw === undefined ? null : String(raw);
+    return {
+      note: field === "slots" && (r.filled ?? 0) > 0 ? `At least ${r.filled} (already placed).` : undefined,
+      onSave: (v: string, previous?: string | null) =>
+        save(r, "department", field, v, previous !== undefined ? previous : current,
+          (saved) => ({ [key]: key === "slots" ? (saved ? Number(saved) : null) : saved || null }) as Partial<ListingRow>,
+          (x) => x.departmentId === r.departmentId),
+      onTakeTheirs: (theirs: string | null) => list.patchRows((x) => x.departmentId === r.departmentId,
+        { [key]: key === "slots" ? (theirs ? Number(theirs) : null) : theirs } as Partial<ListingRow>),
+    };
+  }
+
+  const frozen = (r: ListingRow) => r.companyArchived || r.departmentArchived;
+  const canEdit = (r: ListingRow) => online && !frozen(r);
+
+  function text(v: string | number | null | undefined) {
+    return v === null || v === undefined || v === "" ? <span className="text-muted-foreground">—</span> : v;
+  }
+
+  function moaDisplay(v: string, expiration = false) {
+    const state = expiration ? moaState(v) : null;
+    return (
+      <span className="flex flex-col items-start gap-1">
+        {formatLongDate(v)}
+        {state === "soon" && <span className="rounded-full border border-[var(--chart-3)]/50 bg-[var(--chart-3)]/10 px-1.5 text-[11px]">Expires soon</span>}
+        {state === "expired" && <span className="rounded-full border border-[var(--chart-4)]/50 bg-[var(--chart-4)]/10 px-1.5 text-[11px]">Expired</span>}
+      </span>
+    );
+  }
+
+  /** Ang laman ng isang cell sa desktop */
+  function cell(r: ListingRow, key: ListingColumnKey) {
+    const edit = canEdit(r);
+    const hasDept = r.departmentId !== null;
+    switch (key) {
+      case "company":
+        return (
+          <div>
+            {edit ? (
+              <EditableCell field="company" value={r.company} label="Company name" maxLength={255}
+                validate={(v) => (v ? null : "Company name is required.")} {...companyField(r, "name", "company")} />
+            ) : <span className="block px-2 py-1 font-medium">{r.company}</span>}
+            {r.possibleDuplicateOf.length > 0 && (
+              <p className="flex items-start gap-1 px-2 text-xs text-muted-foreground">
+                <Info className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
+                Possible duplicate of {r.possibleDuplicateOf.map((d) => `"${d.name}"`).join(", ")}
+              </p>
+            )}
+          </div>
+        );
+      case "nature": {
+        const c = companyOf(r);
+        if (!edit || !c) return <span className="block px-2 py-1">{text(r.nature)}</span>;
+        return (
+          <button type="button" onClick={() => onEditCompany(c)} title="Change it in Edit company"
+            className="w-full rounded-md px-2 py-1 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            {text(r.nature)}
+          </button>
+        );
+      }
+      case "address":
+        return edit ? <EditableCell field="address" value={r.address} label="Address" kind="multiline" maxLength={255}
+          validate={(v) => (v ? null : "Address is required.")} {...companyField(r, "address", "address")} />
+          : <span className="block px-2 py-1">{text(r.address)}</span>;
+      case "location":
+        return edit ? <EditableCell field="location" value={r.location} label="Location" maxLength={255}
+          {...companyField(r, "location", "location")} /> : <span className="block px-2 py-1">{text(r.location)}</span>;
+      case "contact":
+        return edit ? <EditableCell field="contact" value={r.contact} label="Contact no." kind="tel" maxLength={CONTACT_MAX}
+          validate={(v) => contactError(v, true, "Contact number is required.")} {...companyField(r, "contactNumber", "contact")} />
+          : <span className="block px-2 py-1">{text(r.contact)}</span>;
+      case "department": {
+        const c = companyOf(r);
+        if (!hasDept) {
           return (
-            <TableRow key={row.key} className={cn(dimmed && "opacity-60")}>
-              <TableCell className={cn(CELL, "text-muted-foreground max-md:hidden")}>
-                {offset + index + 1}
-              </TableCell>
-
-              {/* Company */}
-              <TableCell className={cn(CELL, "max-md:pr-10!")}>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium">{company.name}</span>
-                  {company.nature && (
-                    <Badge variant="secondary">{company.nature}</Badge>
-                  )}
-                  {company.archived && <ArchivedBadge />}
-                  {supervisorMissing(company) && <SupervisorMissingBadge />}
-                </div>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {company.address}
-                </p>
-                <ContactText value={company.contactNumber} className="mt-0.5 text-xs text-muted-foreground" />
-                {company.skills.length > 0 && (
-                  <div className="mt-2">
-                    <SkillChips skills={company.skills} collapseAfter={4} />
-                  </div>
-                )}
-              </TableCell>
-
-              {/* Department */}
-              <TableCell data-label="Department" className={CELL}>
-                {d ? (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium">
-                      {d.name ?? "Unnamed department"}
-                    </span>
-                    <ApprovalBadge status={d.status} />
-                    {d.archived && <ArchivedBadge />}
-                  </div>
-                ) : (
-                  <div className="flex flex-col items-start gap-2">
-                    <span className="text-xs text-muted-foreground">
-                      No departments yet
-                    </span>
-                    {!company.archived && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => onAddDepartment(company)}
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                        Add department
-                      </Button>
-                    )}
-                  </div>
-                )}
-              </TableCell>
-
-              {/* Supervisor */}
-              <TableCell data-label="Supervisor" className={CELL}>
-                {d ? (
-                  <DepartmentSupervisorLines company={company} d={d} />
-                ) : (
-                  <div className="flex flex-col gap-1 text-xs">
-                    <span className="inline-flex items-center gap-1.5 text-sm">
-                      <UserRound className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                      {company.supervisorName || "—"}
-                    </span>
-                    {company.supervisorPosition && (
-                      <span className="text-muted-foreground">
-                        {company.supervisorPosition}
-                      </span>
-                    )}
-                    <span className="text-muted-foreground">
-                      Company supervisor
-                    </span>
-                  </div>
-                )}
-              </TableCell>
-
-              {/* MOA */}
-              <TableCell data-label="MOA" className={CELL}>
-                {d ? (
-                  <MoaInfo start={d.moaStart} expiration={d.moaExpiration} />
-                ) : (
-                  <span className="text-muted-foreground">—</span>
-                )}
-              </TableCell>
-
-              {/* Signed MOA */}
-              <TableCell data-label="Signed MOA" className={CELL}>
-                {!d || (frozen && fileCount === 0) ? (
-                  <span className="text-muted-foreground">—</span>
-                ) : (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={fileCount > 0 ? "outline" : "ghost"}
-                    title={d.moaFiles.map((f) => f.name).join("\n")}
-                    onClick={() => onManageMoa(company, d)}
-                  >
-                    <Paperclip className="h-3.5 w-3.5" />
-                    {fileCount > 0
-                      ? `${fileCount} file${fileCount === 1 ? "" : "s"}`
-                      : "Upload"}
-                  </Button>
-                )}
-              </TableCell>
-
-              {/* Slots */}
-              <TableCell data-label="Slots" className={CELL}>
-                {d ? (
-                  <SlotsMeter filled={d.filled} slots={d.slots} />
-                ) : (
-                  <span className="text-muted-foreground">—</span>
-                )}
-              </TableCell>
-
-              {/* Deployed + Completed ngayon (department); bubukas ang listahan ng company */}
-              <TableCell data-label="Deployed" className={CELL}>
-                {d ? (
-                  <Button type="button" variant="link" size="sm" className="h-auto p-0 tabular-nums"
-                    onClick={() => onShowDeployed(company)} aria-label={`${d.deployed} deployed. Show students at ${company.name}`}>
-                    {d.deployed}
-                  </Button>
-                ) : (
-                  <span className="text-muted-foreground">—</span>
-                )}
-              </TableCell>
-
-              {/* Actions */}
-              <TableCell className="text-right align-top max-md:absolute max-md:top-2 max-md:right-2 max-md:w-auto! max-md:p-0!">
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    className={buttonVariants({
-                      variant: "ghost",
-                      size: "icon",
-                    })}
-                    aria-label="Row actions"
-                  >
-                    <Ellipsis className="h-4 w-4" />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    {d && editable && (
-                      <>
-                        <DropdownMenuItem
-                          className="gap-2"
-                          onClick={() => onEditDepartment(company, d)}
-                        >
-                          <Pencil className="h-4 w-4" />
-                          Edit department
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          className="gap-2"
-                          onClick={() => onToggleApproval(company, d)}
-                        >
-                          <CheckCircle2 className="h-4 w-4" />
-                          {isApproved(d.status) ? "Mark as pending" : "Approve"}
-                        </DropdownMenuItem>
-                      </>
-                    )}
-
-                    {d && (
-                      <DropdownMenuItem
-                        className="gap-2"
-                        onClick={() => onManageMoa(company, d)}
-                      >
-                        <Paperclip className="h-4 w-4" />
-                        Signed MOA files
-                      </DropdownMenuItem>
-                    )}
-
-                    {d && !company.archived && (
-                      <DropdownMenuItem
-                        className="gap-2"
-                        onClick={() => onArchiveDepartment(company, d)}
-                      >
-                        {d.archived ? (
-                          <ArchiveRestore className="h-4 w-4" />
-                        ) : (
-                          <Archive className="h-4 w-4" />
-                        )}
-                        {d.archived
-                          ? "Restore department"
-                          : "Archive department"}
-                      </DropdownMenuItem>
-                    )}
-
-                    {d && <DropdownMenuSeparator />}
-
-                    {!company.archived && (
-                      <>
-                        <DropdownMenuItem
-                          className="gap-2"
-                          onClick={() => onAddDepartment(company)}
-                        >
-                          <Plus className="h-4 w-4" />
-                          Add department
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          className="gap-2"
-                          onClick={() => onEditCompany(company)}
-                        >
-                          <Pencil className="h-4 w-4" />
-                          Edit company
-                        </DropdownMenuItem>
-                      </>
-                    )}
-
-                    <DropdownMenuItem
-                      className="gap-2"
-                      onClick={() => onArchiveCompany(company)}
-                    >
-                      {company.archived ? (
-                        <ArchiveRestore className="h-4 w-4" />
-                      ) : (
-                        <Archive className="h-4 w-4" />
-                      )}
-                      {company.archived ? "Restore company" : "Archive company"}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </TableCell>
-            </TableRow>
+            <div className="flex flex-col items-start gap-1.5 px-2 py-1">
+              <span className="text-xs text-muted-foreground">No departments yet</span>
+              {online && c && !r.companyArchived && (
+                <Button type="button" size="sm" variant="outline" onClick={() => onAddDepartment(c)}>
+                  <Plus className="h-3.5 w-3.5" /> Add department
+                </Button>
+              )}
+            </div>
           );
-        })}
-      </TableBody>
-    </Table>
+        }
+        return edit ? <EditableCell field="department" value={r.department} label="Department" maxLength={255}
+          validate={(v) => (v ? null : "Department name is required.")} {...departmentField(r, "name", "department")} />
+          : <span className="block px-2 py-1">{text(r.department)}</span>;
+      }
+      case "approval":
+        return <span className="block px-2 py-1">{r.approval ? <ApprovalBadge status={r.approval} /> : text(null)}</span>;
+      case "supervisor":
+        return (
+          <div>
+            {edit ? <EditableCell field="supervisor" value={r.supervisor} label="Supervisor" maxLength={255}
+              {...supervisorField(r, "supervisorName", "supervisor")} /> : <span className="block px-2 py-1">{text(r.supervisor)}</span>}
+            <p className="flex flex-wrap items-center gap-1 px-2 text-xs text-muted-foreground">
+              {r.supervisorFrom === "company" && r.departmentId !== null && "Company's immediate supervisor"}
+              {r.supervisorMissing && <SupervisorMissingBadge />}
+            </p>
+          </div>
+        );
+      case "position":
+        return edit ? <EditableCell field="position" value={r.position} label="Position" maxLength={255}
+          {...supervisorField(r, "supervisorPosition", "position")} /> : <span className="block px-2 py-1">{text(r.position)}</span>;
+      case "supervisorContact":
+        return edit ? <EditableCell field="supervisorContact" value={r.supervisorContact} label="Supervisor contact" kind="tel"
+          maxLength={CONTACT_MAX} validate={(v) => contactError(v, r.supervisorEditTarget === "company")}
+          {...supervisorField(r, "supervisorContactNumber", "supervisorContact")} />
+          : <span className="block px-2 py-1">{text(r.supervisorContact)}</span>;
+      case "supervisorEmail":
+        return edit ? <EditableCell field="supervisorEmail" value={r.supervisorEmail} label="Supervisor email" kind="email"
+          maxLength={255} validate={(v) => (!v && r.supervisorEditTarget !== "company") || EMAIL_PATTERN.test(v) ? null : "Enter a valid email address."}
+          {...supervisorField(r, "supervisorEmail", "supervisorEmail")} />
+          : <span className="block break-all px-2 py-1">{text(r.supervisorEmail)}</span>;
+      case "moaStart":
+        if (!hasDept) return <span className="block px-2 py-1">{text(null)}</span>;
+        return edit ? <EditableCell field="moaStart" value={r.moaStart} label="MOA start" kind="date"
+          display={(v) => moaDisplay(v)} {...departmentField(r, "moaStart", "moaStart")} />
+          : <span className="block px-2 py-1">{r.moaStart ? moaDisplay(r.moaStart) : text(null)}</span>;
+      case "moaExpiration":
+        if (!hasDept) return <span className="block px-2 py-1">{text(null)}</span>;
+        return edit ? <EditableCell field="moaExpiration" value={r.moaExpiration} label="MOA expiration" kind="date"
+          display={(v) => moaDisplay(v, true)}
+          validate={(v) => (v && r.moaStart && v < r.moaStart ? "The MOA expiration can't be before its start date." : null)}
+          {...departmentField(r, "moaExpiration", "moaExpiration")} />
+          : <span className="block px-2 py-1">{r.moaExpiration ? moaDisplay(r.moaExpiration, true) : text(null)}</span>;
+      case "moaFiles": {
+        const c = companyOf(r);
+        const d = departmentOf(r);
+        if (!hasDept || !c || !d || (frozen(r) && r.moaFiles === 0)) return <span className="block px-2 py-1">{text(null)}</span>;
+        return (
+          <Button type="button" size="sm" variant={r.moaFiles > 0 ? "outline" : "ghost"} className="mx-1" disabled={!online && r.moaFiles === 0}
+            onClick={() => onManageMoa(c, d)}>
+            <Paperclip className="h-3.5 w-3.5" />
+            {r.moaFiles > 0 ? `${r.moaFiles} file${r.moaFiles === 1 ? "" : "s"}` : "Upload"}
+          </Button>
+        );
+      }
+      case "slots":
+        if (!hasDept) return <span className="block px-2 py-1">{text(null)}</span>;
+        return edit ? <EditableCell field="slots" value={r.slots === null ? null : String(r.slots)} label="Slots" kind="number"
+          validate={(v) => {
+            const n = Number(v);
+            if (!Number.isInteger(n) || n < 1 || n > 500) return "Slots must be a number from 1 to 500.";
+            if (n < (r.filled ?? 0)) return `${r.filled} already placed. Slots can't be lower than that.`;
+            return null;
+          }} {...departmentField(r, "slots", "slots")} />
+          : <span className="block px-2 py-1 tabular-nums">{text(r.slots)}</span>;
+      case "filled":
+        return <span className="block px-2 py-1 tabular-nums">{text(r.filled)}</span>;
+      case "deployed": {
+        const c = companyOf(r);
+        if (!hasDept || !c) return <span className="block px-2 py-1">{text(null)}</span>;
+        return (
+          <Button type="button" variant="link" size="sm" className="h-auto px-2 py-1 tabular-nums"
+            onClick={() => onShowDeployed(c)} aria-label={`${r.deployed} deployed. Show students at ${r.company}`}>
+            {r.deployed}
+          </Button>
+        );
+      }
+      case "skills":
+        return r.skills.length > 0 ? <div className="px-2 py-1"><SkillChips skills={r.skills} collapseAfter={4} /></div> : text(null);
+      case "companyStatus":
+        return <span className="block px-2 py-1">{r.companyArchived ? "Archived" : "Active"}</span>;
+      case "departmentStatus":
+        return <span className="block px-2 py-1">{hasDept ? (r.departmentArchived ? "Archived" : "Active") : text(null)}</span>;
+    }
+  }
+
+  /** Sa phone: ang halaga bilang teksto; ang pag-edit ay sa Edit company / Edit department */
+  function phoneValue(r: ListingRow, key: ListingColumnKey) {
+    switch (key) {
+      case "approval": return r.approval ? <ApprovalBadge status={r.approval} /> : text(null);
+      case "moaStart": return r.moaStart ? formatLongDate(r.moaStart) : text(null);
+      case "moaExpiration": return r.moaExpiration ? moaDisplay(r.moaExpiration, true) : text(null);
+      case "moaFiles": case "deployed": return cell(r, key);
+      case "department": return r.departmentId === null ? cell(r, key) : text(r.department);
+      case "skills": return r.skills.length > 0 ? <SkillChips skills={r.skills} collapseAfter={4} /> : text(null);
+      case "companyStatus": return r.companyArchived ? "Archived" : "Active";
+      case "departmentStatus": return r.departmentId === null ? text(null) : r.departmentArchived ? "Archived" : "Active";
+      case "company": return <span className="font-medium">{r.company}</span>;
+      case "nature": return text(r.nature);
+      case "address": return text(r.address);
+      case "location": return text(r.location);
+      case "contact": return text(r.contact);
+      case "supervisor": return text(r.supervisor);
+      case "position": return text(r.position);
+      case "supervisorContact": return text(r.supervisorContact);
+      case "supervisorEmail": return <span className="break-all">{text(r.supervisorEmail)}</span>;
+      case "slots": return text(r.slots);
+      case "filled": return text(r.filled);
+    }
+  }
+
+  const COMPANY_KEYS: ListingColumnKey[] = ["company", "nature", "address", "location", "contact"];
+  const DEPT_KEYS: ListingColumnKey[] = ["department", "moaStart", "moaExpiration", "slots"];
+
+  /** Sa phone, ang editable na field ay bukas sa dialog na may ganitong field */
+  function phoneEdit(r: ListingRow, key: ListingColumnKey) {
+    if (!canEdit(r)) return null;
+    const c = companyOf(r);
+    const d = departmentOf(r);
+    if (!c) return null;
+    const supervisorKey = ["supervisor", "position", "supervisorContact", "supervisorEmail"].includes(key);
+    if (COMPANY_KEYS.includes(key) || (supervisorKey && (r.supervisorEditTarget === "company" || !d))) {
+      return () => onEditCompany(c);
+    }
+    if (d && (DEPT_KEYS.includes(key) || supervisorKey)) return () => onEditDepartment(c, d);
+    return null;
+  }
+
+  function actions(r: ListingRow) {
+    const c = companyOf(r);
+    const d = departmentOf(r);
+    if (!c) return null;
+    const editable = Boolean(d) && !d!.archived && !c.archived && online;
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger className={buttonVariants({ variant: "ghost", size: "icon" })} aria-label={`Actions for ${r.company}${r.department ? `, ${r.department}` : ""}`}>
+          <Ellipsis className="h-4 w-4" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {d && editable && (
+            <>
+              <DropdownMenuItem className="gap-2" onClick={() => onEditDepartment(c, d)}>
+                <Pencil className="h-4 w-4" /> Edit department
+              </DropdownMenuItem>
+              <DropdownMenuItem className="gap-2" onClick={() => onToggleApproval(c, d)}>
+                <CheckCircle2 className="h-4 w-4" /> {isApproved(d.status) ? "Mark as pending" : "Approve"}
+              </DropdownMenuItem>
+            </>
+          )}
+          {d && (
+            <DropdownMenuItem className="gap-2" onClick={() => onManageMoa(c, d)}>
+              <Paperclip className="h-4 w-4" /> Signed MOA files
+            </DropdownMenuItem>
+          )}
+          {d && !c.archived && online && (
+            <DropdownMenuItem className="gap-2" onClick={() => onArchiveDepartment(c, d)}>
+              {d.archived ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
+              {d.archived ? "Restore department" : "Archive department"}
+            </DropdownMenuItem>
+          )}
+          {d && <DropdownMenuSeparator />}
+          {!c.archived && online && (
+            <>
+              <DropdownMenuItem className="gap-2" onClick={() => onAddDepartment(c)}>
+                <Plus className="h-4 w-4" /> Add department
+              </DropdownMenuItem>
+              <DropdownMenuItem className="gap-2" onClick={() => onEditCompany(c)}>
+                <Pencil className="h-4 w-4" /> Edit company
+              </DropdownMenuItem>
+            </>
+          )}
+          {online && (
+            <DropdownMenuItem className="gap-2" onClick={() => onArchiveCompany(c)}>
+              {c.archived ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
+              {c.archived ? "Restore company" : "Archive company"}
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
+
+  const { data } = list;
+  const rows = data?.rows ?? [];
+  const groups = new Map((data?.groups ?? []).map((g) => [g.key, g]));
+  const grouped = view.group === "company";
+  const offset = (list.page - 1) * list.size;
+  const minWidth = NUM_W + visible.reduce((s, c) => s + c.width, 0) + ACT_W;
+  const sortOptions = LISTING_COLUMNS.filter((c) => c.sort && c.key !== "departmentStatus")
+    .map((c) => ({ key: c.sort!, label: c.key === "companyStatus" ? "Status" : c.label }));
+  const settingsColumns = LISTING_COLUMNS.map((c) => ({ key: c.key, label: c.label, group: c.group, locked: LISTING_LOCKED.includes(c.key) }));
+
+  /** Mga hanay kasama ang hanay ng pangkat; ang nakatiklop na pangkat ay walang hanay sa ilalim */
+  const items: ({ kind: "group"; key: string } | { kind: "row"; row: ListingRow; index: number })[] = [];
+  rows.forEach((r, index) => {
+    const key = `c:${r.companyId}`;
+    if (grouped && (index === 0 || rows[index - 1].companyId !== r.companyId)) items.push({ kind: "group", key });
+    if (!grouped || !view.isCollapsed(key)) items.push({ kind: "row", row: r, index });
+  });
+
+  function groupHeader(key: string, as: "tr" | "li") {
+    const g = groups.get(key);
+    if (!g) return null;
+    return (
+      <GroupHeader as={as} colSpan={visible.length + 2} label={g.label}
+        detail={`${g.rows} ${g.rows === 1 ? "row" : "rows"} · ${students(g.students)} deployed`}
+        collapsed={view.isCollapsed(key)} continued={g.startsBefore} onToggle={() => view.toggleCollapsed(key)} />
+    );
+  }
+
+  function columnHeader(c: ListingColumn) {
+    return c.sort ? <SortHeader label={c.label} field={c.sort} sort={view.sort} onSort={view.toggleSort} /> : c.label;
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center">
+        <div className="relative w-full lg:w-72">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input placeholder="Search company, department, supervisor…" className="pl-9" value={list.q}
+            onChange={(e) => list.setQ(e.target.value)} aria-label="Search the company and department list" />
+        </div>
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+          <NativeSelect aria-label="Filter by nature" value={list.natureId} onChange={(e) => list.setFilter("natureId", e.target.value)}>
+            <NativeSelectOption value="">All natures</NativeSelectOption>
+            {(data?.natures ?? []).map((n) => <NativeSelectOption key={n.id} value={String(n.id)}>{n.name}</NativeSelectOption>)}
+          </NativeSelect>
+          <NativeSelect aria-label="Filter by approval" value={list.approval} onChange={(e) => list.setFilter("approval", e.target.value)}>
+            <NativeSelectOption value="all">Any approval</NativeSelectOption>
+            <NativeSelectOption value="approved">Approved</NativeSelectOption>
+            <NativeSelectOption value="pending">Pending</NativeSelectOption>
+          </NativeSelect>
+          <NativeSelect aria-label="Filter by slots" value={list.slots} onChange={(e) => list.setFilter("slots", e.target.value)}>
+            <NativeSelectOption value="all">Any slots</NativeSelectOption>
+            <NativeSelectOption value="open">With open slots</NativeSelectOption>
+            <NativeSelectOption value="full">Full</NativeSelectOption>
+          </NativeSelect>
+          <NativeSelect aria-label="Filter by status" value={list.status} onChange={(e) => list.setFilter("status", e.target.value)}>
+            {STATUS_OPTIONS.map((o) => <NativeSelectOption key={o.value} value={o.value}>{o.label}</NativeSelectOption>)}
+          </NativeSelect>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
+          <TableSettings
+            columns={settingsColumns}
+            hidden={columns.hidden}
+            onToggle={columns.toggle}
+            onReset={() => { columns.setHidden(LISTING_DEFAULT_HIDDEN); view.reset(); list.setFilter("duplicates", false); }}
+            sortOptions={sortOptions}
+            sort={view.sort}
+            onSortChange={view.setSort}
+            groupOptions={[{ value: "none", label: "None" }, { value: "company", label: "Company" }]}
+            group={view.group}
+            onGroupChange={view.setGroup}
+          >
+            <label className="flex min-h-8 items-center gap-2 text-sm">
+              <input type="checkbox" className="size-4 accent-primary" checked={list.duplicates}
+                onChange={(e) => list.setFilter("duplicates", e.target.checked)} />
+              Only possible duplicate companies{data ? ` (${data.duplicates})` : ""}
+            </label>
+            <label className="flex min-h-8 items-center gap-2 text-sm">
+              <input type="checkbox" className="size-4 accent-primary" checked={askAgain} onChange={(e) => setAskAgain(e.target.checked)} />
+              Ask before saving a change that applies to many students
+            </label>
+            <p className="text-xs text-muted-foreground">
+              Possible duplicates are only a hint (similar names, like "ABC Corp" and "ABC Corp."). Nothing is merged.
+            </p>
+          </TableSettings>
+          <ExportMenu disabled={!online || rows.length === 0} disabledReason={!online ? "Needs a connection" : "Nothing to export"}
+            onExport={(kind) => exportListing(list.request, kind === "xlsx" ? "xlsx" : "csv", visible.map((c) => c.key), kind === "csv-all")} />
+        </div>
+      </div>
+
+      {!online ? (
+        <p className="flex items-center gap-2 rounded-lg border bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
+          <WifiOff className="h-4 w-4 shrink-0" /> You're offline. Editing is off until you're back online. Showing the last saved list.
+        </p>
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          <span className="max-md:hidden">
+            One row per department. Click a cell to edit it (Enter or click away to save, Esc to cancel, Tab for the next cell).{" "}
+          </span>
+          <span className="md:hidden">One card per department. Tap a field to change it. </span>
+          Company name, address, contact and the company's supervisor change the company for every student placed there.
+        </p>
+      )}
+
+      {list.error && <p className="text-sm text-destructive">{list.error}</p>}
+
+      <div className="isolate rounded-xl border bg-card">
+        {list.loading && !data ? (
+          <div className="flex flex-col gap-2 p-4" aria-busy="true">
+            {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
+          </div>
+        ) : rows.length === 0 ? (
+          <div className="flex flex-col items-center gap-3 px-4 py-12 text-center">
+            <p className="text-sm text-muted-foreground">
+              {list.filtered ? "Nothing matches your filters." : "No companies yet. Add a company and its departments."}
+            </p>
+            {list.filtered ? (
+              <Button type="button" variant="outline" size="sm" onClick={list.resetFilters}>Reset filters</Button>
+            ) : online && (
+              <Button type="button" size="sm" onClick={onAddCompany}>
+                <Plus className="h-3.5 w-3.5" /> Add company
+              </Button>
+            )}
+          </div>
+        ) : (
+          <>
+            <div className="overflow-x-auto max-md:hidden">
+              <table className="w-full table-fixed border-collapse text-sm" style={{ minWidth }}>
+                <colgroup>
+                  <col style={{ width: NUM_W }} />
+                  {visible.map((c) => <col key={c.key} style={{ width: c.width }} />)}
+                  <col style={{ width: ACT_W }} />
+                </colgroup>
+                <thead>
+                  <tr className="border-b text-left text-xs text-muted-foreground">
+                    <th scope="col" className="px-2 py-2 font-medium">#</th>
+                    {visible.map((c) => (
+                      <th key={c.key} scope="col" aria-sort={c.sort ? ariaSort(view.sort, c.sort) : undefined}
+                        className="px-2 py-2 align-bottom font-medium">
+                        {columnHeader(c)}
+                      </th>
+                    ))}
+                    <th scope="col" className="px-2 py-2"><span className="sr-only">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map((it) => it.kind === "group" ? (
+                    <Fragment key={it.key}>{groupHeader(it.key, "tr")}</Fragment>
+                  ) : (
+                    <tr key={it.row.key} className={cn("border-b align-top last:border-0 hover:bg-muted/30", frozen(it.row) && "opacity-60")}>
+                      <td className="px-2 py-2 text-muted-foreground tabular-nums">{offset + it.index + 1}</td>
+                      {visible.map((c) => (
+                        <td key={c.key} className="whitespace-normal break-words px-0 py-1">{cell(it.row, c.key)}</td>
+                      ))}
+                      <td className="px-1 py-1 text-right">{actions(it.row)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Phone: card bawat row; bawat nakikitang field ay may sariling linya na may label */}
+            <ul className="flex flex-col md:hidden">
+              {items.map((it) => it.kind === "group" ? (
+                <Fragment key={it.key}>{groupHeader(it.key, "li")}</Fragment>
+              ) : (
+                <li key={it.row.key} data-edit-row className={cn("relative border-b p-3 last:border-0", frozen(it.row) && "opacity-60")}>
+                  <div className="absolute right-2 top-2">{actions(it.row)}</div>
+                  <dl className="flex flex-col gap-2 pr-10">
+                    {visible.map((c) => {
+                      const edit = phoneEdit(it.row, c.key);
+                      return (
+                        <div key={c.key} className="min-w-0">
+                          <dt className="text-xs font-medium text-muted-foreground">{c.label}</dt>
+                          <dd className="break-words text-sm">
+                            {edit ? (
+                              <button type="button" onClick={edit} aria-label={`Edit ${c.label}`}
+                                className="inline-flex min-h-11 w-full items-start gap-1.5 text-left">
+                                <span className="min-w-0 flex-1">{phoneValue(it.row, c.key)}</span>
+                                <Pencil className="mt-1 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                              </button>
+                            ) : phoneValue(it.row, c.key)}
+                          </dd>
+                          {c.key === "company" && it.row.possibleDuplicateOf.length > 0 && (
+                            <p className="text-xs text-muted-foreground">
+                              Possible duplicate of {it.row.possibleDuplicateOf.map((d) => `"${d.name}"`).join(", ")}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </dl>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {data && data.total > 0 && (
+          <DataTablePagination page={list.page} pageSize={list.size} total={data.total} pageSizeOptions={[...LISTING_PAGE_SIZES]}
+            onPageChange={list.setPage} onPageSizeChange={list.setSize} />
+        )}
+      </div>
+    </div>
   );
 }

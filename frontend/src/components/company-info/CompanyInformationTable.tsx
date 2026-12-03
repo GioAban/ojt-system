@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import {
-  ArrowDown, ArrowUp, ArrowUpDown, CalendarRange, Download, Ellipsis, Eye, Pencil, Plus, Repeat, Search, UserMinus, WifiOff,
+  CalendarRange, Ellipsis, Eye, Pencil, Plus, Repeat, Search, UserMinus, WifiOff,
 } from "lucide-react";
 import { CONTACT_MAX, contactError } from "@/lib/company";
 import { formatDeployed, formatLongDate } from "@/lib/dates";
@@ -9,7 +9,16 @@ import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { useConnection } from "@/offline/connection";
 import type { CompanyInfoRow, CompanyInfoStatus } from "@/types/companyInfo";
-import { exportCompanyInfo, patchCompany, patchSupervisor, patchTrainingPeriod } from "@/components/company-info/api";
+import {
+  exportCompanyInfo, patchCompany, patchRequiredHours, patchSupervisor, patchTrainingPeriod,
+} from "@/components/company-info/api";
+import { ariaSort } from "@/hooks/useTableView";
+import { ExportMenu } from "@/components/table/ExportMenu";
+import { GroupHeader } from "@/components/table/GroupHeader";
+import { SortHeader } from "@/components/table/SortHeader";
+import { TableSettings } from "@/components/table/TableSettings";
+import { RequiredHoursCell } from "@/components/students/RequiredHoursCell";
+import { formatHoursValue } from "@/lib/requiredHours";
 import {
   COMPANY_INFO_COLUMNS, DEFAULT_HIDDEN, PAGE_SIZES, STATUS_OPTIONS, STORAGE_KEY, type CompanyInfoColumnKey,
 } from "@/components/company-info/columns";
@@ -18,7 +27,7 @@ import { DataTablePagination } from "@/components/DataTablePagination";
 import { DeployStudentDialog } from "@/components/companies/DeployStudentDialog";
 import { RemoveFromCompanyDialog, type RemoveTarget } from "@/components/companies/RemoveFromCompanyDialog";
 import { StudentSummarySheet } from "@/components/students/StudentSummarySheet";
-import { ColumnsMenu, useHiddenColumns } from "@/components/tracking/ColumnsMenu";
+import { useHiddenColumns } from "@/components/tracking/ColumnsMenu";
 import { EditableCell } from "@/components/tracking/EditableCell";
 import { TrainingPeriodDialog } from "@/components/tracking/TrainingPeriodDialog";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -65,7 +74,6 @@ export function CompanyInformationTable({
   const ci = useCompanyInfo(semesterId, initialFilters);
   const { online } = useConnection();
   const editable = mode === "edit" && online;
-  const [exporting, setExporting] = useState(false);
   const [viewing, setViewing] = useState<number | null>(null);
   const [dates, setDates] = useState<{ row: CompanyInfoRow; focus: "start" | "end" } | null>(null);
   const [deploy, setDeploy] = useState<{ student: { id: number; name: string } | null } | null>(null);
@@ -83,18 +91,24 @@ export function CompanyInformationTable({
     if (affected > 1) notify.success(`Saved. Also updated for ${affected - 1} other student(s) in this ${where}.`);
   }
 
-  async function saveCompany(r: CompanyInfoRow, field: "address" | "contactNumber" | "location", value: string) {
-    const res = await patchCompany(r.companyId, field, value);
+  async function saveCompany(r: CompanyInfoRow, field: "address" | "contactNumber" | "location", value: string,
+    previous?: string | null) {
+    const seen = previous !== undefined ? previous
+      : field === "address" ? r.address : field === "contactNumber" ? r.contactNumber : r.location;
+    const res = await patchCompany(r.companyId, field, value, seen);
     const saved = res.value ?? "";
     ci.patchRows((x) => x.companyId === r.companyId,
       field === "address" ? { address: saved } : field === "contactNumber" ? { contactNumber: saved } : { location: saved });
     alsoUpdated(res.affected, "company");
   }
 
-  async function saveSupervisor(r: CompanyInfoRow, field: "supervisorName" | "supervisorPosition", value: string) {
+  async function saveSupervisor(r: CompanyInfoRow, field: "supervisorName" | "supervisorPosition", value: string,
+    previous?: string | null) {
     // Galing sa company ang ipinapakitang supervisor: ang immediate supervisor ng company ang binabago
     const toCompany = r.supervisorEditTarget === "company";
-    const res = await patchSupervisor({ kind: toCompany ? "company" : "department", id: toCompany ? r.companyId : r.departmentId }, field, value);
+    const seen = previous !== undefined ? previous : field === "supervisorName" ? r.supervisorName : r.supervisorPosition;
+    const res = await patchSupervisor({ kind: toCompany ? "company" : "department", id: toCompany ? r.companyId : r.departmentId },
+      field, value, seen);
     const saved = res.value ?? "";
     ci.patchRows(
       (x) => (toCompany ? x.companyId === r.companyId && x.supervisorEditTarget === "company" : x.departmentId === r.departmentId),
@@ -103,15 +117,17 @@ export function CompanyInformationTable({
     alsoUpdated(res.affected, toCompany ? "company" : "department");
   }
 
-  async function exportExcel() {
-    setExporting(true);
-    try {
-      await exportCompanyInfo(ci.request, visible.map((c) => c.key));
-    } catch (err) {
-      notify.error(err instanceof Error ? err.message : "Couldn't download the file.");
-    } finally {
-      setExporting(false);
-    }
+  /** Batch 13: required hours ng isang student (custom, o null = ibalik sa program) */
+  async function saveRequiredHours(r: CompanyInfoRow, hours: number | null, previous: number | null) {
+    const res = await patchRequiredHours(r.id, hours, previous);
+    ci.patchRows((x) => x.id === r.id, { requiredHours: res.hours, requiredSource: res.source, programHours: res.programHours });
+    onChanged?.();
+  }
+
+  /** % ng required hours, hanggang 100 (gaya ng Dashboard: Checked na oras lang) */
+  function progressOf(r: CompanyInfoRow) {
+    if (!r.requiredHours || r.requiredHours <= 0) return null;
+    return Math.round((Math.min(r.renderedHours, r.requiredHours) / r.requiredHours) * 100);
   }
 
   function dateButton(r: CompanyInfoRow, which: "start" | "end", className?: string) {
@@ -140,28 +156,50 @@ export function CompanyInformationTable({
       case "code": return <span className="px-2">{r.subjectCode}</span>;
       case "company": return <span className="block px-2">{companyLabel(r)}</span>;
       case "address":
-        return editable ? <EditableCell value={r.address} label="Company address" kind="multiline" maxLength={255}
-          validate={(v) => (v ? null : "Company address is required.")} onSave={(v) => saveCompany(r, "address", v)} />
+        return editable ? <EditableCell field="address" value={r.address} label="Company address" kind="multiline" maxLength={255}
+          validate={(v) => (v ? null : "Company address is required.")} onSave={(v, p) => saveCompany(r, "address", v, p)}
+          onTakeTheirs={(t) => ci.patchRows((x) => x.companyId === r.companyId, { address: t })} />
           : <span className="block px-2">{r.address ?? "—"}</span>;
       case "contact":
-        return editable ? <EditableCell value={r.contactNumber} label="Contact No." kind="tel" maxLength={CONTACT_MAX}
-          validate={(v) => contactError(v, true, "Contact number is required.")} onSave={(v) => saveCompany(r, "contactNumber", v)} />
+        return editable ? <EditableCell field="contact" value={r.contactNumber} label="Contact No." kind="tel" maxLength={CONTACT_MAX}
+          validate={(v) => contactError(v, true, "Contact number is required.")} onSave={(v, p) => saveCompany(r, "contactNumber", v, p)}
+          onTakeTheirs={(t) => ci.patchRows((x) => x.companyId === r.companyId, { contactNumber: t })} />
           : <span className="block px-2">{r.contactNumber ?? "—"}</span>;
       case "supervisor":
-        return editable ? <EditableCell value={r.supervisorName} label="Supervisor's name" maxLength={255}
-          onSave={(v) => saveSupervisor(r, "supervisorName", v)} /> : <span className="block px-2">{r.supervisorName ?? "—"}</span>;
+        return editable ? <EditableCell field="supervisor" value={r.supervisorName} label="Supervisor's name" maxLength={255}
+          onSave={(v, p) => saveSupervisor(r, "supervisorName", v, p)} /> : <span className="block px-2">{r.supervisorName ?? "—"}</span>;
       case "position":
-        return editable ? <EditableCell value={r.supervisorPosition} label="Position" maxLength={255}
-          onSave={(v) => saveSupervisor(r, "supervisorPosition", v)} /> : <span className="block px-2">{r.supervisorPosition ?? "—"}</span>;
+        return editable ? <EditableCell field="position" value={r.supervisorPosition} label="Position" maxLength={255}
+          onSave={(v, p) => saveSupervisor(r, "supervisorPosition", v, p)} /> : <span className="block px-2">{r.supervisorPosition ?? "—"}</span>;
       case "started": return dateButton(r, "start");
       case "ended": return dateButton(r, "end");
       case "location":
-        return editable ? <EditableCell value={r.location} label="Location" maxLength={255} onSave={(v) => saveCompany(r, "location", v)} />
+        return editable ? <EditableCell field="location" value={r.location} label="Location" maxLength={255}
+          onSave={(v, p) => saveCompany(r, "location", v, p)} />
           : <span className="block px-2">{r.location ?? "—"}</span>;
       case "department": return <span className="px-2">{r.departmentName ?? "—"}</span>;
       case "status": return <span className="px-2">{r.status}</span>;
       case "year": return <span className="px-2">{r.year ?? "—"}</span>;
       case "deployedOn": return <span className="px-2">{r.deployedAt ? formatDeployed(r.deployedAt) : "—"}</span>;
+      case "requiredHours":
+        return <RequiredHoursCell editable={editable}
+          value={{ hours: r.requiredHours, source: r.requiredSource, programHours: r.programHours }}
+          onSave={(h, prev) => saveRequiredHours(r, h, prev)} />;
+      case "requiredSource":
+        return <span className="block px-2 py-1">{r.requiredHours === null ? "—" : r.requiredSource === "custom" ? "Custom" : "Program"}</span>;
+      case "hours": return <span className="block px-2 py-1 tabular-nums">{formatHoursValue(r.renderedHours)}</span>;
+      case "progress": {
+        const pct = progressOf(r);
+        if (pct === null) return <span className="block px-2 py-1 text-muted-foreground">No required hours</span>;
+        return (
+          <span className="flex flex-col gap-1 px-2 py-1">
+            <span className="tabular-nums">{pct}%</span>
+            <span className="h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
+              <span className="block h-full rounded-full bg-[var(--chart-1)]" style={{ width: `${pct}%` }} />
+            </span>
+          </span>
+        );
+      }
     }
   }
 
@@ -202,7 +240,109 @@ export function CompanyInformationTable({
   const rows = data?.rows ?? [];
   const offset = (ci.page - 1) * ci.size;
   const minWidth = NUM_W + visible.reduce((s, c) => s + c.width, 0) + 48;
-  const options = COMPANY_INFO_COLUMNS.filter((c) => !lockedColumns.includes(c.key)).map((c) => ({ key: c.key, label: c.label }));
+  const settingsColumns = COMPANY_INFO_COLUMNS.map((c) => ({ key: c.key, label: c.label, group: c.group, locked: lockedColumns.includes(c.key) }));
+  const sortOptions = COMPANY_INFO_COLUMNS.filter((c) => c.sort).map((c) => ({ key: c.sort!, label: c.label }));
+  const { view } = ci;
+  const grouped = view.group !== "none";
+  const groups = new Map((data?.groups ?? []).map((g) => [g.key, g]));
+  const groupKey = (r: CompanyInfoRow) => (view.group === "department" ? `d:${r.departmentId}` : `c:${r.companyId}`);
+  const items: ({ kind: "group"; key: string } | { kind: "row"; row: CompanyInfoRow; index: number })[] = [];
+  rows.forEach((r, index) => {
+    const key = groupKey(r);
+    if (grouped && (index === 0 || groupKey(rows[index - 1]) !== key)) items.push({ kind: "group", key });
+    if (!grouped || !view.isCollapsed(key)) items.push({ kind: "row", row: r, index });
+  });
+  function groupHeader(key: string, as: "tr" | "li") {
+    const g = groups.get(key);
+    if (!g) return null;
+    return (
+      <GroupHeader as={as} colSpan={visible.length + 2} label={g.label}
+        detail={`${g.rows} student${g.rows === 1 ? "" : "s"}`} collapsed={view.isCollapsed(key)} continued={g.startsBefore}
+        onToggle={() => view.toggleCollapsed(key)} />
+    );
+  }
+
+  function tableRow(r: CompanyInfoRow, idx: number) {
+    return (
+      <tr key={r.id} className="border-b align-top last:border-0 hover:bg-muted/30">
+        <td className="sticky left-0 z-[1] bg-card px-2 py-2 text-muted-foreground">{offset + idx + 1}</td>
+        {visible.map((c, i) => {
+          const sticky = (c.key === "studentId" || c.key === "name") && visible.slice(0, i).every((x) => x.key === "studentId" || x.key === "name");
+          const left = NUM_W + visible.slice(0, i).reduce((s, x) => s + x.width, 0);
+          return (
+            <td key={c.key} className={cn("whitespace-normal break-words px-0 py-1", sticky && "sticky z-[1] bg-card")}
+              style={sticky ? { left } : undefined}>
+              {cell(r, c.key)}
+            </td>
+          );
+        })}
+        <td className="px-1 py-1 text-right">{actions(r)}</td>
+      </tr>
+    );
+  }
+
+  function phoneCard(r: CompanyInfoRow) {
+    return (
+      <li key={r.id} data-edit-row className="flex items-start gap-2 p-3">
+        <div className="min-w-0 flex-1">
+          <button type="button" onClick={() => setViewing(r.id)} className="text-left text-sm font-medium hover:underline">
+            {displayName(r)}
+          </button>
+          <p className="text-xs text-muted-foreground">{r.studentNumber} · {r.subjectCode}</p>
+          <p className="mt-1 text-sm">{companyLabel(r)}</p>
+          {(r.supervisorName || r.supervisorPosition) && (
+            <p className="text-xs text-muted-foreground">{[r.supervisorName, r.supervisorPosition].filter(Boolean).join(", ")}</p>
+          )}
+          <dl className="mt-1 grid grid-cols-[auto_1fr] items-center gap-x-3 text-xs">
+            {(["start", "end"] as const).map((w) => {
+              const v = w === "start" ? r.startDate : r.endDate;
+              return (
+                <div key={w} className="contents">
+                  <dt className="text-muted-foreground">{w === "start" ? "Started" : "Ended"}</dt>
+                  <dd>
+                    {editable ? (
+                      <button type="button" onClick={() => setDates({ row: r, focus: w })}
+                        aria-label={`${w === "start" ? "Date started" : "Date ended"}: ${v ? formatLongDate(v) : "Not set"}. Edit`}
+                        className="inline-flex min-h-11 items-center gap-1.5 text-left text-primary underline-offset-2 hover:underline">
+                        {v ? formatLongDate(v) : "Not set"} <Pencil className="h-3 w-3" aria-hidden />
+                      </button>
+                    ) : (
+                      <span className="inline-flex min-h-8 items-center">{v ? formatLongDate(v) : "Not set"}</span>
+                    )}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+          {r.location && <p className="text-xs text-muted-foreground">{r.location}</p>}
+          {(!columns.isHidden("requiredHours") || !columns.isHidden("progress")) && (
+            <dl className="mt-1 flex flex-col gap-1 text-xs">
+              {!columns.isHidden("requiredHours") && (
+                <div>
+                  <dt className="text-muted-foreground">Required hours</dt>
+                  <dd className="text-sm">
+                    <RequiredHoursCell editable={editable}
+                      value={{ hours: r.requiredHours, source: r.requiredSource, programHours: r.programHours }}
+                      onSave={(h, prev) => saveRequiredHours(r, h, prev)} />
+                  </dd>
+                </div>
+              )}
+              {!columns.isHidden("progress") && (
+                <div>
+                  <dt className="text-muted-foreground">Progress (Checked hours)</dt>
+                  <dd className="text-sm tabular-nums">
+                    {progressOf(r) === null ? "No required hours"
+                      : `${formatHoursValue(r.renderedHours)} of ${formatHoursValue(r.requiredHours)} · ${progressOf(r)}%`}
+                  </dd>
+                </div>
+              )}
+            </dl>
+          )}
+        </div>
+        {actions(r)}
+      </li>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-3">
@@ -231,18 +371,25 @@ export function CompanyInformationTable({
           </NativeSelect>
         </div>
         <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
-          <ColumnsMenu
-            label="Advanced settings"
-            options={options}
+          <TableSettings
+            columns={settingsColumns}
             hidden={columns.hidden}
             onToggle={columns.toggle}
-            onShowAll={columns.showAll}
-            onHideAll={() => columns.setHidden(options.map((c) => c.key))}
-          />
-          <Button type="button" variant="outline" size="sm" disabled={exporting || !online || rows.length === 0}
-            title={!online ? "Needs a connection" : "Download the visible columns as Excel"} onClick={() => void exportExcel()}>
-            <Download className="h-3.5 w-3.5" /> {exporting ? "Preparing..." : "Excel"}
-          </Button>
+            onReset={() => { columns.setHidden(DEFAULT_HIDDEN); view.reset(); }}
+            sortOptions={sortOptions}
+            sort={view.sort}
+            onSortChange={view.setSort}
+            groupOptions={[{ value: "none", label: "None" }, { value: "company", label: "Company" }, { value: "department", label: "Department" }]}
+            group={view.group}
+            onGroupChange={view.setGroup}
+          >
+            <p className="text-xs text-muted-foreground">
+              Required hours come from your program (set by the director on Programs) unless you set a custom value for a
+              student. Hours rendered count Checked DTRs only, as on the Dashboard.
+            </p>
+          </TableSettings>
+          <ExportMenu disabled={!online || rows.length === 0} disabledReason={!online ? "Needs a connection" : "Nothing to export"}
+            onExport={(kind) => exportCompanyInfo(ci.request, visible.map((c) => c.key), kind === "xlsx" ? "xlsx" : "csv", kind === "csv-all")} />
           {mode === "edit" && (
             <Button type="button" size="sm" disabled={!online} title={!online ? "Needs a connection" : undefined}
               onClick={() => setDeploy({ student: null })}>
@@ -298,18 +445,10 @@ export function CompanyInformationTable({
                     {visible.map((c, i) => {
                       const sticky = (c.key === "studentId" || c.key === "name") && visible.slice(0, i).every((x) => x.key === "studentId" || x.key === "name");
                       const left = NUM_W + visible.slice(0, i).reduce((s, x) => s + x.width, 0);
-                      const active = c.sort && ci.sort === c.sort;
                       return (
-                        <th key={c.key} scope="col" aria-sort={active ? (ci.dir === "asc" ? "ascending" : "descending") : undefined}
-                          className={cn("px-2 py-2 font-medium", sticky && "sticky z-[2] bg-card")} style={sticky ? { left } : undefined}>
-                          {c.sort ? (
-                            <button type="button" onClick={() => ci.sortBy(c.sort!)} className="inline-flex items-center gap-1 hover:text-foreground">
-                              {c.label}
-                              {active ? (ci.dir === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />) : <ArrowUpDown className="h-3 w-3 opacity-50" />}
-                            </button>
-                          ) : (
-                            c.label
-                          )}
+                        <th key={c.key} scope="col" aria-sort={c.sort ? ariaSort(view.sort, c.sort) : undefined}
+                          className={cn("px-2 py-2 align-bottom font-medium", sticky && "sticky z-[2] bg-card")} style={sticky ? { left } : undefined}>
+                          {c.sort ? <SortHeader label={c.label} field={c.sort} sort={view.sort} onSort={view.toggleSort} /> : c.label}
                         </th>
                       );
                     })}
@@ -317,65 +456,18 @@ export function CompanyInformationTable({
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((r, idx) => (
-                    <tr key={r.id} className="border-b align-top last:border-0 hover:bg-muted/30">
-                      <td className="sticky left-0 z-[1] bg-card px-2 py-2 text-muted-foreground">{offset + idx + 1}</td>
-                      {visible.map((c, i) => {
-                        const sticky = (c.key === "studentId" || c.key === "name") && visible.slice(0, i).every((x) => x.key === "studentId" || x.key === "name");
-                        const left = NUM_W + visible.slice(0, i).reduce((s, x) => s + x.width, 0);
-                        return (
-                          <td key={c.key} className={cn("whitespace-normal break-words px-0 py-1", sticky && "sticky z-[1] bg-card")}
-                            style={sticky ? { left } : undefined}>
-                            {cell(r, c.key)}
-                          </td>
-                        );
-                      })}
-                      <td className="px-1 py-1 text-right">{actions(r)}</td>
-                    </tr>
-                  ))}
+                  {items.map((it) => it.kind === "group"
+                    ? <Fragment key={it.key}>{groupHeader(it.key, "tr")}</Fragment>
+                    : tableRow(it.row, it.index))}
                 </tbody>
               </table>
             </div>
 
             {/* Phone: card bawat student; ang dalawang petsa ay magkahiwalay na linya */}
             <ul className="flex flex-col divide-y md:hidden">
-              {rows.map((r) => (
-                <li key={r.id} className="flex items-start gap-2 p-3">
-                  <div className="min-w-0 flex-1">
-                    <button type="button" onClick={() => setViewing(r.id)} className="text-left text-sm font-medium hover:underline">
-                      {displayName(r)}
-                    </button>
-                    <p className="text-xs text-muted-foreground">{r.studentNumber} · {r.subjectCode}</p>
-                    <p className="mt-1 text-sm">{companyLabel(r)}</p>
-                    {(r.supervisorName || r.supervisorPosition) && (
-                      <p className="text-xs text-muted-foreground">{[r.supervisorName, r.supervisorPosition].filter(Boolean).join(", ")}</p>
-                    )}
-                    <dl className="mt-1 grid grid-cols-[auto_1fr] items-center gap-x-3 text-xs">
-                      {(["start", "end"] as const).map((w) => {
-                        const v = w === "start" ? r.startDate : r.endDate;
-                        return (
-                          <div key={w} className="contents">
-                            <dt className="text-muted-foreground">{w === "start" ? "Started" : "Ended"}</dt>
-                            <dd>
-                              {editable ? (
-                                <button type="button" onClick={() => setDates({ row: r, focus: w })}
-                                  aria-label={`${w === "start" ? "Date started" : "Date ended"}: ${v ? formatLongDate(v) : "Not set"}. Edit`}
-                                  className="inline-flex min-h-11 items-center gap-1.5 text-left text-primary underline-offset-2 hover:underline">
-                                  {v ? formatLongDate(v) : "Not set"} <Pencil className="h-3 w-3" aria-hidden />
-                                </button>
-                              ) : (
-                                <span className="inline-flex min-h-8 items-center">{v ? formatLongDate(v) : "Not set"}</span>
-                              )}
-                            </dd>
-                          </div>
-                        );
-                      })}
-                    </dl>
-                    {r.location && <p className="text-xs text-muted-foreground">{r.location}</p>}
-                  </div>
-                  {actions(r)}
-                </li>
-              ))}
+              {items.map((it) => it.kind === "group"
+                ? <Fragment key={it.key}>{groupHeader(it.key, "li")}</Fragment>
+                : phoneCard(it.row))}
             </ul>
           </>
         )}
