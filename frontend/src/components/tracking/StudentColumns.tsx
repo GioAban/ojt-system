@@ -1,3 +1,4 @@
+import { CircleDashed } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SelectBox } from "@/components/tracking/SelectBox";
 import { TableCell, TableHead } from "@/components/ui/table";
@@ -25,6 +26,8 @@ function offsets(selectable: boolean) {
 }
 
 export interface StudentIdentity {
+  /** Batch 14: REGISTERED o NOT_REGISTERED (wala sa ibang listahan) */
+  accountState?: string | null;
   studentNumber: string;
   firstname: string;
   lastname: string;
@@ -41,6 +44,16 @@ export interface HeadSelection {
 export interface RowSelectionProps {
   checked: boolean;
   onChange: () => void;
+}
+
+/** Batch 14: maliit na tanda sa makitid na cell; ang buong teksto ay nasa tooltip at sa screen reader */
+export function NotRegisteredMark() {
+  return (
+    <span title="Not registered: added by you, no account yet" className="inline-flex shrink-0 text-muted-foreground">
+      <CircleDashed className="h-3.5 w-3.5" aria-hidden />
+      <span className="sr-only">Not registered.</span>
+    </span>
+  );
 }
 
 export function formatStudentName(s: StudentIdentity) {
@@ -162,18 +175,21 @@ export function StudentCells({
         style={{ left: left.name }}
         title={name}
       >
-        {onOpen ? (
-          <button
-            type="button"
-            onClick={onOpen}
-            className="max-w-full truncate text-left hover:underline focus-visible:underline focus-visible:outline-none"
-            aria-label={`View ${name}`}
-          >
-            {name}
-          </button>
-        ) : (
-          name
-        )}
+        <span className="flex min-w-0 items-center gap-1">
+          {student.accountState === "NOT_REGISTERED" && <NotRegisteredMark />}
+          {onOpen ? (
+            <button
+              type="button"
+              onClick={onOpen}
+              className="max-w-full truncate text-left hover:underline focus-visible:underline focus-visible:outline-none"
+              aria-label={`View ${name}${student.accountState === "NOT_REGISTERED" ? " (not registered)" : ""}`}
+            >
+              {name}
+            </button>
+          ) : (
+            <span className="truncate">{name}</span>
+          )}
+        </span>
       </TableCell>
       <TableCell className="truncate px-2 py-0" title={student.subjectCode}>
         {student.subjectCode}

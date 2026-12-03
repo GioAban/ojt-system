@@ -169,6 +169,9 @@ export const valueOf = (spec: FieldSpec, pending: PendingMap) => pending[spec.ke
 export const isPending = (spec: FieldSpec, pending: PendingMap) => spec.key in pending;
 
 /** Itinatabi o inaalis (kapag bumalik sa nasa system) ang isang pagbabago */
+/** Batch 14: ang sensitibong datos ng Not registered ay ang student mismo ang maglalagay */
+const NOT_REGISTERED_PERSONAL = "Added by the student after they register (Not registered students have no birthday, address, parent or guardian yet).";
+
 export function withPending(pending: PendingMap, spec: FieldSpec, value: string | null): PendingMap {
   const next = { ...pending };
   if (value === null || value === spec.live) {
@@ -657,14 +660,15 @@ function profileField(source: ReportSource, studentId: number, field: string): B
         show: (v) => v,
       };
     case "email": {
-      if (s.hasAccount === false) return { locked: "Email can be changed only after the student's account is created (Students page)." };
+      // Batch 14: ang Not registered ay puwedeng may (opsyonal, natatanging) email; kapag ito ang ginamit sa pag-register, kusang naiuugnay
+      const optional = s.hasAccount === false;
       const others = new Set(source.data.students.filter((x) => x.id !== s.id).map((x) => (x.email ?? "").toLowerCase()).filter(Boolean));
       return {
         ...base, key: changeKey("student", s.id, field), label: "Email", kind: "text", inputType: "email", maxLength: 255,
         ...raw(s.email),
         validate: (v) => {
           const t = v.trim().toLowerCase();
-          if (!t) return "Email is required.";
+          if (!t) return optional ? null : "Email is required.";
           if (t.length > 255 || !EMAIL_PATTERN.test(t)) return "Enter a valid email.";
           if (others.has(t)) return "That email is already used by another student.";
           return null;
@@ -673,6 +677,7 @@ function profileField(source: ReportSource, studentId: number, field: string): B
       };
     }
     case "birthday":
+      if (s.hasAccount === false) return { locked: NOT_REGISTERED_PERSONAL };
       return {
         ...base, key: changeKey("student", s.id, field), label: "Birthday", kind: "date",
         live: (s.birthday ?? "").slice(0, 10), expected: s.birthday === undefined ? null : s.birthday,
@@ -687,6 +692,7 @@ function profileField(source: ReportSource, studentId: number, field: string): B
     case "address":
     case "parent":
     case "guardian": {
+      if (s.hasAccount === false) return { locked: NOT_REGISTERED_PERSONAL };
       const label = field === "address" ? "Address" : field === "parent" ? "Parent" : "Guardian";
       return {
         ...base, key: changeKey("student", s.id, field), label, kind: "text", maxLength: 255,

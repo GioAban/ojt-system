@@ -10,6 +10,9 @@ import { cn } from "@/lib/utils";
 import { EditableCell } from "@/components/tracking/EditableCell";
 import { SelectCell } from "@/components/students/SelectCell";
 import type { ApprovalResult, StudentDetail, StudentRow } from "@/types/students";
+import { AccountStateBadge } from "@/components/students/AccountStateBadge";
+import { accountStateOf } from "@/lib/accountState";
+import { RecordSource } from "@/components/students/RecordSource";
 import { CredentialsCard } from "@/components/students/CredentialsCard";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ConfirmedEmailCell } from "./ConfirmedEmailCell";
@@ -154,7 +157,7 @@ export function StudentDrawer({ studentId, onClose, onRowChange }: Props) {
 
   function applyRowChange(email: string) {
     if (!detail) return;
-    const row: StudentRow = { ...detail.student, email, registered: true };
+    const row: StudentRow = { ...detail.student, email, registered: true, accountState: "REGISTERED" };
     setDetail({ ...detail, student: row });
     onRowChange?.(row);
   }
@@ -165,7 +168,7 @@ export function StudentDrawer({ studentId, onClose, onRowChange }: Props) {
     setCreateError("");
     try {
       const res = await api.post<ApprovalResult>(`/coordinator/student-management/${studentId}/create-account`, {
-        email: createEmail,
+        email: createEmail.trim() || detail?.student.email || "",
       });
       setCredentials(res.data);
       setCreateEmail("");
@@ -282,24 +285,38 @@ export function StudentDrawer({ studentId, onClose, onRowChange }: Props) {
                   {d.student.registered ? (
                     <ConfirmedEmailCell value={d.student.email} name={`${d.student.firstname} ${d.student.lastname}`} onSave={(v) => saveField("email", v)} />
                   ) : (
-                    <span className="px-2 text-muted-foreground">No account yet</span>
+                    // Batch 14: ang email ng record ay opsyonal; kapag ito rin ang ginamit sa pag-register, kusang naiuugnay
+                    <EditableCell value={d.student.email} label="Email" kind="email" maxLength={255} placeholder="Optional"
+                      validate={(v) => (!v.trim() || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.trim()) ? null : "Enter a valid email.")}
+                      onSave={(v) => saveField("email", v)} />
                   )}
                 </EditItem>
                 <EditItem label="Contact">
                   <EditableCell value={d.student.contact} label="Contact" placeholder="One or more numbers" maxLength={255} validate={validOptionalPhone} onSave={(v) => saveField("contact", v)} />
                 </EditItem>
-                <EditItem label="Birthday (YYYY-MM-DD)">
-                  <EditableCell value={d.student.birthday ? d.student.birthday.slice(0, 10) : ""} label="Birthday" maxLength={10} onSave={(v) => saveField("birthday", v)} />
-                </EditItem>
-                <EditItem label="Parent">
-                  <EditableCell value={d.parent} label="Parent" maxLength={255} onSave={(v) => saveField("parent", v)} />
-                </EditItem>
-                <EditItem label="Guardian">
-                  <EditableCell value={d.guardian} label="Guardian" maxLength={255} onSave={(v) => saveField("guardian", v)} />
-                </EditItem>
-                <EditItem label="Address" wide>
-                  <EditableCell value={d.student.address} label="Address" maxLength={255} onSave={(v) => saveField("address", v)} />
-                </EditItem>
+                {d.student.registered ? (
+                  <>
+                    <EditItem label="Birthday (YYYY-MM-DD)">
+                      <EditableCell value={d.student.birthday ? d.student.birthday.slice(0, 10) : ""} label="Birthday" maxLength={10} onSave={(v) => saveField("birthday", v)} />
+                    </EditItem>
+                    <EditItem label="Parent">
+                      <EditableCell value={d.parent} label="Parent" maxLength={255} onSave={(v) => saveField("parent", v)} />
+                    </EditItem>
+                    <EditItem label="Guardian">
+                      <EditableCell value={d.guardian} label="Guardian" maxLength={255} onSave={(v) => saveField("guardian", v)} />
+                    </EditItem>
+                    <EditItem label="Address" wide>
+                      <EditableCell value={d.student.address} label="Address" maxLength={255} onSave={(v) => saveField("address", v)} />
+                    </EditItem>
+                  </>
+                ) : (
+                  // Batch 14: sensitibong datos: ang student ang maglalagay pagkatapos mag-register (at pumayag sa privacy notice)
+                  <EditItem label="Birthday, address, parent and guardian" wide>
+                    <span className="block px-2 py-1 text-xs text-muted-foreground">
+                      Added by the student after they register and accept the privacy notice.
+                    </span>
+                  </EditItem>
+                )}
               </InfoSection>
 
               <CompanyHistory key={`history-${d.student.id}`} studentId={d.student.id} />
@@ -323,7 +340,11 @@ export function StudentDrawer({ studentId, onClose, onRowChange }: Props) {
               )}
 
               <section className="border-t pt-4">
-                <h3 className="mb-2 text-sm font-semibold">Account</h3>
+                <h3 className="mb-2 flex flex-wrap items-center gap-2 text-sm font-semibold">
+                  Account
+                  <AccountStateBadge state={d.record?.accountState ?? accountStateOf(d.student)} showRegistered />
+                </h3>
+                {d.record && <RecordSource record={d.record} />}
                 {credentials && (
                   <div className="mb-3">
                     <CredentialsCard result={credentials} onDone={() => setCredentials(null)} />
@@ -366,18 +387,29 @@ export function StudentDrawer({ studentId, onClose, onRowChange }: Props) {
                   </div>
                 ) : (
                   <div className="flex flex-col gap-3">
+                    {d.record?.accountState === "PENDING" ? (
+                      <p className="rounded-lg border border-[var(--chart-3)]/60 bg-[var(--chart-3)]/10 p-2 text-xs">
+                        Someone registered with this Student ID. Open Students → Registrations and use Compare and link to
+                        confirm it's this student.
+                      </p>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">
+                        Not registered: they can't sign in yet. Best: ask them to register with your enrollment link
+                        (Students → Registrations shows the link and QR) using Student ID {d.student.studentNumber}; their
+                        account links to this record{d.student.email ? `, automatically when they use ${d.student.email}` : " once you confirm it"}.
+                      </p>
+                    )}
                     <p className="text-xs text-muted-foreground">
-                      No account yet. Create one here with the student's email (the password will be{" "}
-                      {defaultPassword(d.student.studentNumber, d.student.lastname, d.student.firstname)}), or let the
-                      student enroll from the Accounts tab.
+                      Or create a login here (the password will be{" "}
+                      {defaultPassword(d.student.studentNumber, d.student.lastname, d.student.firstname)}).
                     </p>
                     <div className="flex flex-col gap-1">
-                      <Label htmlFor="drawer-create-email" required>Student email</Label>
+                      <Label htmlFor="drawer-create-email" required={!d.student.email}>Student email</Label>
                       <Input
                         id="drawer-create-email"
                         type="email"
                         autoComplete="off"
-                        placeholder="Student email"
+                        placeholder={d.student.email ?? "Student email"}
                         value={createEmail}
                         aria-invalid={Boolean(createError)}
                         onChange={(e) => {
@@ -388,7 +420,7 @@ export function StudentDrawer({ studentId, onClose, onRowChange }: Props) {
                       {createError && <p className="text-xs text-destructive">{createError}</p>}
                     </div>
                     <div>
-                      <Button type="button" size="sm" disabled={saving || !createEmail.trim()} onClick={() => void createAccount()}>
+                      <Button type="button" size="sm" disabled={saving || (!createEmail.trim() && !d.student.email) || d.record?.accountState === "PENDING"} onClick={() => void createAccount()}>
                         {saving ? "Creating..." : "Create account"}
                       </Button>
                     </div>
@@ -403,7 +435,7 @@ export function StudentDrawer({ studentId, onClose, onRowChange }: Props) {
       <ConfirmDialog
         open={confirmReset}
         title="Reset this account?"
-        description="The email and password will be removed. The student will have to request an account again."
+        description="The email, password and Google sign-in are removed and the student becomes Not registered. Their data and work stay. They can register again with your link."
         confirmLabel="Reset account"
         loading={saving}
         onConfirm={() => void resetAccount()}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import api from "@/lib/api";
@@ -6,11 +6,12 @@ import { getErrorMessage } from "@/lib/errors";
 import { fullName } from "@/lib/students";
 import { trackingHref, trackingTabFor } from "@/lib/trackingLink";
 import type { StudentDetail } from "@/types/students";
+import { AccountStateBadge } from "@/components/students/AccountStateBadge";
 import { CompanyHistory } from "@/components/students/CompanyHistory";
 import { StudentCompliance } from "@/components/students/StudentCompliance";
 import { PersonalSectionsReadOnly, PlacementSections } from "@/components/students/StudentInfoSections";
 import { buttonVariants } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 
 interface Props {
@@ -19,13 +20,17 @@ interface Props {
   onClose: () => void;
   /** Ipakita ang "Open in Tracking" (wala kapag nasa Tracking na) */
   showTrackingLink?: boolean;
+  /** Batch 14: ang pinanggalingan (hal. ang application na sinusuri), ipinapakita sa itaas */
+  context?: ReactNode;
+  /** Batch 14: ang mga aksiyon ng card (hal. Decline, Accept & deploy), sa ibaba */
+  actions?: ReactNode;
 }
 
 /**
  * Buod ng isang student, read-only: progreso, company, training, personal at kasaysayan ng company.
  * Iisa para sa Applicants (Companies), Registrations, Deployed students, Company information at Tracking.
  */
-export function StudentSummarySheet({ studentId, onClose, showTrackingLink = true }: Props) {
+export function StudentSummarySheet({ studentId, onClose, showTrackingLink = true, context, actions }: Props) {
   const [detail, setDetail] = useState<{ id: number; data: StudentDetail | null; error: string } | null>(null);
 
   useEffect(() => {
@@ -51,7 +56,10 @@ export function StudentSummarySheet({ studentId, onClose, showTrackingLink = tru
     <Sheet open={studentId !== null} onOpenChange={(o) => !o && onClose()}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-md">
         <SheetHeader>
-          <SheetTitle>{d ? fullName(d.student) : "Student"}</SheetTitle>
+          <SheetTitle className="flex flex-wrap items-center gap-2">
+            {d ? fullName(d.student) : "Student"}
+            {d?.record && <AccountStateBadge state={d.record.accountState} />}
+          </SheetTitle>
           <SheetDescription>
             {d ? `${d.student.studentNumber} · ${d.student.subjectCode} · ${d.student.status}` : "Student summary"}
           </SheetDescription>
@@ -66,6 +74,7 @@ export function StudentSummarySheet({ studentId, onClose, showTrackingLink = tru
         </SheetHeader>
 
         <div className="flex flex-col gap-4 px-4 pb-6">
+          {context}
           {!current && (
             <div className="flex flex-col gap-3" aria-busy="true">
               <Skeleton className="h-24 w-full" />
@@ -85,6 +94,11 @@ export function StudentSummarySheet({ studentId, onClose, showTrackingLink = tru
             </>
           )}
         </div>
+        {actions && (
+          <SheetFooter className="sticky bottom-0 flex-row flex-wrap justify-end gap-2 border-t bg-background p-4">
+            {actions}
+          </SheetFooter>
+        )}
       </SheetContent>
     </Sheet>
   );

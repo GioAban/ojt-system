@@ -79,7 +79,7 @@ export function PersonalSectionsReadOnly({ d }: { d: StudentDetail }) {
         <InfoItem label="Year" value={s.year} />
       </InfoSection>
       <InfoSection title="Contact and personal">
-        <InfoItem label="Email" value={s.registered ? s.email : "No account yet"} />
+        <InfoItem label="Email" value={s.email ?? (s.registered ? null : "Not registered yet")} />
         <InfoItem label="Contact" value={s.contact} />
         <InfoItem label="Birthday" value={s.birthday ? formatLongDate(s.birthday.slice(0, 10)) : null} />
         <InfoItem label="Parent" value={d.parent} />

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Eye, Inbox, MailCheck, MailWarning, RotateCw, Search, ShieldOff, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Eye, Inbox, Link2, MailCheck, MailWarning, RotateCw, Search, ShieldOff, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import api from "@/lib/api";
 import { StudentSummarySheet } from "@/components/students/StudentSummarySheet";
+import { LinkCompareSheet } from "@/components/students/LinkCompareSheet";
 import { useOnRefresh } from "@/lib/refresh";
 import { getErrorMessage } from "@/lib/errors";
 import { notify } from "@/lib/notify";
@@ -126,6 +127,8 @@ export function PendingRegistrationsTab({ semesterId, visible, onPendingChange, 
   /** Iisang paraan ng pag-verify (Settings): EMAIL = link sa email; MANUAL = ang coordinator ang nagve-verify */
   const [mode, setMode] = useState<"EMAIL" | "MANUAL">("EMAIL");
   const [viewing, setViewing] = useState<number | null>(null);
+  // Batch 14: paghahambing bago iugnay sa record na idinagdag ng coordinator
+  const [comparing, setComparing] = useState<Row | null>(null);
   const manual = mode === "MANUAL";
   const [failed, setFailed] = useState(false);
   const [data, setData] = useState<RegistrationPage | null>(null);
@@ -276,7 +279,9 @@ export function PendingRegistrationsTab({ semesterId, visible, onPendingChange, 
     setBusy(r.id);
     try {
       await api.post(`${REG}/${r.id}/verify`);
-      notify.success(`${displayName(r)} is approved and added to your students.`);
+      notify.success(r.linkStudentId != null
+        ? `${displayName(r)} is linked to your record and can now sign in.`
+        : `${displayName(r)} is approved and added to your students.`);
       toggle(r.id, false);
       onVerified();
     } catch (err) {
@@ -459,6 +464,12 @@ export function PendingRegistrationsTab({ semesterId, visible, onPendingChange, 
             </span>
           )}
         </span>
+        {r.linkStudentId != null && (r.status === "PENDING" || r.status === "EMAIL_PENDING") && (
+          <span className="flex items-center gap-1 text-xs" title="Same Student ID as a student you added. Approving links them to that record.">
+            <Link2 className="h-3.5 w-3.5" aria-hidden /> Links to your record
+            {r.linkMatch === "strong" ? " · same email" : r.linkMatch === "weak" ? " · check details" : ""}
+          </span>
+        )}
         {r.status === "PENDING" && !r.emailVerified && (
           <span className="flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400" title="This registration was made before email verification existed.">
             <MailWarning className="h-3.5 w-3.5" /> Email not checked
@@ -487,9 +498,15 @@ export function PendingRegistrationsTab({ semesterId, visible, onPendingChange, 
       case "PENDING":
         return (
           <div className={cn("flex gap-2", wide && "justify-end")}>
-            <Button type="button" size="sm" disabled={off} onClick={() => void approve(r)} className={btn}>
-              <Check className="h-4 w-4" /> {busy === r.id ? "Approving..." : "Approve"}
-            </Button>
+            {r.linkStudentId != null ? (
+              <Button type="button" size="sm" disabled={off} onClick={() => setComparing(r)} className={btn}>
+                <Link2 className="h-4 w-4" /> Compare and link
+              </Button>
+            ) : (
+              <Button type="button" size="sm" disabled={off} onClick={() => void approve(r)} className={btn}>
+                <Check className="h-4 w-4" /> {busy === r.id ? "Approving..." : "Approve"}
+              </Button>
+            )}
             {rejectBtn}
           </div>
         );
@@ -517,7 +534,7 @@ export function PendingRegistrationsTab({ semesterId, visible, onPendingChange, 
             {/* May account na: buong impormasyon at nagawa (read-only) */}
             {r.studentId !== null && (
               <Button type="button" size="sm" variant="outline" className={btn} onClick={() => setViewing(r.studentId)}>
-                <Eye className="h-4 w-4" /> View
+                <Eye className="h-4 w-4" /> View more data
               </Button>
             )}
             <Button type="button" size="sm" variant="outline" disabled={off || r.studentId === null}
@@ -827,6 +844,10 @@ export function PendingRegistrationsTab({ semesterId, visible, onPendingChange, 
 
       <BulkResultDialog result={bulkResult} onClose={() => setBulkResult(null)} />
       <StudentSummarySheet studentId={viewing} onClose={() => setViewing(null)} />
+
+      <LinkCompareSheet registrationId={comparing?.id ?? null} busy={busy !== null} onClose={() => setComparing(null)}
+        onLink={() => { const r = comparing; setComparing(null); if (r) void approve(r); }}
+        onReject={() => { const r = comparing; setComparing(null); if (r) { setReason(""); setClosing({ row: r, kind: "reject" }); } }} />
     </div>
   );
 }

@@ -35,6 +35,8 @@ import { DataTablePagination } from "@/components/DataTablePagination";
 import { StatCard } from "@/components/companies/parts";
 import { EditableCell } from "@/components/tracking/EditableCell";
 import { AddStudentPanel } from "@/components/students/AddStudentPanel";
+import { AccountStateBadge } from "@/components/students/AccountStateBadge";
+import { accountStateOf } from "@/lib/accountState";
 import { PendingRegistrationsTab } from "@/components/students/PendingRegistrationsTab";
 import { CompanyInformationTable } from "@/components/company-info/CompanyInformationTable";
 import { SelectCell } from "@/components/students/SelectCell";
@@ -66,7 +68,7 @@ const BASE = "/coordinator/student-management";
 
 type StatusFilter = "active" | "archived" | "all";
 type PlacementFilter = "all" | "placed" | "unplaced";
-type AccountFilter = "all" | "with" | "without";
+type AccountFilter = "all" | "with" | "without" | "pending";
 
 const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
   { value: "active", label: "Active" },
@@ -233,8 +235,11 @@ export default function Students() {
       if (year && s.year !== year) return false;
       if (placement === "placed" && !s.companyName) return false;
       if (placement === "unplaced" && s.companyName) return false;
-      if (account === "with" && !s.registered) return false;
-      if (account === "without" && s.registered) return false;
+      // Batch 14: Registered / Registration pending / Not registered
+      const state = accountStateOf(s);
+      if (account === "with" && state !== "REGISTERED") return false;
+      if (account === "without" && state !== "NOT_REGISTERED") return false;
+      if (account === "pending" && state !== "PENDING") return false;
       if (!q) return true;
       return [
         s.studentNumber,
@@ -484,10 +489,13 @@ export default function Students() {
                     Any account
                   </NativeSelectOption>
                   <NativeSelectOption value="with">
-                    With account
+                    Registered
+                  </NativeSelectOption>
+                  <NativeSelectOption value="pending">
+                    Registration pending
                   </NativeSelectOption>
                   <NativeSelectOption value="without">
-                    No account yet
+                    Not registered
                   </NativeSelectOption>
                 </NativeSelect>
               </div>
@@ -743,16 +751,7 @@ export default function Students() {
                             </TableCell>
                             <TableCell className="px-3 py-2 align-top text-sm">
                               <div>{s.status}</div>
-                              <span
-                                className={cn(
-                                  "mt-1 inline-block rounded-full px-2 py-0.5 text-xs",
-                                  s.registered
-                                    ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                                    : "bg-muted text-muted-foreground",
-                                )}
-                              >
-                                {s.registered ? "Registered" : "Not registered"}
-                              </span>
+                              <AccountStateBadge state={accountStateOf(s)} showRegistered className="mt-1" />
                             </TableCell>
                             <TableCell className="px-2 py-2 text-right align-top">
                               <div className="flex justify-end gap-1">

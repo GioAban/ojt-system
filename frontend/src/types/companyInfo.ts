@@ -27,6 +27,8 @@ export interface CompanyInfoRow {
   requiredSource: "program" | "custom" | null;
   programHours: number | null;
   renderedHours: number;
+  /** Batch 14: REGISTERED o NOT_REGISTERED */
+  accountState?: "REGISTERED" | "NOT_REGISTERED" | null;
 }
 
 export type CompanyInfoStatus = "deployed_completed" | "deployed" | "completed" | "assigned" | "all";

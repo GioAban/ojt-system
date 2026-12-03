@@ -35,6 +35,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { NotRegisteredMark } from "@/components/tracking/StudentColumns";
 
 const NUM_W = 48;
 
@@ -149,9 +150,12 @@ export function CompanyInformationTable({
       case "studentId": return <span className="block truncate whitespace-nowrap px-2 tabular-nums" title={r.studentNumber}>{r.studentNumber}</span>;
       case "name":
         return (
-          <button type="button" onClick={() => setViewing(r.id)} className="px-2 text-left font-medium hover:underline">
-            {displayName(r)}
-          </button>
+          <span className="flex items-center gap-1 px-2">
+            {r.accountState === "NOT_REGISTERED" && <NotRegisteredMark />}
+            <button type="button" onClick={() => setViewing(r.id)} className="text-left font-medium hover:underline">
+              {displayName(r)}
+            </button>
+          </span>
         );
       case "code": return <span className="px-2">{r.subjectCode}</span>;
       case "company": return <span className="block px-2">{companyLabel(r)}</span>;
@@ -288,7 +292,10 @@ export function CompanyInformationTable({
           <button type="button" onClick={() => setViewing(r.id)} className="text-left text-sm font-medium hover:underline">
             {displayName(r)}
           </button>
-          <p className="text-xs text-muted-foreground">{r.studentNumber} · {r.subjectCode}</p>
+          <p className="text-xs text-muted-foreground">
+            {r.studentNumber} · {r.subjectCode}
+            {r.accountState === "NOT_REGISTERED" && " · Not registered"}
+          </p>
           <p className="mt-1 text-sm">{companyLabel(r)}</p>
           {(r.supervisorName || r.supervisorPosition) && (
             <p className="text-xs text-muted-foreground">{[r.supervisorName, r.supervisorPosition].filter(Boolean).join(", ")}</p>

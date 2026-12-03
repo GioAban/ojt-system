@@ -49,6 +49,7 @@ export function ApplicationsTab({ semesterId, visible, onPendingChange, onChange
   const [reason, setReason] = useState("");
   const [showDone, setShowDone] = useState(false);
   const [viewing, setViewing] = useState<number | null>(null);
+  const [viewingAppId, setViewingAppId] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -113,6 +114,9 @@ export function ApplicationsTab({ semesterId, visible, onPendingChange, onChange
   const pending = all.filter((a) => a.status === "pending");
   const done = all.filter((a) => a.status !== "pending");
   const shown = showDone ? all : pending;
+  // Batch 14: lahat ng application ng tinitingnang student (ang naghihintay ang may aksiyon sa sheet)
+  const viewingApps = viewing === null ? [] : all.filter((a) => a.studentId === viewing);
+  const viewingPending = viewingApps.find((a) => a.id === viewingAppId && a.status === "pending") ?? null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -187,9 +191,9 @@ export function ApplicationsTab({ semesterId, visible, onPendingChange, onChange
 
               <div className="mt-4 flex flex-wrap justify-end gap-2">
                 {/* Buong impormasyon at nagawa ng student, read-only (Batch 11) */}
-                <Button type="button" size="sm" variant="ghost" className="mr-auto" onClick={() => setViewing(a.studentId)}>
+                <Button type="button" size="sm" variant="ghost" className="mr-auto" onClick={() => { setViewing(a.studentId); setViewingAppId(a.id); }}>
                   <Eye className="h-4 w-4" />
-                  View
+                  View more data
                 </Button>
               {a.status === "pending" && (
                 <>
@@ -217,7 +221,41 @@ export function ApplicationsTab({ semesterId, visible, onPendingChange, onChange
           );
         })}
 
-      <StudentSummarySheet studentId={viewing} onClose={() => setViewing(null)} />
+      <StudentSummarySheet studentId={viewing} onClose={() => setViewing(null)}
+        context={viewingApps.length > 0 && (
+          <section className="rounded-lg border bg-muted/30 p-3">
+            <h3 className="mb-2 text-sm font-semibold">Applications</h3>
+            <ul className="flex flex-col gap-2 text-sm">
+              {viewingApps.map((a) => (
+                <li key={a.id} className="flex flex-wrap items-baseline justify-between gap-2">
+                  <span className="min-w-0">
+                    {a.companyName} <span className="text-muted-foreground">·</span> {a.departmentName}
+                    <span className="ml-2 text-xs text-muted-foreground">
+                      applied {new Date(a.createdAt).toLocaleDateString()} · {a.filled}/{a.slots} slots filled
+                    </span>
+                  </span>
+                  <span className={cn("inline-flex h-5 items-center rounded-md border px-1.5 text-xs font-medium capitalize", CHIP[a.status])}>
+                    {a.status}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        actions={viewingPending && (
+          <>
+            <Button type="button" variant="outline" disabled={busyId === viewingPending.id}
+              onClick={() => { setViewing(null); setReason(""); setDeclining(viewingPending); }}>
+              <X className="h-4 w-4" />
+              Decline
+            </Button>
+            <Button type="button" disabled={busyId === viewingPending.id || viewingPending.filled >= viewingPending.slots}
+              onClick={() => { setViewing(null); setAccepting(viewingPending); }}>
+              <Check className="h-4 w-4" />
+              Accept &amp; deploy
+            </Button>
+          </>
+        )} />
 
       <DeployDialog
         open={accepting !== null}

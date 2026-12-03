@@ -16,6 +16,23 @@ export interface StudentRow {
   companyName: string | null;
   departmentName: string | null;
   registered: boolean;
+  /** Batch 14: REGISTERED, PENDING (may naghihintay na registration na iuugnay) o NOT_REGISTERED */
+  accountState?: AccountState;
+}
+
+export type AccountState = "REGISTERED" | "PENDING" | "NOT_REGISTERED";
+
+/** Batch 14: pinagmulan ng record at kalagayan ng account */
+export interface RecordInfo {
+  accountState: AccountState;
+  /** COORDINATOR (Add student) o REGISTRATION */
+  source: string | null;
+  encodedBy: string | null;
+  encodedAt: string | null;
+  attestedAt: string | null;
+  registeredAt: string | null;
+  privacyAckAt: string | null;
+  privacyAckVersion: string | null;
 }
 
 export interface StudentListData {
@@ -43,6 +60,8 @@ export interface StudentDetail {
   /** Petsa at oras ng pag-deploy ("2026-07-01T08:30", o petsa lang sa luma) */
   deployedAt?: string | null;
   endTrainingDate?: string | null;
+  /** Batch 14 */
+  record?: RecordInfo | null;
 }
 
 export interface StudentForm {
@@ -100,6 +119,22 @@ export interface RegistrationRow {
   linkSentAt: string | null;
   /** Ang account na nagawa (para sa Revoke) */
   studentId: number | null;
+  provider?: string | null;
+  /** Batch 14: ang record (Not registered) na iuugnay; null = bagong student */
+  linkStudentId?: number | null;
+  /** strong | weak | null (hindi pa napatunayan ang email) */
+  linkMatch?: "strong" | "weak" | null;
+}
+
+/** Batch 14: paghahambing bago ang "Verify and link" */
+export interface LinkCompare {
+  registrationId: number;
+  studentId: number;
+  recordAddedAt: string | null;
+  registeredAt: string | null;
+  match: "strong" | "weak";
+  emailVerified: boolean;
+  fields: { label: string; record: string | null; registration: string | null; differs: boolean }[];
 }
 
 export interface BulkResult {
