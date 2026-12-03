@@ -3,17 +3,19 @@ import { useSearchParams } from "react-router-dom";
 import { getErrorMessage } from "@/lib/errors";
 import { useUrlState } from "@/hooks/useTrackingUrlState";
 import { useTableView } from "@/hooks/useTableView";
-import type { ListingApproval, ListingPage, ListingRow, ListingSlots, ListingStatus } from "@/types/companyListing";
+import type { ListingApproval, ListingMoa, ListingPage, ListingRow, ListingSlots, ListingStatus } from "@/types/companyListing";
+import { setMoaWarningDays } from "@/lib/moa";
 import { fetchListingPage, type ListingQuery } from "@/components/companies/listing/api";
 import {
   LISTING_DEFAULT_SORT, LISTING_GROUPS, LISTING_PAGE_SIZES, LISTING_SORT_FIELDS, LISTING_STORAGE_KEY,
 } from "@/components/companies/listing/columns";
 
 /** Ang filter ay nasa URL na may "cl_" sa unahan (gaya ng "ci_" ng Company information) */
-const P = { q: "cl_q", status: "cl_status", nature: "cl_nature", approval: "cl_approval", slots: "cl_slots", dupes: "cl_dupes", page: "cl_page" };
+const P = { q: "cl_q", status: "cl_status", nature: "cl_nature", approval: "cl_approval", slots: "cl_slots", dupes: "cl_dupes", moa: "cl_moa", page: "cl_page" };
 const STATUSES: ListingStatus[] = ["active", "archived", "all"];
 const APPROVALS: ListingApproval[] = ["all", "approved", "pending"];
 const SLOTS: ListingSlots[] = ["all", "open", "full"];
+const MOAS: ListingMoa[] = ["all", "expiring", "expired"];
 
 function sizeKey() {
   try {
@@ -55,6 +57,10 @@ export function useCompanyListing(semesterId: number, reloadToken: unknown) {
     return SLOTS.includes(v) ? v : "all";
   });
   const [duplicates, setDuplicates] = useState(() => pick(P.dupes) === "1");
+  const [moa, setMoa] = useState<ListingMoa>(() => {
+    const v = pick(P.moa) as ListingMoa;
+    return MOAS.includes(v) ? v : "all";
+  });
   const [page, setPage] = useState(() => Math.max(1, Number(pick(P.page, "1")) || 1));
   const [size, setSizeState] = useState(readSize);
   const [data, setData] = useState<ListingPage | null>(null);
@@ -69,8 +75,8 @@ export function useCompanyListing(semesterId: number, reloadToken: unknown) {
 
   useUrlState(
     { [P.q]: query, [P.status]: status, [P.nature]: natureId, [P.approval]: approval, [P.slots]: slots,
-      [P.dupes]: duplicates ? "1" : "", [P.page]: page },
-    { [P.status]: "active", [P.approval]: "all", [P.slots]: "all", [P.page]: 1 },
+      [P.dupes]: duplicates ? "1" : "", [P.moa]: moa, [P.page]: page },
+    { [P.status]: "active", [P.approval]: "all", [P.slots]: "all", [P.moa]: "all", [P.page]: 1 },
   );
 
   useEffect(() => {
@@ -85,7 +91,7 @@ export function useCompanyListing(semesterId: number, reloadToken: unknown) {
   }, [q]);
 
   const request: ListingQuery = {
-    semesterId, q: query, status, natureId, approval, slots, sort: view.sortParam, group: view.group, duplicates,
+    semesterId, q: query, status, natureId, approval, slots, sort: view.sortParam, group: view.group, duplicates, moa,
   };
   const requestKey = JSON.stringify(request);
 
@@ -103,6 +109,7 @@ export function useCompanyListing(semesterId: number, reloadToken: unknown) {
         if (cancelled) return;
         setData(res);
         setError("");
+        if (res.moaWarningDays !== undefined) setMoaWarningDays(res.moaWarningDays);
         if (res.page !== page) setPage(res.page);
       })
       .catch((err) => {
@@ -118,8 +125,9 @@ export function useCompanyListing(semesterId: number, reloadToken: unknown) {
 
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);
 
-  function setFilter(key: "status" | "natureId" | "approval" | "slots" | "duplicates", value: string | boolean) {
+  function setFilter(key: "status" | "natureId" | "approval" | "slots" | "duplicates" | "moa", value: string | boolean) {
     if (key === "status") setStatus(value as ListingStatus);
+    else if (key === "moa") setMoa(value as ListingMoa);
     else if (key === "natureId") setNatureId(value as string);
     else if (key === "approval") setApproval(value as ListingApproval);
     else if (key === "slots") setSlots(value as ListingSlots);
@@ -135,6 +143,7 @@ export function useCompanyListing(semesterId: number, reloadToken: unknown) {
     setApproval("all");
     setSlots("all");
     setDuplicates(false);
+    setMoa("all");
     setPage(1);
   }
 
@@ -152,10 +161,10 @@ export function useCompanyListing(semesterId: number, reloadToken: unknown) {
     setData((d) => (d ? { ...d, rows: d.rows.map((r) => (match(r) ? { ...r, ...patch } : r)) } : d));
   }
 
-  const filtered = !!(query || natureId || status !== "active" || approval !== "all" || slots !== "all" || duplicates);
+  const filtered = !!(query || natureId || status !== "active" || approval !== "all" || slots !== "all" || duplicates || moa !== "all");
 
   return {
-    q, setQ, status, natureId, approval, slots, duplicates, page, setPage, size, setSize, data, error, loading,
+    q, setQ, status, natureId, approval, slots, duplicates, moa, page, setPage, size, setSize, data, error, loading,
     reload, setFilter, resetFilters, patchRows, filtered, request, view,
   };
 }

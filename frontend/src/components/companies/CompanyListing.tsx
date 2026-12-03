@@ -3,14 +3,21 @@ import {
   Archive, ArchiveRestore, CheckCircle2, Ellipsis, Info, Paperclip, Pencil, Plus, Search, WifiOff,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { CONTACT_MAX, EMAIL_PATTERN, contactError, isApproved, moaState } from "@/lib/company";
+import { CONTACT_MAX, EMAIL_PATTERN, contactError, isApproved } from "@/lib/company";
+import {
+  MOA_MAX_WARNING_DAYS, MOA_MIN_WARNING_DAYS, type MoaState, moaInfo, setMoaWarningDays, useMoaWarningDays,
+} from "@/lib/moa";
 import { formatLongDate } from "@/lib/dates";
 import { notify } from "@/lib/notify";
 import { useConnection } from "@/offline/connection";
 import { ariaSort } from "@/hooks/useTableView";
 import type { CompanyItem, DepartmentItem } from "@/types/company";
 import type { ListingRow } from "@/types/companyListing";
-import { exportListing, patchListingCell, type CellTarget } from "@/components/companies/listing/api";
+import { exportListing, patchListingCell, saveMoaWarningDays, type CellTarget } from "@/components/companies/listing/api";
+import { SkillsCell } from "@/components/companies/listing/SkillsCell";
+import { MoaBadge, MoaLegend } from "@/components/moa/MoaBadge";
+import { MOA_BAR, MOA_ROW_TINT } from "@/lib/moaStyles";
+import { getErrorMessage } from "@/lib/errors";
 import {
   LISTING_COLUMNS, LISTING_DEFAULT_HIDDEN, LISTING_LOCKED, LISTING_PAGE_SIZES, LISTING_STORAGE_KEY, type ListingColumn,
   type ListingColumnKey,
@@ -18,7 +25,6 @@ import {
 import { useCompanyListing } from "@/components/companies/listing/useCompanyListing";
 import { ApprovalBadge, SupervisorMissingBadge } from "@/components/companies/parts";
 import { DataTablePagination } from "@/components/DataTablePagination";
-import { SkillChips } from "@/components/skills/SkillChips";
 import { ExportMenu } from "@/components/table/ExportMenu";
 import { GroupHeader } from "@/components/table/GroupHeader";
 import { SortHeader } from "@/components/table/SortHeader";
@@ -79,6 +85,35 @@ export function CompanyListing({
   const columns = useHiddenColumns(LISTING_STORAGE_KEY, LISTING_DEFAULT_HIDDEN);
   const visible = LISTING_COLUMNS.filter((c) => LISTING_LOCKED.includes(c.key) || !columns.isHidden(c.key));
   const [askAgain, setAskAgain] = useState(true);
+  const warningDays = useMoaWarningDays();
+  const [warnDraft, setWarnDraft] = useState<string | null>(null);
+
+  /** Batch 14: kalagayan ng MOA ng row (walang kulay ang naka-archive at ang walang department) */
+  function rowMoa(r: ListingRow): MoaState {
+    if (r.departmentId === null || r.companyArchived || r.departmentArchived) return "none";
+    return moaInfo(r.moaExpiration, warningDays, list.data?.today).state;
+  }
+
+  async function saveWarning(raw: string) {
+    const n = Number(raw);
+    if (!Number.isInteger(n) || n < MOA_MIN_WARNING_DAYS || n > MOA_MAX_WARNING_DAYS) {
+      notify.error(`Enter a number of days from ${MOA_MIN_WARNING_DAYS} to ${MOA_MAX_WARNING_DAYS}.`);
+      setWarnDraft(null);
+      return;
+    }
+    if (n === warningDays) { setWarnDraft(null); return; }
+    try {
+      const res = await saveMoaWarningDays(n);
+      setMoaWarningDays(res.days);
+      notify.success(`MOAs ending within ${res.days} days are now marked "Expiring soon".`);
+      list.reload();
+      onChanged();
+    } catch (err) {
+      notify.error(getErrorMessage(err, "Couldn't save the MOA warning period."));
+    } finally {
+      setWarnDraft(null);
+    }
+  }
 
   const companyOf = (r: ListingRow) => companies.find((c) => c.id === r.companyId) ?? null;
   const departmentOf = (r: ListingRow) => companyOf(r)?.departments.find((d) => d.id === r.departmentId) ?? null;
@@ -153,12 +188,10 @@ export function CompanyListing({
   }
 
   function moaDisplay(v: string, expiration = false) {
-    const state = expiration ? moaState(v) : null;
     return (
       <span className="flex flex-col items-start gap-1">
         {formatLongDate(v)}
-        {state === "soon" && <span className="rounded-full border border-[var(--chart-3)]/50 bg-[var(--chart-3)]/10 px-1.5 text-[11px]">Expires soon</span>}
-        {state === "expired" && <span className="rounded-full border border-[var(--chart-4)]/50 bg-[var(--chart-4)]/10 px-1.5 text-[11px]">Expired</span>}
+        {expiration && <MoaBadge info={moaInfo(v, warningDays, list.data?.today)} />}
       </span>
     );
   }
@@ -295,7 +328,11 @@ export function CompanyListing({
         );
       }
       case "skills":
-        return r.skills.length > 0 ? <div className="px-2 py-1"><SkillChips skills={r.skills} collapseAfter={4} /></div> : text(null);
+        return <SkillsCell companyId={r.companyId} company={r.company} skills={r.skills} editable={online && !r.companyArchived}
+          variant="cell" onSaved={(skills) => list.patchRows((x) => x.companyId === r.companyId, { skills })} />;
+      case "moaState":
+        if (!hasDept) return <span className="block px-2 py-1">{text(null)}</span>;
+        return <span className="block px-2 py-1"><MoaBadge info={moaInfo(r.moaExpiration, warningDays, list.data?.today)} showValid /></span>;
       case "companyStatus":
         return <span className="block px-2 py-1">{r.companyArchived ? "Archived" : "Active"}</span>;
       case "departmentStatus":
@@ -311,7 +348,11 @@ export function CompanyListing({
       case "moaExpiration": return r.moaExpiration ? moaDisplay(r.moaExpiration, true) : text(null);
       case "moaFiles": case "deployed": return cell(r, key);
       case "department": return r.departmentId === null ? cell(r, key) : text(r.department);
-      case "skills": return r.skills.length > 0 ? <SkillChips skills={r.skills} collapseAfter={4} /> : text(null);
+      case "skills":
+        return <SkillsCell companyId={r.companyId} company={r.company} skills={r.skills} editable={online && !r.companyArchived}
+          variant="phone" onSaved={(skills) => list.patchRows((x) => x.companyId === r.companyId, { skills })} />;
+      case "moaState":
+        return r.departmentId === null ? text(null) : <MoaBadge info={moaInfo(r.moaExpiration, warningDays, list.data?.today)} showValid />;
       case "companyStatus": return r.companyArchived ? "Archived" : "Active";
       case "departmentStatus": return r.departmentId === null ? text(null) : r.departmentArchived ? "Archived" : "Active";
       case "company": return <span className="font-medium">{r.company}</span>;
@@ -476,6 +517,21 @@ export function CompanyListing({
                 onChange={(e) => list.setFilter("duplicates", e.target.checked)} />
               Only possible duplicate companies{data ? ` (${data.duplicates})` : ""}
             </label>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="moa-warning-days" className="text-sm">Mark an MOA "Expiring soon" this many days before it ends</label>
+              <div className="flex items-center gap-2">
+                <Input id="moa-warning-days" type="number" inputMode="numeric" min={MOA_MIN_WARNING_DAYS} max={MOA_MAX_WARNING_DAYS}
+                  className="h-8 w-24" disabled={!online} value={warnDraft ?? String(warningDays)}
+                  onChange={(e) => setWarnDraft(e.target.value)}
+                  onBlur={(e) => { if (warnDraft !== null) void saveWarning(e.target.value); }}
+                  onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+                  aria-describedby="moa-warning-help" />
+                <span className="text-sm text-muted-foreground">days</span>
+              </div>
+              <p id="moa-warning-help" className="text-xs text-muted-foreground">
+                {MOA_MIN_WARNING_DAYS} to {MOA_MAX_WARNING_DAYS} days. Saved to your account, so it's the same on every device.
+              </p>
+            </div>
             <label className="flex min-h-8 items-center gap-2 text-sm">
               <input type="checkbox" className="size-4 accent-primary" checked={askAgain} onChange={(e) => setAskAgain(e.target.checked)} />
               Ask before saving a change that applies to many students
@@ -502,6 +558,30 @@ export function CompanyListing({
           Company name, address, contact and the company's supervisor change the company for every student placed there.
         </p>
       )}
+
+      {/* Batch 14: mabilis na chip ng MOA at paliwanag ng kulay */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="MOA quick filters">
+          {([
+            { value: "expiring", label: "Expiring soon", count: data?.moaExpiring, tone: "var(--chart-3)" },
+            { value: "expired", label: "Expired", count: data?.moaExpired, tone: "var(--chart-4)" },
+          ] as const).map((c) => {
+            const on = list.moa === c.value;
+            return (
+              <button key={c.value} type="button" aria-pressed={on}
+                onClick={() => list.setFilter("moa", on ? "all" : c.value)}
+                className={cn("inline-flex min-h-9 items-center gap-2 rounded-full border px-3 text-sm transition-colors",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  on ? "border-foreground/40 bg-muted font-medium" : "hover:bg-muted/60")}>
+                <span className="h-3 w-1 rounded-sm" style={{ background: c.tone }} aria-hidden />
+                {c.label}
+                {c.count !== undefined && <span className="tabular-nums text-muted-foreground">{c.count}</span>}
+              </button>
+            );
+          })}
+        </div>
+        <MoaLegend warningDays={warningDays} className="sm:ml-auto" />
+      </div>
 
       {list.error && <p className="text-sm text-destructive">{list.error}</p>}
 
@@ -548,8 +628,9 @@ export function CompanyListing({
                   {items.map((it) => it.kind === "group" ? (
                     <Fragment key={it.key}>{groupHeader(it.key, "tr")}</Fragment>
                   ) : (
-                    <tr key={it.row.key} className={cn("border-b align-top last:border-0 hover:bg-muted/30", frozen(it.row) && "opacity-60")}>
-                      <td className="px-2 py-2 text-muted-foreground tabular-nums">{offset + it.index + 1}</td>
+                    <tr key={it.row.key} className={cn("border-b align-top last:border-0 hover:bg-muted/30", frozen(it.row) && "opacity-60",
+                      MOA_ROW_TINT[rowMoa(it.row)])}>
+                      <td className={cn("px-2 py-2 text-muted-foreground tabular-nums", MOA_BAR[rowMoa(it.row)])}>{offset + it.index + 1}</td>
                       {visible.map((c) => (
                         <td key={c.key} className="whitespace-normal break-words px-0 py-1">{cell(it.row, c.key)}</td>
                       ))}
@@ -565,7 +646,8 @@ export function CompanyListing({
               {items.map((it) => it.kind === "group" ? (
                 <Fragment key={it.key}>{groupHeader(it.key, "li")}</Fragment>
               ) : (
-                <li key={it.row.key} data-edit-row className={cn("relative border-b p-3 last:border-0", frozen(it.row) && "opacity-60")}>
+                <li key={it.row.key} data-edit-row className={cn("relative border-b p-3 last:border-0", frozen(it.row) && "opacity-60",
+                  MOA_ROW_TINT[rowMoa(it.row)], MOA_BAR[rowMoa(it.row)])}>
                   <div className="absolute right-2 top-2">{actions(it.row)}</div>
                   <dl className="flex flex-col gap-2 pr-10">
                     {visible.map((c) => {

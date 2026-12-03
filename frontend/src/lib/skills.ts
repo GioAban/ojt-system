@@ -55,3 +55,24 @@ export function rankBySkills<T>(
     .sort((a, b) => b.count - a.count || b.ratio - a.ratio || slotsOf(b.item) - slotsOf(a.item)
       || nameOf(a.item).localeCompare(nameOf(b.item)));
 }
+
+/** Batch 14: hanggang ilang skill ang isang company (kapareho ng SkillService.MAX_PER_COMPANY) */
+export const SKILL_MAX_PER_COMPANY = 30;
+
+/**
+ * Tseke bago i-save ang skills ng company. Ang ; at , ay hindi puwede sa bagong pangalan (ang export ay "a; b").
+ * Ang dating mas marami sa 30 ay puwedeng magbawas lang. null = ayos.
+ */
+export function companySkillsProblem(next: string[], previous: string[]): string | null {
+  const before = new Set(previous.map(skillKey));
+  for (const s of next) {
+    const name = skillDisplay(s);
+    if (!name) return "A skill can't be empty.";
+    if (name.length > SKILL_MAX_LENGTH) return `Keep each skill under ${SKILL_MAX_LENGTH + 1} characters.`;
+    if (!before.has(skillKey(name)) && /[;,]/.test(name)) return "Skills can't contain ; or ,";
+  }
+  if (uniqueSkills(next).length > Math.max(SKILL_MAX_PER_COMPANY, uniqueSkills(previous).length)) {
+    return `A company can have up to ${SKILL_MAX_PER_COMPANY} skills.`;
+  }
+  return null;
+}

@@ -25,6 +25,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { DataTablePagination } from "@/components/DataTablePagination";
 import { CompanyCard } from "@/components/companies/CompanyCard";
+import { setMoaWarningDays } from "@/lib/moa";
 import { CompanyFormDialog } from "@/components/companies/CompanyFormDialog";
 import { SkillsManagerDialog } from "@/components/skills/SkillsManagerDialog";
 import { MoaFilesDialog } from "@/components/companies/MoaFilesDialog";
@@ -88,6 +89,11 @@ export default function HostTraining() {
   const { semesterId, semester, loaded, error: semesterError } = useSemester();
   const { data, error, loading, reload, refresh } =
     useSectionData<CompaniesData>("/coordinator/companies", semesterId);
+
+  // Batch 14: ang babala ng MOA ng coordinator (iisa sa Companies, listahan at detalye)
+  useEffect(() => {
+    if (data?.moaWarningDays !== undefined) setMoaWarningDays(data.moaWarningDays);
+  }, [data?.moaWarningDays]);
 
   const requestsSection = useSectionData<CompanyRequestsData>(
     "/coordinator/company-requests",

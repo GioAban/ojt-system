@@ -1,6 +1,6 @@
 import api from "@/lib/api";
 import { downloadFile } from "@/lib/download";
-import type { ListingApproval, ListingPage, ListingSlots, ListingStatus } from "@/types/companyListing";
+import type { ListingApproval, ListingMoa, ListingPage, ListingSlots, ListingStatus } from "@/types/companyListing";
 
 /** Batch 13: lahat ng tawag ng Company & department list */
 const BASE = "/coordinator/companies/listing";
@@ -16,6 +16,8 @@ export interface ListingQuery {
   sort: string;
   group: string;
   duplicates: boolean;
+  /** Batch 14: "expiring" | "expired" (aktibo lang) */
+  moa?: ListingMoa;
 }
 
 function params(p: ListingQuery) {
@@ -29,6 +31,7 @@ function params(p: ListingQuery) {
     sort: p.sort || undefined,
     group: p.group,
     duplicates: p.duplicates || undefined,
+    moa: p.moa && p.moa !== "all" ? p.moa : undefined,
   };
 }
 
@@ -49,4 +52,14 @@ export function exportListing(p: ListingQuery, format: "xlsx" | "csv", columns: 
   return downloadFile(`${BASE}/export.${format}`,
     { ...params(p), columns: ["num", ...columns].join(","), scope: all ? "all" : undefined },
     `company-department-list.${format}`);
+}
+
+/** Batch 14: palitan ang skills ng isang company; `previous` = ang nakita ng user (409 STALE kapag iba na) */
+export async function putCompanySkills(companyId: number, skills: string[], previous: string[]) {
+  return (await api.put<{ skills: string[]; affected: number }>(`${BASE}/skills`, { companyId, skills, previous })).data;
+}
+
+/** Batch 14: babala (araw) bago matapos ang MOA, kada coordinator */
+export async function saveMoaWarningDays(days: number) {
+  return (await api.patch<{ days: number }>("/coordinator/settings/moa-warning-days", { days })).data;
 }

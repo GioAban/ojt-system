@@ -1,5 +1,3 @@
-import { parseIsoDate, todayIso } from "@/lib/dates";
-
 /**
  * Contact number: malayang teksto (anumang format, puwedeng higit sa isang numero, hal. "0917 555 6666 / 0998 123 4567").
  * Ang tanging tseke: haba (at may laman kung kailangan). Trim lang ang ginagawa sa server.
@@ -35,23 +33,6 @@ export function natureOtherError(isOther: boolean, v: string) {
 }
 
 export const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-
-export type MoaState = "none" | "expired" | "soon" | "valid";
-
-/** Kalagayan ng MOA: expired, malapit nang mag-expire (30 araw), o valid pa */
-export function moaState(expiration: string | null): MoaState {
-  if (!expiration) return "none";
-
-  const end = parseIsoDate(expiration.slice(0, 10));
-  if (Number.isNaN(end.getTime())) return "none";
-
-  const today = parseIsoDate(todayIso());
-  const days = Math.round((end.getTime() - today.getTime()) / 86_400_000);
-
-  if (days < 0) return "expired";
-  if (days <= 30) return "soon";
-  return "valid";
-}
 
 export function isApproved(status: string) {
   return status.trim().toUpperCase() === "APPROVED";

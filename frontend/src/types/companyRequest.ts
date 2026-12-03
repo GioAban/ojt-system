@@ -138,3 +138,62 @@ export function linkDepartmentPayload(d: LinkDepartmentForm) {
     moaExpiration: d.moaExpiration || null,
   };
 }
+
+// ---- Batch 14: "View more data" ng isang hiling -----------------------------
+
+export interface RequestDetailPerson {
+  name: string | null;
+  position: string | null;
+  contactNumber: string | null;
+  email: string | null;
+}
+
+export interface CompanyRequestDetail {
+  departmentId: number;
+  status: RequestStatus;
+  source: string;
+  submittedAt: string | null;
+  reviewedAt: string | null;
+  declineReason: string | null;
+  privacyConsentAt: string | null;
+  privacyNoticeVersion: string | null;
+  supervisorShareConfirmedAt: string | null;
+  today: string;
+  moaWarningDays: number;
+  company: {
+    id: number;
+    name: string;
+    nature: string | null;
+    address: string | null;
+    location: string | null;
+    contactNumber: string | null;
+    description: string | null;
+    skills: string[];
+    immediateSupervisor: RequestDetailPerson;
+    idType: string | null;
+    /** Huling apat na numero lang */
+    idNumberMasked: string | null;
+    newCompany: boolean;
+    otherDepartments: { name: string; status: string }[];
+    possibleDuplicates: { id: number; name: string }[];
+  };
+  department: {
+    id: number;
+    name: string | null;
+    slots: number | null;
+    supervisor: RequestDetailPerson;
+    moaStart: string | null;
+    moaExpiration: string | null;
+    moaDaysLeft: number | null;
+    moaState: "none" | "valid" | "expiring" | "expired";
+    moaFiles: number;
+  };
+  requestedBy: {
+    id: number;
+    studentNumber: string | null;
+    name: string;
+    section: string | null;
+    status: string | null;
+    companyName: string | null;
+  } | null;
+}

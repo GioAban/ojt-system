@@ -5,7 +5,7 @@
 export type ListingColumnKey =
   | "company" | "nature" | "address" | "location" | "contact" | "department" | "approval" | "supervisor" | "position"
   | "supervisorContact" | "supervisorEmail" | "moaStart" | "moaExpiration" | "moaFiles" | "slots" | "filled" | "deployed"
-  | "skills" | "companyStatus" | "departmentStatus";
+  | "skills" | "companyStatus" | "departmentStatus" | "moaState";
 
 export interface ListingColumn {
   key: ListingColumnKey;
@@ -29,6 +29,7 @@ export const LISTING_COLUMNS: ListingColumn[] = [
   { key: "supervisorEmail", label: "Supervisor email", width: 190, group: "Supervisor", sort: "supervisorEmail" },
   { key: "moaStart", label: "MOA start", width: 140, group: "MOA", sort: "moaStart" },
   { key: "moaExpiration", label: "MOA expiration", width: 160, group: "MOA", sort: "moaExpiration" },
+  { key: "moaState", label: "MOA state", width: 150, group: "MOA" },
   { key: "moaFiles", label: "Signed MOA", width: 110, group: "MOA", sort: "moaFiles" },
   { key: "slots", label: "Slots", width: 84, group: "Counts", sort: "slots" },
   { key: "filled", label: "Filled", width: 80, group: "Counts", sort: "filled" },
@@ -40,6 +41,7 @@ export const LISTING_COLUMNS: ListingColumn[] = [
 
 export const LISTING_DEFAULT_HIDDEN: ListingColumnKey[] = [
   "location", "approval", "supervisorContact", "supervisorEmail", "skills", "companyStatus", "departmentStatus",
+  "moaState",
 ];
 
 /** Hindi maitatago */

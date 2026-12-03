@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { Mail, UserRound, type LucideIcon } from "lucide-react";
 import { formatLongDate } from "@/lib/dates";
-import { isApproved, moaState, ownDepartmentSupervisor } from "@/lib/company";
+import { isApproved, ownDepartmentSupervisor } from "@/lib/company";
+import { MoaExpiryBadge } from "@/components/moa/MoaBadge";
 import { cn } from "@/lib/utils";
 import { ContactText } from "@/components/ContactText";
 import type { CompanyItem, DepartmentItem } from "@/types/company";
@@ -84,43 +85,17 @@ export function ArchivedBadge() {
 }
 
 export function MoaInfo({ start, expiration }: { start: string | null; expiration: string | null }) {
-  const state = moaState(expiration);
-
   if (!start && !expiration) {
-    return <span className="text-xs text-muted-foreground">No MOA dates</span>;
+    return <MoaExpiryBadge expiration={null} />;
   }
 
+  // Batch 14: iisang badge (teksto + icon) at ang babala ng coordinator; ang walang petsa ng pagtatapos ay hindi pula
   return (
     <div className="flex flex-col items-start gap-1">
       <span className="text-xs">
         {start ? formatLongDate(start) : "—"} – {expiration ? formatLongDate(expiration) : "—"}
       </span>
-
-      {state === "valid" && (
-        <span
-          className={cn(
-            CHIP,
-            "border-emerald-600/30 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400",
-          )}
-        >
-          Valid
-        </span>
-      )}
-      {state === "soon" && (
-        <span
-          className={cn(
-            CHIP,
-            "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400",
-          )}
-        >
-          Expires soon
-        </span>
-      )}
-      {state === "expired" && (
-        <span className={cn(CHIP, "border-destructive/30 bg-destructive/10 text-destructive")}>
-          Expired
-        </span>
-      )}
+      <MoaExpiryBadge expiration={expiration} showValid />
     </div>
   );
 }

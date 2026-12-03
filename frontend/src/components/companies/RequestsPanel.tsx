@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Check, Inbox, X } from "lucide-react";
+import { Check, FileSearch, Inbox, X } from "lucide-react";
 import api from "@/lib/api";
 import { useOnRefresh } from "@/lib/refresh";
 import { getErrorMessage } from "@/lib/errors";
@@ -17,6 +17,7 @@ import {
   type CompanyLinkState,
 } from "@/components/companies/CompanyRequestLinkCard";
 import { Button } from "@/components/ui/button";
+import { RequestDetailsSheet } from "@/components/companies/RequestDetailsSheet";
 import {
   Dialog,
   DialogContent,
@@ -125,6 +126,9 @@ export function RequestsPanel({ semesterId, data, loading, onChanged }: Props) {
   const [approving, setApproving] = useState<CompanyRequestRow | null>(null);
   const [declining, setDeclining] = useState<CompanyRequestRow | null>(null);
   const [reason, setReason] = useState("");
+  // Batch 14: "View more data"
+  const [viewId, setViewId] = useState<number | null>(null);
+  const viewing = (data?.requests ?? []).find((r) => r.departmentId === viewId) ?? null;
 
   const requests = data?.requests ?? [];
   const pending = requests.filter((r) => r.status === "pending");
@@ -286,8 +290,13 @@ export function RequestsPanel({ semesterId, data, loading, onChanged }: Props) {
               </p>
             )}
 
+            <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+              <Button type="button" size="sm" variant="ghost" className="mr-auto" onClick={() => setViewId(r.departmentId)}>
+                <FileSearch className="h-4 w-4" />
+                View more data
+              </Button>
             {r.status === "pending" && (
-              <div className="mt-4 flex justify-end gap-2">
+              <>
                 <Button
                   type="button"
                   size="sm"
@@ -310,10 +319,30 @@ export function RequestsPanel({ semesterId, data, loading, onChanged }: Props) {
                   <Check className="h-4 w-4" />
                   Approve
                 </Button>
-              </div>
+              </>
             )}
+            </div>
           </div>
         ))}
+
+      <RequestDetailsSheet
+        departmentId={viewId}
+        onClose={() => setViewId(null)}
+        actions={() => viewing && viewing.status === "pending" ? (
+          <>
+            <Button type="button" variant="outline" disabled={busyId === viewing.departmentId}
+              onClick={() => { setViewId(null); setReason(""); setDeclining(viewing); }}>
+              <X className="h-4 w-4" />
+              Decline
+            </Button>
+            <Button type="button" disabled={busyId === viewing.departmentId}
+              onClick={() => { setViewId(null); setApproving(viewing); }}>
+              <Check className="h-4 w-4" />
+              Approve
+            </Button>
+          </>
+        ) : null}
+      />
 
       <ConfirmDialog
         open={approving !== null}

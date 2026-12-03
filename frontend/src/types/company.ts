@@ -62,6 +62,9 @@ export interface CompaniesData {
   semesterId: number;
   companies: CompanyItem[];
   natures: NatureItem[];
+  /** Batch 14: petsa ngayon sa Asia/Manila at ang babala (araw) ng coordinator */
+  today?: string;
+  moaWarningDays?: number;
 }
 
 /** Isang row ng Company & department list */

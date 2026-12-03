@@ -34,6 +34,9 @@ export interface ListingRow {
   departmentStudents: number;
   companyDeployed: number;
   possibleDuplicateOf: { id: number; name: string }[];
+  /** Batch 14: araw bago matapos ang MOA (Asia/Manila; negatibo = lumipas na) at ang kalagayan */
+  moaDaysLeft?: number | null;
+  moaState?: "none" | "valid" | "expiring" | "expired";
 }
 
 export interface ListingGroup {
@@ -54,7 +57,15 @@ export interface ListingPage {
   groups: ListingGroup[];
   natures: { id: number; name: string }[];
   duplicates: number;
+  /** Batch 14 */
+  today?: string;
+  moaWarningDays?: number;
+  /** Mga aktibong department na malapit nang matapos / tapos na ang MOA (para sa mabilis na chip) */
+  moaExpiring?: number;
+  moaExpired?: number;
 }
+
+export type ListingMoa = "all" | "expiring" | "expired";
 
 export type ListingStatus = "active" | "archived" | "all";
 export type ListingApproval = "all" | "approved" | "pending";
