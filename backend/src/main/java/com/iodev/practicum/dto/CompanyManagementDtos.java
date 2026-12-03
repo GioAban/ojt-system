@@ -38,7 +38,14 @@ public final class CompanyManagementDtos {
 
     public record NatureItem(Long id, String name) {}
 
-    public record CompaniesResponse(Long semesterId, List<CompanyItem> companies, List<NatureItem> natures) {}
+    /** today (Asia/Manila) at moaWarningDays: Batch 14, para sa MOA badge ng CompanyCard */
+    public record CompaniesResponse(Long semesterId, List<CompanyItem> companies, List<NatureItem> natures,
+                                    String today, int moaWarningDays) {
+        public CompaniesResponse(Long semesterId, List<CompanyItem> companies, List<NatureItem> natures) {
+            this(semesterId, companies, natures, com.iodev.practicum.service.MoaStatus.today().toString(),
+                    com.iodev.practicum.service.MoaStatus.DEFAULT_WARNING_DAYS);
+        }
+    }
 
     /**
      * hasDepartments at departments: ang pagpili sa form ("Does this company have departments?").

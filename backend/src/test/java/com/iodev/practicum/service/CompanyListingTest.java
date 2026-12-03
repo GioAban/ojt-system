@@ -83,7 +83,7 @@ class CompanyListingTest {
 
     private Page page(Data d, Coordinator who, String sort, String group, boolean duplicates, int p, int size) {
         ResponseEntity<?> res = controller.list(d.sem().getId(), null, null, null, null, null,
-                sort == null ? null : List.of(sort), group, duplicates, p, size, auth(who));
+                sort == null ? null : List.of(sort), group, duplicates, null, p, size, auth(who));
         assertEquals(200, res.getStatusCode().value(), String.valueOf(res.getBody()));
         return (Page) res.getBody();
     }
@@ -137,7 +137,7 @@ class CompanyListingTest {
 
         // Hindi kilalang field: 400 (whitelist, walang SQL)
         assertEquals(400, controller.list(d.sem().getId(), null, null, null, null, null, List.of("name; drop table x"),
-                null, false, 1, 20, auth(d.mine())).getStatusCode().value());
+                null, false, null, 1, 20, auth(d.mine())).getStatusCode().value());
     }
 
     @Test
@@ -231,7 +231,7 @@ class CompanyListingTest {
     @Test
     void csvHasBomQuotingAndNoFormulasAndEveryMatchingRow() {
         Data d = seed();
-        ResponseEntity<?> res = controller.export(d.sem().getId(), null, null, null, null, null, null, null, false,
+        ResponseEntity<?> res = controller.export(d.sem().getId(), null, null, null, null, null, null, null, false, null,
                 "num,company,address,contact,department", null, request("/api/coordinator/companies/listing/export.csv"),
                 auth(d.mine()));
         assertEquals(200, res.getStatusCode().value());
@@ -251,7 +251,7 @@ class CompanyListingTest {
         assertFalse(csv.contains("Theirs"));
 
         // Lahat ng column
-        ResponseEntity<?> all = controller.export(d.sem().getId(), null, null, null, null, null, null, null, false,
+        ResponseEntity<?> all = controller.export(d.sem().getId(), null, null, null, null, null, null, null, false, null,
                 "company", "all", request("/api/coordinator/companies/listing/export.csv"), auth(d.mine()));
         String header = new String((byte[]) all.getBody(), 3, 400, StandardCharsets.UTF_8).split("\r\n")[0];
         assertTrue(header.contains("Supervisor email") && header.contains("Department status"), header);
@@ -260,7 +260,7 @@ class CompanyListingTest {
     @Test
     void excelCellsAreTextAndFormulaLikeTextCannotRun() throws Exception {
         Data d = seed();
-        ResponseEntity<?> res = controller.export(d.sem().getId(), null, null, null, null, null, null, null, false,
+        ResponseEntity<?> res = controller.export(d.sem().getId(), null, null, null, null, null, null, null, false, null,
                 "num,company,contact,department,slots", null, request("/api/coordinator/companies/listing/export.xlsx"),
                 auth(d.mine()));
         assertEquals(200, res.getStatusCode().value());

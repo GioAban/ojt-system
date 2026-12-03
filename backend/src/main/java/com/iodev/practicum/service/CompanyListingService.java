@@ -59,16 +59,37 @@ public class CompanyListingService {
             long companyStudents, long departmentStudents,
             /* Deployed + Completed ng buong company (para sa pangkat) */
             long companyDeployed,
-            List<Option> possibleDuplicateOf) {}
+            List<Option> possibleDuplicateOf,
+            /* Batch 14: araw bago matapos ang MOA (Asia/Manila; negatibo = lumipas na) at ang kalagayan */
+            Integer moaDaysLeft, String moaState) {}
 
+    /**
+     * @param moa "all", "expiring" o "expired" (Batch 14)
+     * @param today petsa sa Asia/Manila (null = ngayon)
+     * @param warningDays ilang araw bago matapos kapag dilaw na (setting ng coordinator)
+     */
     public record Filter(String q, String status, Long natureId, String approval, String slots,
-                         List<String> sort, String group, boolean duplicatesOnly) {}
+                         List<String> sort, String group, boolean duplicatesOnly,
+                         String moa, LocalDate today, int warningDays) {
+        public Filter(String q, String status, Long natureId, String approval, String slots,
+                      List<String> sort, String group, boolean duplicatesOnly) {
+            this(q, status, natureId, approval, slots, sort, group, duplicatesOnly, "all", null,
+                    MoaStatus.DEFAULT_WARNING_DAYS);
+        }
+
+        LocalDate day() { return today == null ? MoaStatus.today() : today; }
+
+        String moaFilter() { return moa == null || !MOA_FILTERS.contains(moa) ? "all" : moa; }
+    }
+
+    public static final Set<String> MOA_FILTERS = Set.of("all", "expiring", "expired");
 
     /** Isang pangkat sa pahina: bilang ng department sa lahat ng pahina at deployed na students ng company */
     public record Group(String key, String label, long rows, long students, boolean startsBefore) {}
 
+    /** today, moaWarningDays, moaExpiring, moaExpired: Batch 14 (bilang ng chip, sa kasalukuyang filter maliban sa MOA) */
     public record Page(List<Row> rows, long total, int page, int size, List<Group> groups, List<NatureItem> natures,
-                       long duplicates) {}
+                       long duplicates, String today, int moaWarningDays, long moaExpiring, long moaExpired) {}
 
     // ---------------------------------------------------------------------
     // Whitelist ng ayos
@@ -117,6 +138,16 @@ public class CompanyListingService {
      * @param companies ang listahan ng Companies tab (CompanyManagementController.list)
      */
     public List<Row> rows(List<CompanyItem> companies, Filter f) {
+        String moa = f.moaFilter();
+        List<Row> all = allRows(companies, f);
+        if (moa.equals("all")) return all;
+        return all.stream().filter(r -> moa.equals(r.moaState()) && !archived(r)).toList();
+    }
+
+    /** Lahat ng tumutugma maliban sa MOA filter (para sa bilang ng chip) */
+    private List<Row> allRows(List<CompanyItem> companies, Filter f) {
+        LocalDate today = f.day();
+        int warn = f.warningDays();
         String status = f.status() == null || !STATUSES.contains(f.status()) ? "active" : f.status();
         String approval = f.approval() == null || !APPROVALS.contains(f.approval()) ? "all" : f.approval();
         String slots = f.slots() == null || !SLOTS.contains(f.slots()) ? "all" : f.slots();
@@ -136,7 +167,7 @@ public class CompanyListingService {
             if (visible.isEmpty()) {
                 if (!approval.equals("all") || !slots.equals("all")) continue;
                 if (!statusOk(status, c.archived())) continue;
-                Row r = row(c, null, dupes);
+                Row r = row(c, null, dupes, today, warn);
                 if (!q.isEmpty() && !haystack(r).contains(q)) continue;
                 out.add(r);
                 continue;
@@ -148,7 +179,7 @@ public class CompanyListingService {
                 if (approval.equals("pending") && approved) continue;
                 if (slots.equals("open") && d.filled() >= d.slots()) continue;
                 if (slots.equals("full") && d.filled() < d.slots()) continue;
-                Row r = row(c, d, dupes);
+                Row r = row(c, d, dupes, today, warn);
                 if (!q.isEmpty() && !haystack(r).contains(q)) continue;
                 out.add(r);
             }
@@ -159,13 +190,24 @@ public class CompanyListingService {
 
     public Page page(List<CompanyItem> companies, List<NatureItem> natures, Filter f, int page, int size) {
         int pageSize = SIZES.contains(size) ? size : 20;
-        List<Row> all = rows(companies, f);
+        List<Row> unfiltered = allRows(companies, f);
+        String moa = f.moaFilter();
+        List<Row> all = moa.equals("all") ? unfiltered
+                : unfiltered.stream().filter(r -> moa.equals(r.moaState()) && !archived(r)).toList();
         int last = Math.max(0, (all.size() - 1) / pageSize);
         int p = Math.min(Math.max(1, page), last + 1);
         int from = (p - 1) * pageSize;
         List<Row> slice = from >= all.size() ? List.of() : all.subList(from, Math.min(all.size(), from + pageSize));
         long dupes = duplicates(companies).size();
-        return new Page(slice, all.size(), p, pageSize, groups(all, from, slice.size(), group(f)), natures, dupes);
+        // Bilang ng chip: aktibong row lang (ang naka-archive ay walang kulay)
+        long expiring = unfiltered.stream().filter(r -> MoaStatus.EXPIRING.equals(r.moaState()) && !archived(r)).count();
+        long expired = unfiltered.stream().filter(r -> MoaStatus.EXPIRED.equals(r.moaState()) && !archived(r)).count();
+        return new Page(slice, all.size(), p, pageSize, groups(all, from, slice.size(), group(f)), natures, dupes,
+                f.day().toString(), f.warningDays(), expiring, expired);
+    }
+
+    private static boolean archived(Row r) {
+        return r.companyArchived() || r.departmentArchived();
     }
 
     // ---------------------------------------------------------------------
@@ -208,6 +250,11 @@ public class CompanyListingService {
     // ---------------------------------------------------------------------
 
     static Row row(CompanyItem c, DepartmentItem d, List<Option> dupes) {
+        return row(c, d, dupes, MoaStatus.today(), MoaStatus.DEFAULT_WARNING_DAYS);
+    }
+
+    static Row row(CompanyItem c, DepartmentItem d, List<Option> dupes, LocalDate today, int warningDays) {
+        Integer daysLeft = d == null ? null : MoaStatus.daysLeft(d.moaExpiration(), today);
         // Ang supervisor na ipinapakita: gaya ng SupervisorResolver.forDepartment (N/A na department → sa company)
         boolean ownBlank = d == null || blank(d.supervisorFullname());
         boolean companyBlank = blank(c.supervisorName());
@@ -235,7 +282,8 @@ public class CompanyListingService {
                 d == null ? 0 : d.moaFiles().size(),
                 d == null ? null : d.slots(), d == null ? null : d.filled(), d == null ? null : d.deployed(),
                 c.skills(), c.archived(), d != null && d.archived(),
-                c.placed(), d == null ? 0 : d.filled(), c.deployed(), dupes);
+                c.placed(), d == null ? 0 : d.filled(), c.deployed(), dupes,
+                daysLeft, MoaStatus.state(daysLeft, warningDays));
     }
 
     /** Mga company na maaaring iisa (CompanyMatch.similar, gaya ng pag-detect sa hiling); hindi pinagsasama */
@@ -338,6 +386,11 @@ public class CompanyListingService {
             Set.of("supervisorName", "supervisorPosition", "supervisorContactNumber", "supervisorEmail");
     public static final Set<String> DEPARTMENT_FIELDS = Set.of("name", "supervisorName", "supervisorPosition",
             "supervisorContactNumber", "supervisorEmail", "moaStart", "moaExpiration", "slots");
+
+    /** Ilang student ang nasa lahat ng department ng company (para sa "Applies to N students") */
+    public long companyStudents(Company c) {
+        return companyInfoService.countStudents(departmentRepository.findAllByCompanyIds(List.of(c.getId())));
+    }
 
     /** Company: lahat ay dumadaan sa CompanyInfoService (parehong tuntunin ng Company information at mga report) */
     public PreparedChange checkCompany(Company c, String field, String value) {

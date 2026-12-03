@@ -44,6 +44,10 @@ public class Coordinator {
     @Column(name = "student_eval_encoding", nullable = false, columnDefinition = "TINYINT(1) NOT NULL DEFAULT 1")
     private Boolean studentEvalEncoding = true;
 
+    /** Batch 14: ilang araw bago matapos ang MOA kapag dilaw na ang row (7-180; Company & department list) */
+    @Column(name = "moa_warning_days", nullable = false, columnDefinition = "INT NOT NULL DEFAULT 60")
+    private Integer moaWarningDays = 60;
+
     /** Paano vine-verify ang registration ng students niya: EMAIL (link sa email) o MANUAL (siya mismo) */
     public static final String VERIFY_EMAIL = "EMAIL";
     public static final String VERIFY_MANUAL = "MANUAL";
@@ -76,6 +80,10 @@ public class Coordinator {
     public void setStudentDtrMaker(Boolean v) { this.studentDtrMaker = v; }
     public boolean isStudentEvalEncoding() { return studentEvalEncoding == null || studentEvalEncoding; }
     public void setStudentEvalEncoding(Boolean v) { this.studentEvalEncoding = v; }
+
+    /** Ang naka-save, o 60 kapag wala o labas sa saklaw */
+    public int getMoaWarningDays() { return com.iodev.practicum.service.MoaStatus.warningDays(moaWarningDays); }
+    public void setMoaWarningDays(Integer v) { this.moaWarningDays = v; }
 
     /** null o hindi kilala = EMAIL (gaya ng dati) */
     public String getRegistrationVerification() {

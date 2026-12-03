@@ -134,7 +134,8 @@ public class CompanyManagementController {
                 .map(n -> new NatureItem(n.getId(), n.getName()))
                 .toList();
 
-        return ResponseEntity.ok(new CompaniesResponse(semesterId, items, natures));
+        return ResponseEntity.ok(new CompaniesResponse(semesterId, items, natures,
+                com.iodev.practicum.service.MoaStatus.today().toString(), coordinator.getMoaWarningDays()));
     }
 
     // =====================================================================
@@ -155,6 +156,10 @@ public class CompanyManagementController {
 
         FieldErrors errors = validateCompany(request);
         validateDepartments(errors, request, null);
+        if (request.skills() != null && !errors.map().containsKey("skills")) {
+            String skillsLimit = skillService.companyProblem(request.skills(), 0);
+            if (skillsLimit != null) errors.add("skills", skillsLimit);
+        }
         if (errors.isEmpty() && companyRepository.nameExists(coordinator.getId(), semester.getId(), clean(request.name()))) {
             errors.add("name", "You already have a company with that name in this semester.");
         }
@@ -191,6 +196,12 @@ public class CompanyManagementController {
         if (request == null) return bad("Request body is required.");
         FieldErrors errors = validateCompany(request);
         validateDepartments(errors, request, company);
+        // Batch 14: hanggang 30 skills (ang dating mas marami ay puwedeng magbawas lang)
+        if (request.skills() != null && !errors.map().containsKey("skills")) {
+            String skillsLimit = skillService.companyProblem(request.skills(),
+                    skillService.companySkillNames(company.getId()).size());
+            if (skillsLimit != null) errors.add("skills", skillsLimit);
+        }
         if (errors.isEmpty() && companyRepository.nameExistsExcluding(
                 coordinator.getId(), company.getSemester().getId(), clean(request.name()), id)) {
             errors.add("name", "You already have a company with that name in this semester.");

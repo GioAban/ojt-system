@@ -29,6 +29,8 @@ import java.util.Set;
 public class SkillService {
 
     public static final int MAX_LENGTH = 40;
+    /** Batch 14: hanggang 30 skills bawat company (ang dating mas marami ay naiiwan; puwedeng magbawas lang) */
+    public static final int MAX_PER_COMPANY = 30;
     private static final int MAX_PER_SAVE = 200;
 
     @Autowired private SkillRepository skills;
@@ -111,6 +113,40 @@ public class SkillService {
             out.computeIfAbsent(cs.getCompany().getId(), k -> new ArrayList<>()).add(cs.getSkill().getName());
         }
         return out;
+    }
+
+    /** Ilang iba't ibang skill (ayon sa key) ang nasa listahan */
+    public static int distinctCount(Collection<String> raw) {
+        Set<String> keys = new HashSet<>();
+        if (raw != null) for (String r : raw) {
+            String key = normalize(r);
+            if (!key.isEmpty()) keys.add(key);
+        }
+        return keys.size();
+    }
+
+    /**
+     * Batch 14: tseke ng skills ng company: haba (validate), hanggang 30 (o hindi lalampas sa dati kung higit na),
+     * at ang BAGONG pangalan ay walang ; o , (; ang hati sa export, , ang "add" sa input). null kapag ayos.
+     */
+    public String companyProblem(Collection<String> raw, int currentCount) {
+        String basic = validate(raw);
+        if (basic != null) return basic;
+        int count = distinctCount(raw);
+        if (count > Math.max(MAX_PER_COMPANY, currentCount)) {
+            return "A company can have up to " + MAX_PER_COMPANY + " skills.";
+        }
+        if (raw != null) for (String r : raw) {
+            String name = displayName(r);
+            if ((name.contains(";") || name.contains(",")) && skills.findByNormalizedKey(normalize(name)).isEmpty()) {
+                return "Skills can't contain ; or ,";
+            }
+        }
+        return null;
+    }
+
+    public List<String> companySkillNames(Long companyId) {
+        return companySkills(List.of(companyId)).getOrDefault(companyId, List.of());
     }
 
     public void setCompanySkills(Company company, Collection<String> raw) {

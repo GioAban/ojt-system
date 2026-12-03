@@ -12,6 +12,7 @@ import com.iodev.practicum.repository.SemesterRepository;
 import com.iodev.practicum.service.ActionException;
 import com.iodev.practicum.service.AnalyticsExportService;
 import com.iodev.practicum.service.CompanyListingService;
+import com.iodev.practicum.service.MoaStatus;
 import com.iodev.practicum.service.CompanyListingService.Row;
 import com.iodev.practicum.service.PreparedChange;
 import com.iodev.practicum.service.excel.CsvWriter;
@@ -51,6 +52,7 @@ public class CompanyListingController {
     @Autowired private SemesterRepository semesterRepository;
     @Autowired private CompanyManagementController companies;
     @Autowired private CompanyListingService service;
+    @Autowired private com.iodev.practicum.service.SkillService skillService;
 
     // ---------------------------------------------------------------------
     // Listahan
@@ -67,6 +69,7 @@ public class CompanyListingController {
                                   @RequestParam(required = false) List<String> sort,
                                   @RequestParam(required = false) String group,
                                   @RequestParam(defaultValue = "false") boolean duplicates,
+                                  @RequestParam(required = false) String moa,
                                   @RequestParam(defaultValue = "1") int page,
                                   @RequestParam(defaultValue = "20") int size,
                                   Authentication authentication) {
@@ -74,7 +77,7 @@ public class CompanyListingController {
         if (!(source.getBody() instanceof CompaniesResponse data)) return source;
         try {
             return ResponseEntity.ok(service.page(data.companies(), data.natures(),
-                    new CompanyListingService.Filter(q, status, natureId, approval, slots, sort, group, duplicates),
+                    filter(q, status, natureId, approval, slots, sort, group, duplicates, moa, authentication),
                     page, size));
         } catch (ActionException e) {
             return e.toResponse();
@@ -147,6 +150,63 @@ public class CompanyListingController {
         return ResponseEntity.ok(out);
     }
 
+    /** Batch 14: { companyId, skills: [...], previous: [...] } → { skills, affected } */
+    public record SkillsBody(Long companyId, List<String> skills, List<String> previous) {}
+
+    /**
+     * Batch 14: lahat ng skills ng isang company (pang-buong company, hindi bawat department). Ang "previous" ay ang
+     * nakita ng user; kapag iba na sa system (ayon sa key, anumang ayos): 409 { code: "STALE", current: [...] }.
+     */
+    @PutMapping("/skills")
+    @Transactional
+    public ResponseEntity<?> skills(@RequestBody(required = false) SkillsBody body, Authentication authentication) {
+        Coordinator coordinator = current(authentication);
+        if (coordinator == null) return noProfile();
+        if (body == null || body.companyId() == null) return ResponseEntity.badRequest().body("Missing company.");
+        Company c = companyRepository.findById(body.companyId()).orElse(null);
+        if (c == null || c.isHiddenRequest()) return ResponseEntity.notFound().build();
+        if (!c.getCoordinator().getId().equals(coordinator.getId())) {
+            return ResponseEntity.status(403).body("You can only edit your own companies.");
+        }
+        if (Boolean.TRUE.equals(c.getIsArchived())) {
+            return ResponseEntity.status(409).body("Restore the company first.");
+        }
+        List<String> current = skillService.companySkillNames(c.getId());
+        if (body.previous() != null && !sameSkills(current, body.previous())) {
+            Map<String, Object> stale = new LinkedHashMap<>();
+            stale.put("code", "STALE");
+            stale.put("message", "Someone else changed the skills of this company.");
+            stale.put("current", current);
+            return ResponseEntity.status(409).body(stale);
+        }
+        List<String> wanted = body.skills() == null ? List.of() : body.skills();
+        String problem = skillService.companyProblem(wanted, current.size());
+        if (problem != null) return ResponseEntity.badRequest().body(problem);
+        skillService.setCompanySkills(c, wanted);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("skills", skillService.companySkillNames(c.getId()));
+        out.put("affected", service.companyStudents(c));
+        return ResponseEntity.ok(out);
+    }
+
+    static boolean sameSkills(List<String> a, List<String> b) {
+        java.util.Set<String> x = new java.util.HashSet<>();
+        java.util.Set<String> y = new java.util.HashSet<>();
+        a.forEach(v -> { String k = com.iodev.practicum.service.SkillService.normalize(v); if (!k.isEmpty()) x.add(k); });
+        b.forEach(v -> { String k = com.iodev.practicum.service.SkillService.normalize(v); if (!k.isEmpty()) y.add(k); });
+        return x.equals(y);
+    }
+
+    /** Batch 14: ang MOA filter, ang petsa ngayon (Asia/Manila) at ang setting ng coordinator */
+    private CompanyListingService.Filter filter(String q, String status, Long natureId, String approval, String slots,
+                                                List<String> sort, String group, boolean duplicates, String moa,
+                                                Authentication authentication) {
+        Coordinator c = current(authentication);
+        int warn = c == null ? MoaStatus.DEFAULT_WARNING_DAYS : c.getMoaWarningDays();
+        return new CompanyListingService.Filter(q, status, natureId, approval, slots, sort, group, duplicates,
+                moa, MoaStatus.today(), warn);
+    }
+
     private static void checkPrevious(Map<String, Object> body, String target, Object entity, String field) {
         if (!body.containsKey("previous")) return;
         String seen = body.get("previous") == null ? null : String.valueOf(body.get("previous"));
@@ -178,6 +238,8 @@ public class CompanyListingController {
         COLUMNS.put("supervisorEmail", new Column("Supervisor email", (i, r) -> r.supervisorEmail()));
         COLUMNS.put("moaStart", new Column("MOA start", (i, r) -> date(r.moaStart())));
         COLUMNS.put("moaExpiration", new Column("MOA expiration", (i, r) -> date(r.moaExpiration())));
+        COLUMNS.put("moaState", new Column("MOA state", (i, r) -> r.departmentId() == null ? null
+                : MoaStatus.describe(r.moaDaysLeft(), r.moaState())));
         COLUMNS.put("moaFiles", new Column("Signed MOA files", (i, r) -> r.departmentId() == null ? null : r.moaFiles()));
         COLUMNS.put("slots", new Column("Slots", (i, r) -> r.slots()));
         COLUMNS.put("filled", new Column("Filled", (i, r) -> r.filled()));
@@ -217,6 +279,7 @@ public class CompanyListingController {
                                     @RequestParam(required = false) List<String> sort,
                                     @RequestParam(required = false) String group,
                                     @RequestParam(defaultValue = "false") boolean duplicates,
+                                    @RequestParam(required = false) String moa,
                                     @RequestParam(required = false) String columns,
                                     @RequestParam(required = false) String scope,
                                     jakarta.servlet.http.HttpServletRequest request,
@@ -227,7 +290,7 @@ public class CompanyListingController {
         List<Row> rows;
         try {
             rows = service.rows(data.companies(),
-                    new CompanyListingService.Filter(q, status, natureId, approval, slots, sort, group, duplicates));
+                    filter(q, status, natureId, approval, slots, sort, group, duplicates, moa, authentication));
         } catch (ActionException e) {
             return e.toResponse();
         }

@@ -46,6 +46,8 @@ public class CompanyRequestController {
     @Autowired private StudentNotificationRepository notificationRepository;
     @Autowired private CompanyLinkRequestService linkService;
     @Autowired private CompanyNatureRepository natureRepository;
+    @Autowired private com.iodev.practicum.repository.DepartmentMoaFileRepository moaFileRepository;
+    @Autowired private com.iodev.practicum.service.SkillService skillService;
 
     @GetMapping
     @Transactional(readOnly = true)
@@ -203,6 +205,114 @@ public class CompanyRequestController {
     }
 
     // ---------------------------------------------------------------------
+    // Batch 14: "View more data" ng isang hiling (department na hiniling ng student o idinagdag ng coordinator)
+    // ---------------------------------------------------------------------
+
+    public record DetailPerson(String name, String position, String contactNumber, String email) {}
+    public record DetailDepartment(Long id, String name, Integer slots, DetailPerson supervisor, String moaStart,
+                                   String moaExpiration, Integer moaDaysLeft, String moaState, long moaFiles) {}
+    public record DetailCompany(Long id, String name, String nature, String address, String location,
+                                String contactNumber, String description, List<String> skills,
+                                DetailPerson immediateSupervisor, String idType, String idNumberMasked,
+                                boolean newCompany, List<Map<String, String>> otherDepartments,
+                                List<Map<String, Object>> possibleDuplicates) {}
+    public record DetailStudent(Long id, String studentNumber, String name, String section, String status,
+                                String companyName) {}
+    public record RequestDetail(Long departmentId, String status, String source, String submittedAt,
+                                String reviewedAt, String declineReason, String privacyConsentAt,
+                                String privacyNoticeVersion, String supervisorShareConfirmedAt, String today,
+                                int moaWarningDays, DetailCompany company, DetailDepartment department,
+                                DetailStudent requestedBy) {}
+
+    @GetMapping("/{departmentId}")
+    @Transactional(readOnly = true)
+    public ResponseEntity<?> detail(@PathVariable Long departmentId, Authentication authentication) {
+        Coordinator coordinator = current(authentication);
+        if (coordinator == null) return noProfile();
+        Department d = departmentRepository.findById(departmentId).orElse(null);
+        if (d == null || d.getCompany().isHiddenRequest()) return ResponseEntity.notFound().build();
+        Company c = d.getCompany();
+        if (!c.getCoordinator().getId().equals(coordinator.getId())) {
+            return ResponseEntity.status(403).body("You can only view your own requests.");
+        }
+
+        java.time.LocalDate today = com.iodev.practicum.service.MoaStatus.today();
+        int warn = coordinator.getMoaWarningDays();
+        Integer daysLeft = com.iodev.practicum.service.MoaStatus.daysLeft(d.getMoaExpiration(), today);
+        SupervisorResolver.Supervisor own = SupervisorResolver.forDepartment(d);
+
+        List<Map<String, String>> others = new ArrayList<>();
+        boolean newCompany = true;
+        for (Department o : departmentRepository.findAllByCompanyIds(List.of(c.getId()))) {
+            if (o.getId().equals(d.getId()) || SupervisorResolver.isPlaceholderDepartment(o.getName())) continue;
+            String st = o.getStatus() == null ? "approved" : o.getStatus().toLowerCase();
+            if (st.equals("approved") && !Boolean.TRUE.equals(o.getIsArchived()) && o.getRequestedByStudentId() == null) {
+                newCompany = false;
+            }
+            Map<String, String> m = new java.util.LinkedHashMap<>();
+            m.put("name", o.getName());
+            m.put("status", Boolean.TRUE.equals(o.getIsArchived()) ? "archived" : st);
+            others.add(m);
+        }
+        List<Map<String, Object>> dupes = new ArrayList<>();
+        for (Company other : companyRepository.findAllForManagement(coordinator.getId(), c.getSemester().getId())) {
+            if (other.getId().equals(c.getId()) || other.isHiddenRequest()) continue;
+            if (com.iodev.practicum.service.CompanyMatch.similar(c.getName(), other.getName())) {
+                Map<String, Object> m = new java.util.LinkedHashMap<>();
+                m.put("id", other.getId());
+                m.put("name", other.getName());
+                dupes.add(m);
+            }
+        }
+
+        DetailCompany company = new DetailCompany(c.getId(), c.getName(),
+                com.iodev.practicum.service.CompanyNatures.label(c), c.getAddress(), c.getLocation(),
+                c.getContactNumber(), c.getDescription(), skillService.companySkillNames(c.getId()),
+                new DetailPerson(c.getImsupFullname(), c.getImsupPosition(), c.getImsupContactNumber(), c.getImsupEmail()),
+                blankToNull(c.getImsupCompEvidIdentity()), mask(c.getImsupCompEvidIdentityNo()),
+                newCompany, others, dupes);
+        DetailDepartment department = new DetailDepartment(d.getId(), SupervisorResolver.departmentLabel(d.getName()),
+                d.getSlots(),
+                new DetailPerson(own.nameOrNull(), own.positionOrNull(), own.contactNumberOrNull(), own.emailOrNull()),
+                d.getMoaStart(), d.getMoaExpiration(), daysLeft,
+                com.iodev.practicum.service.MoaStatus.state(daysLeft, warn),
+                moaFileRepository.countByDepartmentId(d.getId()));
+
+        DetailStudent by = null;
+        if (d.getRequestedByStudentId() != null) {
+            Student st = studentRepository.findById(d.getRequestedByStudentId()).orElse(null);
+            // Sariling student lang ang ipinapakita
+            if (st != null && st.getCoordinator() != null && st.getCoordinator().getId().equals(coordinator.getId())) {
+                Department sd = st.getDepartment();
+                String mi = st.getMiddleInitial() == null || st.getMiddleInitial().isBlank() ? "" : " " + st.getMiddleInitial().replaceAll("\\.?$", ".");
+                by = new DetailStudent(st.getId(), st.getStudentNumber(), st.getLastname() + ", " + st.getFirstname() + mi,
+                        st.getSubjectCode(), st.getStatus(), sd == null ? null : sd.getCompany().getName());
+            }
+        }
+
+        return ResponseEntity.ok(new RequestDetail(d.getId(), d.getStatus() == null ? null : d.getStatus().toLowerCase(),
+                sourceOf(d), str(d.getCreatedAt()), str(d.getReviewedAt()), d.getDeclineReason(),
+                str(d.getPrivacyConsentAt()), d.getPrivacyNoticeVersion(), str(d.getSupervisorShareConfirmedAt()),
+                today.toString(), warn, company, department, by));
+    }
+
+    /** Ang huling 4 na character lang ang ipinapakita (ang buo ay nasa review sheet) */
+    static String mask(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        String v = raw.trim();
+        if (v.length() <= 4) return "•".repeat(v.length());
+        return "•".repeat(Math.min(8, v.length() - 4)) + v.substring(v.length() - 4);
+    }
+
+    private static String blankToNull(String v) {
+        return v == null || v.isBlank() ? null : v.trim();
+    }
+
+    private static String str(Object v) {
+        return v == null ? null : v.toString();
+    }
+
+    // ---------------------------------------------------------------------
     // Hiling mula sa company link (buong company): edit, approve, merge, reject
     // ---------------------------------------------------------------------
 
@@ -308,6 +418,9 @@ public class CompanyRequestController {
 
     private void notify(Department d, String type, String title, String message) {
         if (d.getRequestedByStudentId() == null) return;
+        // Batch 14: walang abiso sa Not registered (hal. na-reset ang account)
+        Student st = studentRepository.findById(d.getRequestedByStudentId()).orElse(null);
+        if (st == null || !st.isRegistered()) return;
         notificationRepository.save(new StudentNotification(d.getRequestedByStudentId(), type, title, message));
     }
 
