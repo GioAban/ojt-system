@@ -166,7 +166,8 @@ public class ReportSourceService {
                         // Kapareho ng resolver (ang N/A ay company muna), para ang pag-edit ay tumama sa tamang panig.
                         SupervisorResolver.sourceOf(d)))
                 .toList();
-        return new Data(studentRows, companyRows, departmentRows);
+        return new Data(studentRows, companyRows, departmentRows,
+                studentRepository.countArchived(coordinator.getId(), semesterId));
     }
 
     public ListData lists(Coordinator coordinator, Long semesterId) {

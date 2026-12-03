@@ -26,6 +26,16 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
     List<Student> findForTracking(@Param("coordinatorId") Long coordinatorId,
                                   @Param("semesterId") Long semesterId);
 
+    /** Batch 15: mga student na walang company pa (hindi kasama sa Company information) */
+    @Query("select count(s) from Student s where s.coordinator.id = :coordinatorId and s.semester.id = :semesterId "
+            + "and s.isArchived = false and s.department is null")
+    long countUnplaced(@Param("coordinatorId") Long coordinatorId, @Param("semesterId") Long semesterId);
+
+    /** Batch 15: mga naka-archive (hindi kasama sa mga report) */
+    @Query("select count(s) from Student s where s.coordinator.id = :coordinatorId and s.semester.id = :semesterId "
+            + "and s.isArchived = true")
+    long countArchived(@Param("coordinatorId") Long coordinatorId, @Param("semesterId") Long semesterId);
+
     @Query("select s.department.id, count(s) from Student s "
             + "where s.department.id in :departmentIds and s.isArchived = false group by s.department.id")
     List<Object[]> countByDepartmentIds(@Param("departmentIds") Collection<Long> departmentIds);

@@ -46,7 +46,13 @@ public final class ReportDtos {
                                 int slots, int students, String ownSupervisor, String ownSupervisorPosition,
                                 boolean assignable, String supervisorSource) {}
 
-    public record Data(List<StudentRow> students, List<CompanyRow> companies, List<DepartmentRow> departments) {}
+    /** archivedCount (Batch 15): mga naka-archive sa semester na ito; hindi kasama sa report, binabanggit lang */
+    public record Data(List<StudentRow> students, List<CompanyRow> companies, List<DepartmentRow> departments,
+                       long archivedCount) {
+        public Data(List<StudentRow> students, List<CompanyRow> companies, List<DepartmentRow> departments) {
+            this(students, companies, departments, 0);
+        }
+    }
 
     public record DraftData(String content, Long clientUpdatedAt) {}
 

@@ -6,6 +6,7 @@ import com.iodev.practicum.model.Student;
 import com.iodev.practicum.repository.CompanyRepository;
 import com.iodev.practicum.repository.DepartmentRepository;
 import com.iodev.practicum.repository.DeploymentQueries;
+import com.iodev.practicum.repository.StudentRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -104,11 +105,17 @@ public class CompanyInfoListService {
     /** Isang pangkat na makikita sa pahina: kabuuang bilang (sa lahat ng pahina) at kung nagsimula sa naunang pahina */
     public record Group(String key, String label, long rows, boolean startsBefore) {}
 
-    public record Page(List<Row> rows, long total, int page, int size, Filters filters, List<Group> groups) {}
+    /**
+     * unplacedCount (Batch 15): mga student na wala pang company (hindi kailanman lumalabas dito).
+     * hiddenByStatus: may company pero itinago ng Status filter.
+     */
+    public record Page(List<Row> rows, long total, int page, int size, Filters filters, List<Group> groups,
+                       long unplacedCount, long hiddenByStatus) {}
 
     @Autowired private DeploymentQueries deploymentQueries;
     @Autowired private CompanyRepository companyRepository;
     @Autowired private DepartmentRepository departmentRepository;
+    @Autowired private StudentRepository studentRepository;
 
     // ---------------------------------------------------------------------
     // Whitelist ng ayos
@@ -180,7 +187,14 @@ public class CompanyInfoListService {
         int from = p * pageSize;
         List<Row> slice = from >= all.size() ? List.of() : all.subList(from, Math.min(all.size(), from + pageSize));
         return new Page(slice, all.size(), p, pageSize, filters(coordinatorId, semesterId),
-                groups(all, from, slice.size(), group(f)));
+                groups(all, from, slice.size(), group(f)),
+                studentRepository.countUnplaced(coordinatorId, semesterId), hiddenByStatus(coordinatorId, semesterId, f));
+    }
+
+    /** Ilan ang may company pero hindi tugma sa Status filter (ang ibang filter ay hindi binibilang dito) */
+    long hiddenByStatus(Long coordinatorId, Long semesterId, Filter f) {
+        String status = f.status() == null || !STATUSES.contains(f.status()) ? "deployed_completed" : f.status();
+        return deploymentQueries.placed(coordinatorId, semesterId).stream().filter(s -> !statusMatches(s, status)).count();
     }
 
     /** Mga pagpipilian sa filter: sariling company/department sa semester na ito, at mga section ng mga student */
