@@ -45,7 +45,8 @@ public class CustomUserDetailsService implements UserDetailsService {
         }
 
         Student student = studentRepository.findByEmail(email).orElse(null);
-        if (student != null && !Boolean.TRUE.equals(student.getIsArchived())) {
+        // Batch 14: ang Not registered (datos lang) ay hindi makaka-login, at hindi rin gagana ang lumang JWT nito
+        if (student != null && !Boolean.TRUE.equals(student.getIsArchived()) && student.isRegistered()) {
             return new AccountDetails(student.getEmail(), student.getPassword(), true,
                     List.of(new SimpleGrantedAuthority("ROLE_STUDENT")),
                     student.getPasswordChangedAt());

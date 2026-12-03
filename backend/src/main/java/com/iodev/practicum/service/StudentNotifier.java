@@ -28,8 +28,25 @@ public class StudentNotifier {
      * ang pagpalya rito ay hindi makakaapekto sa nabuksan na.
      * Tuwirang INSERT dahil ang saveAll ay isa-isang INSERT kapag IDENTITY ang id.
      */
+    /** Batch 14: ang may account lang (account_state REGISTERED, o NULL na may email) */
+    List<Long> registeredOnly(Collection<Long> ids) {
+        List<Long> out = new ArrayList<>();
+        List<Long> all = new ArrayList<>(ids);
+        for (int i = 0; i < all.size(); i += 500) {
+            List<Long> part = all.subList(i, Math.min(all.size(), i + 500));
+            String marks = String.join(",", java.util.Collections.nCopies(part.size(), "?"));
+            out.addAll(jdbc.queryForList("select id from students where id in (" + marks + ") and "
+                    + "(account_state = 'REGISTERED' or (account_state is null and email is not null and trim(email) <> ''))",
+                    Long.class, part.toArray()));
+        }
+        return out;
+    }
+
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void evaluationOpened(DocumentRequirement requirement, Collection<Long> studentIds) {
+        if (studentIds.isEmpty()) return;
+        // Batch 14: walang abiso sa Not registered (hindi makaka-login)
+        studentIds = registeredOnly(studentIds);
         if (studentIds.isEmpty()) return;
 
         String type = "evaluation_open:requirement:" + requirement.getId();

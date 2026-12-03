@@ -120,7 +120,8 @@ public class TrackingController {
                 com.iodev.practicum.service.TrainingPeriod.to(s),
                 s.getStartTrainingDate() == null || s.getStartTrainingDate().isBlank() ? null
                         : s.getStartTrainingDate().substring(0, Math.min(10, s.getStartTrainingDate().length())),
-                s.getEndTrainingDate() == null ? null : s.getEndTrainingDate().toString()));
+                s.getEndTrainingDate() == null ? null : s.getEndTrainingDate().toString(),
+                s.effectiveAccountState()));
         }
 
         return ResponseEntity.ok(new TrackingResponse(semesterId, normalizedType, columns, rows));

@@ -123,6 +123,88 @@ public class RegistrationService {
                 || registrations.numberTaken(number, semesterId, excludeRegistrationId);
     }
 
+    // ---------------------------------------------------------------------
+    // Batch 14: pag-link sa record (NOT_REGISTERED) na kaparehong Student ID
+    // ---------------------------------------------------------------------
+
+    /**
+     * Ang record na puwedeng iugnay: parehong semester at coordinator (ng link), parehong Student ID (trim, hindi
+     * pinapansin ang laki ng titik), Not registered at hindi naka-archive. null kapag wala.
+     */
+    public Student linkCandidate(String number, Long semesterId, Long coordinatorId) {
+        if (number == null || semesterId == null || coordinatorId == null) return null;
+        return students.findByNumber(number.trim(), semesterId, coordinatorId).stream()
+                .filter(s -> !Boolean.TRUE.equals(s.getIsArchived()) && !s.isRegistered())
+                .findFirst().orElse(null);
+    }
+
+    /** Ginagamit na ang email, maliban sa record na iuugnay at sa registration mismo */
+    public boolean emailTakenForLink(String email, Long linkStudentId, Long excludeRegistrationId) {
+        return accountEmails.inUse(email, new AccountEmailService.Exclude(null, linkStudentId, excludeRegistrationId));
+    }
+
+    /** Malakas na tugma: may email ang record at kapareho ng (napatunayang) email ng registration */
+    public static boolean strongMatch(Student record, StudentRegistration r) {
+        if (record == null || r == null) return false;
+        String a = AccountEmailService.normalize(record.getEmail());
+        return !a.isEmpty() && a.equals(AccountEmailService.normalize(r.getEmail()));
+    }
+
+    /**
+     * Iniuugnay ang registration sa record: walang bagong Student. Nananatili ang datos ng coordinator (pangalan,
+     * section, atbp.); idinadagdag ang email, password o Google, at ang pagtanggap ng student sa Privacy Notice.
+     * 409 kapag may account na ang record, naka-archive, o ginagamit na ng iba ang email o Google account.
+     */
+    Student linkAccount(StudentRegistration r) {
+        Student s = students.findById(r.getLinkStudentId()).orElse(null);
+        if (s == null || Boolean.TRUE.equals(s.getIsArchived())
+                || !s.getSemester().getId().equals(r.getSemester().getId())
+                || !s.getCoordinator().getId().equals(r.getCoordinator().getId())) {
+            throw ActionException.conflict("The record this registration links to is no longer available. Reject it.");
+        }
+        if (s.isRegistered()) {
+            throw ActionException.conflict("This record already has an account. Reject this registration.");
+        }
+        if (registrations.numberTaken(r.getStudentNumber(), r.getSemester().getId(), r.getId())) {
+            throw ActionException.conflict("Student ID " + r.getStudentNumber()
+                    + " has another registration waiting. Reject one of them.");
+        }
+        if (emailTakenForLink(r.getEmail(), s.getId(), r.getId())) {
+            throw ActionException.conflict(AccountEmailService.IN_USE + " Reject this registration.");
+        }
+        if (r.isGoogle() && r.getGoogleSub() != null && students.existsByGoogleSub(r.getGoogleSub())) {
+            throw ActionException.conflict("This Google account already has an account. Reject this registration.");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        s.setEmail(AccountEmailService.normalize(r.getEmail()));
+        s.setPassword(r.getPasswordHash());
+        s.setTemporaryPassword(null);
+        s.setIsVerified(true);
+        s.setMustChangePassword(false);
+        if (r.isGoogle()) {
+            s.setGoogleSub(r.getGoogleSub());
+            s.setGoogleLinkedAt(now);
+            s.setPasswordLogin(false);
+        } else {
+            s.setPasswordLogin(true);
+        }
+        s.setPrivacyAckAt(r.getPrivacyAckAt());
+        s.setPrivacyAckVersion(r.getPrivacyAckVersion());
+        s.setProfileRequired(true);
+        s.setAccountState(Student.REGISTERED);
+        s.setRegisteredAt(now);
+        students.save(s);
+
+        r.setStatus(StudentRegistration.VERIFIED);
+        r.setStudentId(s.getId());
+        r.setDecidedAt(now);
+        registrations.save(r);
+
+        notifyStudent(s.getId(), "registration_verified", "Your account was verified",
+                "Welcome! Please complete your profile to start using the system.");
+        return s;
+    }
+
     /** Ginagamit na ang email kahit saan (users, directors, students, PENDING na registration); tingnan ang AccountEmailService */
     public boolean emailTaken(String email, Long excludeRegistrationId) {
         return accountEmails.inUse(email, AccountEmailService.Exclude.registration(excludeRegistrationId));
@@ -153,6 +235,8 @@ public class RegistrationService {
      * awtomatikong nagagawa ang account pagka-verify ng email. 409 kapag may kapareho na.
      */
     public Student createAccount(StudentRegistration r) {
+        // Batch 14: may record na iuugnay: walang bagong Student
+        if (r.getLinkStudentId() != null) return linkAccount(r);
         Long semesterId = r.getSemester().getId();
         if (numberTaken(r.getStudentNumber(), semesterId, r.getId())) {
             throw ActionException.conflict("Student ID " + r.getStudentNumber()
@@ -191,6 +275,9 @@ public class RegistrationService {
         s.setPrivacyAckAt(r.getPrivacyAckAt());
         s.setPrivacyAckVersion(r.getPrivacyAckVersion());
         s.setProfileRequired(true);
+        s.setAccountState(Student.REGISTERED);
+        s.setRecordSource(Student.SOURCE_REGISTRATION);
+        s.setRegisteredAt(LocalDateTime.now());
         // Batch 13: required hours mula sa program ng coordinator
         requiredHours.applyProgramDefault(s);
         students.save(s);

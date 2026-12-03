@@ -177,9 +177,12 @@ public class RequirementCommentsController {
         PrivateDocumentMessage saved = messageRepository.save(message);
 
         String who = c.coordinator().getUser().getFullname();
-        notifications.save(new StudentNotification(c.student().getId(), "comment:requirement:" + requirementId,
-                "New private comment from " + who,
-                text.length() > 160 ? text.substring(0, 160) + "…" : text));
+        // Batch 14: walang abiso sa Not registered
+        if (c.student().isRegistered()) {
+            notifications.save(new StudentNotification(c.student().getId(), "comment:requirement:" + requirementId,
+                    "New private comment from " + who,
+                    text.length() > 160 ? text.substring(0, 160) + "…" : text));
+        }
 
         return ResponseEntity.ok(new CommentDto(
                 saved.getId(), saved.getSenderType().name(), c.coordinator().getUser().getFullname(),

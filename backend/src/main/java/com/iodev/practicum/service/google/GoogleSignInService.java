@@ -60,12 +60,16 @@ public class GoogleSignInService {
     @Transactional
     public Student signIn(GoogleIdentity id) {
         Student s = students.findByGoogleSub(id.sub()).orElse(null);
+        // Batch 14: ang Not registered ay hindi makaka-login (kahit may naiwang Google link)
+        if (s != null && !s.isRegistered()) s = null;
         if (s != null) {
             checkActive(s);
             return s;
         }
 
-        List<Student> byEmail = students.findByEmail(id.email());
+        // Batch 14: ang may account lang ang iniuugnay ayon sa email; ang Not registered na may parehong email ay
+        // dadaan sa registration at sa pag-link (hindi ito ina-activate dito, at hindi sinasabing may record)
+        List<Student> byEmail = students.findByEmail(id.email()).stream().filter(Student::isRegistered).toList();
         if (!byEmail.isEmpty()) {
             Student match = byEmail.get(0);
             if (match.getGoogleSub() != null && !match.getGoogleSub().isBlank()) {

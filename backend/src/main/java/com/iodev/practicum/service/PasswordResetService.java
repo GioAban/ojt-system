@@ -130,7 +130,8 @@ public class PasswordResetService {
         Student s = students.findByEmail(email).stream()
                 .filter(x -> !Boolean.TRUE.equals(x.getIsArchived()))
                 .findFirst().orElse(null);
-        if (s == null || s.getEmail() == null || s.getEmail().isBlank()) return null;
+        // Batch 14: hindi kailanman mabubuksan ng reset ang Not registered (datos lang): walang token, parehong sagot
+        if (s == null || s.getEmail() == null || s.getEmail().isBlank() || !s.isRegistered()) return null;
         return new Account(EmailToken.STUDENT, s.getId(), s.getEmail(), s.getFirstname(),
                 RegistrationService.collegeOf(s.getCoordinator()));
     }
@@ -139,7 +140,7 @@ public class PasswordResetService {
     private Object load(EmailToken t) {
         if (EmailToken.STUDENT.equals(t.getSubjectType())) {
             Student s = students.findById(t.getSubjectId()).orElse(null);
-            return s == null || Boolean.TRUE.equals(s.getIsArchived()) ? null : s;
+            return s == null || Boolean.TRUE.equals(s.getIsArchived()) || !s.isRegistered() ? null : s;
         }
         if (EmailToken.USER.equals(t.getSubjectType())) {
             User u = users.findById(t.getSubjectId()).orElse(null);

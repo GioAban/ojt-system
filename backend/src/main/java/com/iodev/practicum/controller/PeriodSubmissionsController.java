@@ -398,9 +398,12 @@ public class PeriodSubmissionsController {
         PrivateDocumentMessage saved = messageRepository.save(message);
 
         String who = coordinator.getUser().getFullname();
-        notifications.save(new StudentNotification(student.getId(), "comment:" + kind + ":" + id,
-                "New private comment from " + who,
-                text.length() > 160 ? text.substring(0, 160) + "…" : text));
+        // Batch 14: walang abiso sa Not registered
+        if (student.isRegistered()) {
+            notifications.save(new StudentNotification(student.getId(), "comment:" + kind + ":" + id,
+                    "New private comment from " + who,
+                    text.length() > 160 ? text.substring(0, 160) + "…" : text));
+        }
 
         return ResponseEntity.ok(new RequirementCommentsController.CommentDto(
                 saved.getId(), saved.getSenderType().name(), coordinator.getUser().getFullname(),

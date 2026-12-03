@@ -63,8 +63,9 @@ public class StudentManagementController {
         if (coordinator == null) return noProfile();
 
         List<StudentRow> rows = new ArrayList<>();
+        java.util.Set<Long> pending = new java.util.HashSet<>(registrations.findPendingLinkStudentIds(coordinator.getId()));
         for (Student s : repository.findForManagement(coordinator.getId(), semesterId)) {
-            rows.add(toRow(s));
+            rows.add(toRow(s, pending.contains(s.getId())));
         }
         Program p = coordinator.getProgram();
         return ResponseEntity.ok(new StudentListResponse(
@@ -85,6 +86,7 @@ public class StudentManagementController {
         if (coordinator == null) return noProfile();
         if (r == null || r.semesterId() == null) return bad("Choose a semester first.");
 
+        boolean login = "login".equalsIgnoreCase(r.account());
         try {
             String number = validNumber(r.studentNumber());
             String last = validName(r.lastname(), "Last name");
@@ -93,16 +95,66 @@ public class StudentManagementController {
             String gender = validGender(r.gender());
             String year = validYear(r.year());
             String course = validCourse(r.course());
+            String contact = wrap(() -> studentProfileService.validContact(r.contact()));
+            String rawEmail = r.email() == null ? "" : r.email().trim();
+            String email = rawEmail.isEmpty() ? null : wrap(() -> studentProfileService.validEmail(rawEmail));
+            if (login && email == null) return bad("Enter the student's email to create a login.");
+            java.math.BigDecimal hours = r.requiredHours() == null ? null
+                    : wrapHours(r.requiredHours());
+            if (!Boolean.TRUE.equals(r.attested())) {
+                return bad("Confirm that the data comes from official school records.");
+            }
 
             if (repository.numberExists(number, r.semesterId())) {
                 return ResponseEntity.status(409).body("That student number already exists in this semester.");
             }
+            if (registrations.numberTaken(number, r.semesterId(), null)) {
+                return ResponseEntity.status(409).body(
+                        "A registration with this Student ID is waiting in Registrations. Verify or reject it first.");
+            }
+            if (email != null && accountEmails.inUse(email, AccountEmailService.Exclude.NONE)) {
+                return ResponseEntity.status(409).body(AccountEmailService.IN_USE);
+            }
 
             Student s = build(coordinator, r.semesterId(), number, last, first, mi, gender, year, course);
+            s.setContact(contact);
+            s.setEmail(email);
+            java.time.LocalDateTime now = java.time.LocalDateTime.now();
+            s.setRecordSource(Student.SOURCE_COORDINATOR);
+            s.setRecordEncodedBy(coordinator.getUser() == null ? null : coordinator.getUser().getId());
+            s.setRecordEncodedAt(now);
+            s.setRecordAttestedAt(now);
+            ApprovalResult credentials = null;
+            if (login) {
+                String password = DefaultPassword.of(s);
+                s.setPassword(passwordEncoder.encode(password));
+                s.setIsVerified(true);
+                s.setMustChangePassword(true);
+                s.setAccountState(Student.REGISTERED);
+                s.setRegisteredAt(now);
+                credentials = new ApprovalResult(null, last + ", " + first, email, password);
+            }
             repository.save(s);
-            return ResponseEntity.ok(toRow(s));
+            if (hours != null && (s.getTrainingDuration() == null || hours.compareTo(s.getTrainingDuration()) != 0)) {
+                requiredHours.setForStudent(coordinator, s, hours, false, null);
+            }
+            if (credentials != null) {
+                credentials = new ApprovalResult(s.getId(), credentials.name(), credentials.email(),
+                        credentials.temporaryPassword());
+            }
+            return ResponseEntity.ok(new StudentCreated(toRow(s, false), credentials));
         } catch (Invalid e) {
             return bad(e.getMessage());
+        } catch (ActionException e) {
+            return e.toResponse();
+        }
+    }
+
+    private java.math.BigDecimal wrapHours(java.math.BigDecimal hours) {
+        try {
+            return com.iodev.practicum.service.RequiredHoursService.validate(hours);
+        } catch (ActionException e) {
+            throw new Invalid(e.getMessage());
         }
     }
 
@@ -207,7 +259,9 @@ public class StudentManagementController {
         if (Boolean.TRUE.equals(s.getIsArchived())) return ResponseEntity.status(409).body("Restore the student first.");
         if (hasAccount(s)) return ResponseEntity.status(409).body("This student already has an account.");
 
-        String email = request == null || request.email() == null ? "" : request.email().trim().toLowerCase();
+        // Batch 14: ang email ng record ang default kapag walang ibinigay
+        String typed = request == null || request.email() == null ? "" : request.email().trim().toLowerCase();
+        String email = typed.isEmpty() && s.getEmail() != null ? s.getEmail().trim().toLowerCase() : typed;
         if (email.isEmpty() || email.length() > 255 || !EMAIL.matcher(email).matches()) return bad("Enter a valid email.");
         if (accountEmails.inUse(email, AccountEmailService.Exclude.student(s.getId()))) {
             return ResponseEntity.status(409).body(AccountEmailService.IN_USE);
@@ -219,7 +273,16 @@ public class StudentManagementController {
         s.setTemporaryPassword(null);
         s.setIsVerified(true);
         s.setMustChangePassword(true);
+        s.setAccountState(Student.REGISTERED);
+        s.setRegisteredAt(java.time.LocalDateTime.now());
         repository.save(s);
+        // Ang naghihintay na registration na iuugnay sana rito ay hindi na kailangan
+        for (StudentRegistration pendingLink : registrations.findPendingLinks(s.getId())) {
+            pendingLink.setStatus(StudentRegistration.REJECTED);
+            pendingLink.setRejectReason("Your coordinator created your account. Sign in with the details they gave you.");
+            pendingLink.setDecidedAt(java.time.LocalDateTime.now());
+            registrations.save(pendingLink);
+        }
         return ResponseEntity.ok(new ApprovalResult(s.getId(), s.getLastname() + ", " + s.getFirstname(), email, password));
     }
 
@@ -259,6 +322,12 @@ public class StudentManagementController {
         s.setTemporaryPassword(null);
         s.setIsVerified(false);
         s.setMustChangePassword(false);
+        // Batch 14: balik sa datos lang; tinatanggal din ang Google link para makapag-register ulit
+        s.setAccountState(Student.NOT_REGISTERED);
+        s.setGoogleSub(null);
+        s.setGoogleLinkedAt(null);
+        s.setPasswordLogin(true);
+        s.setPasswordChangedAt(java.time.LocalDateTime.now());
         repository.save(s);
         return ResponseEntity.ok(toRow(s));
     }
@@ -290,7 +359,25 @@ public class StudentManagementController {
                 s.getEmployabilityLevel(),
                 new LinkedHashMap<>(),
                 com.iodev.practicum.service.DeployDates.display(s),
-                s.getEndTrainingDate() == null ? null : s.getEndTrainingDate().toString()));
+                s.getEndTrainingDate() == null ? null : s.getEndTrainingDate().toString(),
+                recordInfo(s)));
+    }
+
+    /** Batch 14: pinagmulan ng datos at account (para sa note sa drawer at sa summary) */
+    private RecordInfo recordInfo(Student s) {
+        String by = null;
+        if (s.getRecordEncodedBy() != null) {
+            by = em.find(com.iodev.practicum.model.User.class, s.getRecordEncodedBy()) instanceof com.iodev.practicum.model.User u
+                    ? u.getFullname() : null;
+        }
+        String state = s.isRegistered() ? Student.REGISTERED
+                : registrations.findPendingLinks(s.getId()).isEmpty() ? Student.NOT_REGISTERED : "PENDING";
+        return new RecordInfo(state, s.getRecordSource(), by, str(s.getRecordEncodedAt()), str(s.getRecordAttestedAt()),
+                str(s.getRegisteredAt()), str(s.getPrivacyAckAt()), s.getPrivacyAckVersion());
+    }
+
+    private static String str(Object v) {
+        return v == null ? null : v.toString();
     }
 
     // ---------------------------------------------------------------------
@@ -339,6 +426,7 @@ public class StudentManagementController {
         s.setIsVerified(false);
         s.setIsArchived(false);
         s.setMustChangePassword(false);
+        s.setAccountState(Student.NOT_REGISTERED);
         // Batch 13: required hours mula sa program ng coordinator
         requiredHours.applyProgramDefault(s);
         return s;
@@ -351,7 +439,7 @@ public class StudentManagementController {
     }
 
     private boolean hasAccount(Student s) {
-        return s.getEmail() != null && !s.getEmail().isBlank();
+        return s.isRegistered();
     }
 
     /** Ang pinakakaraniwang subject code ng coordinator sa semester; kung wala, abbreviation ng program */
@@ -369,6 +457,10 @@ public class StudentManagementController {
     }
 
     private StudentRow toRow(Student s) {
+        return toRow(s, !s.isRegistered() && !registrations.findPendingLinks(s.getId()).isEmpty());
+    }
+
+    private StudentRow toRow(Student s, boolean pendingLink) {
         Department d = s.getDepartment();
         Company c = d == null ? null : d.getCompany();
         return new StudentRow(
@@ -376,7 +468,8 @@ public class StudentManagementController {
                 s.getGender(), s.getYear(), s.getContact(), s.getEmail(), s.getBirthday(), s.getAddress(),
                 s.getSubjectCode(), s.getStatus(), Boolean.TRUE.equals(s.getIsArchived()),
                 c == null ? null : c.getName(), d == null ? null : SupervisorResolver.departmentLabel(d.getName()),
-                hasAccount(s));
+                hasAccount(s),
+                hasAccount(s) ? Student.REGISTERED : pendingLink ? "PENDING" : Student.NOT_REGISTERED);
     }
 
     private boolean owns(Coordinator coordinator, Student s) {

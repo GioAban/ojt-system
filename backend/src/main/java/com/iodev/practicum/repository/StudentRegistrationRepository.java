@@ -54,6 +54,16 @@ public interface StudentRegistrationRepository extends JpaRepository<StudentRegi
 
     Optional<StudentRegistration> findFirstByStudentIdOrderByIdDesc(Long studentId);
 
+    /** Batch 14: mga record na may naghihintay na registration na iuugnay ("Registration pending") */
+    @Query("select distinct r.linkStudentId from StudentRegistration r where r.coordinator.id = :coordinatorId "
+            + "and r.linkStudentId is not null and r.status in ('EMAIL_PENDING', 'PENDING')")
+    List<Long> findPendingLinkStudentIds(@Param("coordinatorId") Long coordinatorId);
+
+    /** Batch 14: ang naghihintay na registration na iuugnay sa record na ito */
+    @Query("select r from StudentRegistration r where r.linkStudentId = :studentId "
+            + "and r.status in ('EMAIL_PENDING', 'PENDING') order by r.id desc")
+    List<StudentRegistration> findPendingLinks(@Param("studentId") Long studentId);
+
     /** Pinakabagong Google registration ng Google account na ito (para sa mensahe sa Google sign-in) */
     Optional<StudentRegistration> findFirstByGoogleSubOrderByIdDesc(String googleSub);
 

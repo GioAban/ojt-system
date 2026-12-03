@@ -1,6 +1,8 @@
 package com.iodev.practicum.controller;
 
 import com.iodev.practicum.dto.RegistrationDtos.BulkIds;
+import com.iodev.practicum.dto.RegistrationDtos.CompareField;
+import com.iodev.practicum.dto.RegistrationDtos.LinkCompare;
 import com.iodev.practicum.dto.RegistrationDtos.BulkItem;
 import com.iodev.practicum.dto.RegistrationDtos.BulkRejectRequest;
 import com.iodev.practicum.dto.RegistrationDtos.BulkResult;
@@ -159,18 +161,24 @@ public class RegistrationController {
                     throw ActionException.conflict("This email was already verified by the student, so it can't be changed.");
                 }
                 String email = profiles.validEmail(e.email());
-                if (registrationService.emailTaken(email, r.getId())) {
-                    throw ActionException.conflict(RegistrationService.EMAIL_TAKEN);
-                }
+                boolean taken = r.getLinkStudentId() == null ? registrationService.emailTaken(email, r.getId())
+                        : registrationService.emailTakenForLink(email, r.getLinkStudentId(), r.getId());
+                if (taken) throw ActionException.conflict(RegistrationService.EMAIL_TAKEN);
                 r.setEmail(email);
                 emailChanged = true;
             }
             if (e.studentNumber() != null) {
                 String number = profiles.validNumber(e.studentNumber());
-                if (registrationService.numberTaken(number, r.getSemester().getId(), r.getId())) {
-                    throw ActionException.conflict("That Student ID already exists in this semester.");
-                }
+                // Batch 14: ang Student ID ng record (Not registered) ay iuugnay, hindi tinatanggihan
+                Student record = registrationService.linkCandidate(number, r.getSemester().getId(), coordinator.getId());
+                boolean used = record == null
+                        ? registrationService.numberTaken(number, r.getSemester().getId(), r.getId())
+                        : registrations.numberTaken(number, r.getSemester().getId(), r.getId());
+                if (used) throw ActionException.conflict("That Student ID already exists in this semester.");
+                Long before = r.getLinkStudentId();
                 r.setStudentNumber(number);
+                r.setLinkStudentId(record == null ? null : record.getId());
+                if (!java.util.Objects.equals(before, r.getLinkStudentId())) r.setLinkMatch(null);
             }
             if (e.lastname() != null) r.setLastname(registrationService.name(e.lastname(), "Last name"));
             if (e.firstname() != null) r.setFirstname(registrationService.name(e.firstname(), "First name"));
@@ -307,11 +315,18 @@ public class RegistrationController {
     }
 
     /** I-approve ang mga pinili (Needs approval). Bawat id ay may sagot; sariling transaction bawat isa. */
+    /** Batch 14: ang iuugnay sa record ay sinusuri muna nang isa-isa (side-by-side), hindi sabay-sabay */
+    public static String bulkVerifyProblem(StudentRegistration r) {
+        return r.getLinkStudentId() != null ? "Links to a student you added. Open it and use Compare and link." : null;
+    }
+
     @PostMapping("/bulk-verify")
     public ResponseEntity<?> bulkVerify(@RequestBody(required = false) BulkIds body, Authentication authentication) {
         Coordinator coordinator = current(authentication);
         if (coordinator == null) return noProfile();
         return ResponseEntity.ok(bulk(body == null ? null : body.ids(), coordinator, r -> {
+            String problem = bulkVerifyProblem(r);
+            if (problem != null) throw ActionException.conflict(problem);
             registrationService.verify(r);
             return r.getStatus();
         }));
@@ -511,7 +526,48 @@ public class RegistrationController {
                 linkSentAt == null ? null : linkSentAt.toString(),
                 r.getStudentId(),
                 r.getManuallyVerifiedAt() == null ? null : r.getManuallyVerifiedAt().toString(),
-                r.getAuthProvider());
+                r.getAuthProvider(), r.getLinkStudentId(), r.getLinkMatch());
+    }
+
+    /**
+     * Batch 14: paghahambing ng record na iuugnay at ng registration (coordinator lang; hindi kailanman ipinapakita
+     * sa nagre-register). Ang "differs" ay pagkakaiba matapos alisin ang laki ng titik at dagdag na espasyo.
+     */
+    @GetMapping("/{id}/link-compare")
+    @Transactional(readOnly = true)
+    public ResponseEntity<?> linkCompare(@PathVariable Long id, Authentication authentication) {
+        Coordinator coordinator = current(authentication);
+        if (coordinator == null) return noProfile();
+        StudentRegistration r = own(id, coordinator);
+        if (r == null) return ResponseEntity.status(404).body("Registration not found.");
+        if (r.getLinkStudentId() == null) return ResponseEntity.status(404).body("This registration doesn't link to a record.");
+        Student s = students.findById(r.getLinkStudentId()).orElse(null);
+        if (s == null || !s.getCoordinator().getId().equals(coordinator.getId())) {
+            return ResponseEntity.status(404).body("The record was not found.");
+        }
+        List<CompareField> fields = new ArrayList<>();
+        fields.add(compare("Student ID", s.getStudentNumber(), r.getStudentNumber()));
+        fields.add(compare("Last name", s.getLastname(), r.getLastname()));
+        fields.add(compare("First name", s.getFirstname(), r.getFirstname()));
+        fields.add(compare("Middle initial", s.getMiddleInitial(), r.getMiddleInitial()));
+        fields.add(compare("Gender", s.getGender(), r.getGender()));
+        fields.add(compare("Year", s.getYear(), r.getYear()));
+        fields.add(compare("Section", s.getSubjectCode(), r.getCourse()));
+        fields.add(compare("Email", s.getEmail(), r.getEmail()));
+        String match = r.getLinkMatch() != null ? r.getLinkMatch()
+                : RegistrationService.strongMatch(s, r) ? StudentRegistration.MATCH_STRONG : StudentRegistration.MATCH_WEAK;
+        return ResponseEntity.ok(new LinkCompare(r.getId(), s.getId(),
+                s.getRecordEncodedAt() != null ? s.getRecordEncodedAt().toString()
+                        : s.getCreatedAt() == null ? null : s.getCreatedAt().toString(),
+                r.getCreatedAt() == null ? null : r.getCreatedAt().toString(),
+                match, r.getEmailVerifiedAt() != null, fields));
+    }
+
+    private static CompareField compare(String label, String record, String registration) {
+        String a = record == null ? "" : record.trim().replaceAll("\s+", " ");
+        String b = registration == null ? "" : registration.trim().replaceAll("\s+", " ");
+        return new CompareField(label, a.isEmpty() ? null : a, b.isEmpty() ? null : b,
+                !a.replace(".", "").equalsIgnoreCase(b.replace(".", "")));
     }
 
     private Map<Long, LocalDateTime> lastLinkSent(List<StudentRegistration> list) {

@@ -45,7 +45,23 @@ public class CompanyInfoListService {
                       /* Batch 13: required hours ng student, saan galing ("program"/"custom"/null), ang sa program,
                          at ang Checked na oras (students.rendered_hours, gaya ng Dashboard) */
                       BigDecimal requiredHours, String requiredSource, BigDecimal programHours,
-                      BigDecimal renderedHours) {
+                      BigDecimal renderedHours,
+                      /* Batch 14: REGISTERED o NOT_REGISTERED */
+                      String accountState) {
+
+        public Row(Long id, String studentNumber, String firstname, String lastname, String middleInitial,
+                   String subjectCode, String year, String status,
+                   Long companyId, String companyName, Long departmentId, String departmentName,
+                   String address, String contactNumber, String location,
+                   String supervisorName, String supervisorPosition, String supervisorEditTarget,
+                   String startDate, String endDate, String deployedAt,
+                   BigDecimal requiredHours, String requiredSource, BigDecimal programHours,
+                   BigDecimal renderedHours) {
+            this(id, studentNumber, firstname, lastname, middleInitial, subjectCode, year, status, companyId,
+                    companyName, departmentId, departmentName, address, contactNumber, location, supervisorName,
+                    supervisorPosition, supervisorEditTarget, startDate, endDate, deployedAt, requiredHours,
+                    requiredSource, programHours, renderedHours, null);
+        }
 
         /** Ang dating anyo (walang required hours) */
         public Row(Long id, String studentNumber, String firstname, String lastname, String middleInitial,
@@ -56,7 +72,7 @@ public class CompanyInfoListService {
                    String startDate, String endDate, String deployedAt) {
             this(id, studentNumber, firstname, lastname, middleInitial, subjectCode, year, status, companyId,
                     companyName, departmentId, departmentName, address, contactNumber, location, supervisorName,
-                    supervisorPosition, supervisorEditTarget, startDate, endDate, deployedAt, null, null, null, null);
+                    supervisorPosition, supervisorEditTarget, startDate, endDate, deployedAt, null, null, null, null, null);
         }
 
         /** % ng required hours (0-100), hanggang 100 lang gaya ng Dashboard; null kapag walang required */
@@ -278,7 +294,8 @@ public class CompanyInfoListService {
                 TrainingPeriod.from(s), TrainingPeriod.to(s), DeployDates.display(s),
                 s.getTrainingDuration(), RequiredHoursService.sourceOf(s),
                 RequiredHoursService.programHours(s.getCoordinator()),
-                s.getRenderedHours() == null ? BigDecimal.ZERO : s.getRenderedHours());
+                s.getRenderedHours() == null ? BigDecimal.ZERO : s.getRenderedHours(),
+                s.effectiveAccountState());
     }
 
     /** Kung saan isusulat ang pagbabago ng supervisor: "department" o "company" (immediate supervisor) */

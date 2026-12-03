@@ -37,5 +37,7 @@ public record TrackingResponse(
             String trainingFrom,
             String trainingTo,
             String startTrainingDate,
-            String endTrainingDate) {}
+            String endTrainingDate,
+            /* Batch 14: REGISTERED o NOT_REGISTERED */
+            String accountState) {}
 }

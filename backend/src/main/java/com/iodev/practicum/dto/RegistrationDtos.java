@@ -54,7 +54,18 @@ public final class RegistrationDtos {
             /* Kailan vine-verify ng coordinator ang email nang mano-mano; null = hindi */
             String manuallyVerifiedAt,
             /* PASSWORD o GOOGLE (Batch 10) */
-            String provider) {}
+            String provider,
+            /* Batch 14: ang record na iuugnay (Not registered na may parehong Student ID); null = wala */
+            Long linkStudentId,
+            /* strong | weak | null (hindi pa napatunayan ang email) */
+            String linkMatch) {}
+
+    /** Batch 14: isang field sa paghahambing ng record at ng registration */
+    public record CompareField(String label, String record, String registration, boolean differs) {}
+
+    /** Batch 14: side-by-side bago ang "Verify and link" (para lang sa coordinator) */
+    public record LinkCompare(Long registrationId, Long studentId, String recordAddedAt, String registeredAt,
+                              String match, boolean emailVerified, List<CompareField> fields) {}
 
     /** Isang pahina ng Registrations tab; counts = bilang kada grupo (EMAIL, APPROVAL, CREATED, CLOSED) */
     public record RegistrationPage(List<RegistrationRow> items, long total, int page, int size,

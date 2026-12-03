@@ -39,6 +39,7 @@ public class RegistrationEmailService {
     @Autowired private StudentRegistrationRepository registrations;
     @Autowired private RegistrationService registrationService;
     @Autowired private CoordinatorNotifier notifier;
+    @Autowired private com.iodev.practicum.repository.StudentManagementRepository students;
 
     /**
      * created = nagawa ang account; awaiting_approval = hinihintay ang coordinator; taken = verified ang email pero
@@ -192,6 +193,44 @@ public class RegistrationEmailService {
         r.setEmailVerifiedAt(LocalDateTime.now());
         String name = r.getLastname() + ", " + r.getFirstname();
         Long coordinatorId = r.getCoordinator().getId();
+
+        // Batch 14: may record na kaparehong Student ID. Awtomatikong iuugnay LAMANG kapag ang student mismo ang
+        // nagpatunay ng email (link o Google; hindi ang mano-manong pag-verify ng coordinator), kapareho ito ng
+        // email na naka-record, at walang "Also require my approval". Sa ibang kaso: ang coordinator ang magkukumpirma.
+        if (r.getLinkStudentId() != null) {
+            com.iodev.practicum.model.Student record = students.findById(r.getLinkStudentId()).orElse(null);
+            boolean strong = RegistrationService.strongMatch(record, r);
+            r.setLinkMatch(strong ? StudentRegistration.MATCH_STRONG : StudentRegistration.MATCH_WEAK);
+            boolean auto = strong && !skipApproval && (r.getLink() == null || !r.getLink().isRequireApproval());
+            if (!auto) {
+                r.setStatus(StudentRegistration.PENDING);
+                registrations.save(r);
+                if (notifyCoordinator) {
+                    notifier.toCoordinator(coordinatorId, "registration", "Check this registration: " + name,
+                            r.getStudentNumber() + " registered with the Student ID of a record you added. "
+                                    + "Compare them, then verify and link, or reject.", REGISTRATIONS_TAB);
+                }
+                return result("awaiting_approval", r);
+            }
+            try {
+                registrationService.createAccount(r);
+            } catch (ActionException e) {
+                r.setStatus(StudentRegistration.PENDING);
+                registrations.save(r);
+                if (notifyCoordinator) {
+                    notifier.toCoordinator(coordinatorId, "registration", "Check this registration: " + name,
+                            r.getStudentNumber() + " verified their email, but it couldn't be linked to your record. "
+                                    + "Check it or reject the registration.", REGISTRATIONS_TAB);
+                }
+                return result("taken", r);
+            }
+            if (notifyCoordinator) {
+                notifier.quietToCoordinator(coordinatorId, "registration", "Student registered: " + name,
+                        r.getStudentNumber() + " verified their email and was linked to the record you added.",
+                        REGISTRATIONS_TAB);
+            }
+            return result("created", r);
+        }
 
         if (!skipApproval && r.getLink() != null && r.getLink().isRequireApproval()) {
             r.setStatus(StudentRegistration.PENDING);

@@ -48,6 +48,7 @@ public interface StudentManagementRepository extends JpaRepository<Student, Long
     /** Mga student na may account at ganitong Student ID; pinakabagong semester ang una */
     @Query("select s from Student s where lower(s.studentNumber) = lower(:number) "
             + "and s.email is not null and s.email <> '' and (s.isArchived is null or s.isArchived = false) "
+            + "and (s.accountState is null or s.accountState = 'REGISTERED') "
             + "order by s.semester.id desc")
     List<Student> findLoginCandidates(@Param("number") String number);
 

@@ -202,6 +202,11 @@ class GoogleRegistrationTest {
     @Test
     void emailAlreadyUsedByAStudentOffersGoogleSignIn() {
         when(students.emailExists("juan@gmail.com")).thenReturn(true);
+        // Batch 14: ang student na may account (may email = Registered)
+        Student existing = new Student();
+        existing.setId(5L);
+        existing.setEmail("juan@gmail.com");
+        when(students.findByEmail("juan@gmail.com")).thenReturn(java.util.List.of(existing));
         ResponseEntity<?> res = controller.google(new GoogleStartRequest("link-token", "juan", google.nonce()), http);
         assertEquals(409, res.getStatusCode().value());
         assertEquals("This email is already in use.", body(res).get("message"));

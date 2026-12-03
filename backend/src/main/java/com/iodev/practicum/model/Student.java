@@ -200,6 +200,37 @@ public class Student {
     @Column(name = "password_login", nullable = false, columnDefinition = "TINYINT(1) NOT NULL DEFAULT 1")
     private Boolean passwordLogin = true;
 
+    // ---- Batch 14: account state at pinagmulan ng datos ----
+    /** Wala pang account (datos lang, idinagdag o ni-reset ng coordinator); hindi makaka-login sa anumang paraan */
+    public static final String NOT_REGISTERED = "NOT_REGISTERED";
+    /** May account at gumagamit ng system */
+    public static final String REGISTERED = "REGISTERED";
+    public static final String SOURCE_COORDINATOR = "COORDINATOR";
+    public static final String SOURCE_REGISTRATION = "REGISTRATION";
+
+    /** null = hindi pa na-backfill; pareho ang tuntunin (may email = REGISTERED), tingnan ang isRegistered() */
+    @Column(name = "account_state", length = 20)
+    private String accountState;
+
+    /** Kailan nagkaroon ng account (pag-link o paggawa); null sa mga dati na */
+    @Column(name = "registered_at")
+    private java.time.LocalDateTime registeredAt;
+
+    /** COORDINATOR (Add student) o REGISTRATION; null sa mga dati na (hindi hinuhulaan) */
+    @Column(name = "record_source", length = 20)
+    private String recordSource;
+
+    /** users.id ng coordinator na nag-encode */
+    @Column(name = "record_encoded_by")
+    private Long recordEncodedBy;
+
+    @Column(name = "record_encoded_at")
+    private java.time.LocalDateTime recordEncodedAt;
+
+    /** Kailan kinumpirma ng coordinator na galing sa opisyal na talaan ng paaralan ang datos */
+    @Column(name = "record_attested_at")
+    private java.time.LocalDateTime recordAttestedAt;
+
     @org.hibernate.annotations.CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private Timestamp createdAt;
@@ -371,6 +402,33 @@ public class Student {
     public void setGoogleSub(String googleSub) { this.googleSub = googleSub; }
     public java.time.LocalDateTime getGoogleLinkedAt() { return googleLinkedAt; }
     public void setGoogleLinkedAt(java.time.LocalDateTime googleLinkedAt) { this.googleLinkedAt = googleLinkedAt; }
+    public String getAccountState() { return accountState; }
+    public void setAccountState(String accountState) { this.accountState = accountState; }
+
+    /** Ang epektibong state: ang naka-save, o (kung wala pa) ang dating tuntunin na may email = may account */
+    public String effectiveAccountState() {
+        if (REGISTERED.equals(accountState) || NOT_REGISTERED.equals(accountState)) return accountState;
+        return email != null && !email.isBlank() ? REGISTERED : NOT_REGISTERED;
+    }
+
+    /** May account at puwedeng mag-login (kung hindi naka-archive) */
+    public boolean isRegistered() { return REGISTERED.equals(effectiveAccountState()); }
+
+    public java.time.LocalDateTime getRegisteredAt() { return registeredAt; }
+    public void setRegisteredAt(java.time.LocalDateTime registeredAt) { this.registeredAt = registeredAt; }
+
+    public String getRecordSource() { return recordSource; }
+    public void setRecordSource(String recordSource) { this.recordSource = recordSource; }
+
+    public Long getRecordEncodedBy() { return recordEncodedBy; }
+    public void setRecordEncodedBy(Long recordEncodedBy) { this.recordEncodedBy = recordEncodedBy; }
+
+    public java.time.LocalDateTime getRecordEncodedAt() { return recordEncodedAt; }
+    public void setRecordEncodedAt(java.time.LocalDateTime recordEncodedAt) { this.recordEncodedAt = recordEncodedAt; }
+
+    public java.time.LocalDateTime getRecordAttestedAt() { return recordAttestedAt; }
+    public void setRecordAttestedAt(java.time.LocalDateTime recordAttestedAt) { this.recordAttestedAt = recordAttestedAt; }
+
     public boolean isPasswordLogin() { return passwordLogin == null || passwordLogin; }
     public void setPasswordLogin(boolean passwordLogin) { this.passwordLogin = passwordLogin; }
 

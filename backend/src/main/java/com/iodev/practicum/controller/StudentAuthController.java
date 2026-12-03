@@ -73,6 +73,8 @@ public class StudentAuthController {
     private ResponseEntity<?> attempt(String input, String password) {
         String email = loginIdentifierResolver.resolveEmail(input);
         Student student = email == null || email.isEmpty() ? null : studentRepository.findByEmail(email).orElse(null);
+        // Batch 14: ang Not registered na may email (datos lang) ay parang walang account
+        if (student != null && !student.isRegistered()) student = null;
 
         if (student == null) {
             // Nag-register pero hindi pa verified (o na-reject): ipaalam lang kapag tama ang password,

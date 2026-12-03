@@ -173,6 +173,8 @@ public class CoordinatorAnnouncementsController {
         List<StudentNotification> batch = new ArrayList<>();
         for (Student s : students) {
             if (Boolean.TRUE.equals(s.getIsArchived())) continue;
+            // Batch 14: walang abiso sa Not registered (hindi makaka-login; walang naiipong abiso)
+            if (!s.isRegistered()) continue;
             batch.add(new StudentNotification(s.getId(), "announcement", "New announcement: " + a.getTitle(), preview));
         }
         studentNotifications.saveAll(batch);

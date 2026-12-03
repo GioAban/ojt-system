@@ -17,7 +17,8 @@ import java.time.LocalDateTime;
         @Index(name = "idx_student_reg_email", columnList = "email"),
         @Index(name = "idx_student_reg_number", columnList = "semester_id,student_number"),
         // Hindi unique: ang REJECTED na Google registration ay hindi dapat humarang sa muling pagpaparehistro
-        @Index(name = "idx_student_reg_google_sub", columnList = "google_sub")
+        @Index(name = "idx_student_reg_google_sub", columnList = "google_sub"),
+        @Index(name = "idx_student_reg_link", columnList = "link_student_id")
 })
 public class StudentRegistration {
 
@@ -116,6 +117,23 @@ public class StudentRegistration {
     private String authProvider = PROVIDER_PASSWORD;
 
     /** Ang "sub" ng Google account (GOOGLE lang); null = PASSWORD */
+    /** Batch 14: ang record (NOT_REGISTERED na student) na kaparehong Student ID; iuugnay dito, hindi gagawa ng bago */
+    @Column(name = "link_student_id")
+    private Long linkStudentId;
+
+    /** strong = parehong email na na-verify; weak = iba o walang email sa record (coordinator ang magkukumpirma) */
+    @Column(name = "link_match", length = 10)
+    private String linkMatch;
+
+    public static final String MATCH_STRONG = "strong";
+    public static final String MATCH_WEAK = "weak";
+
+    public Long getLinkStudentId() { return linkStudentId; }
+    public void setLinkStudentId(Long linkStudentId) { this.linkStudentId = linkStudentId; }
+
+    public String getLinkMatch() { return linkMatch; }
+    public void setLinkMatch(String linkMatch) { this.linkMatch = linkMatch; }
+
     @Column(name = "google_sub", length = 255)
     private String googleSub;
 

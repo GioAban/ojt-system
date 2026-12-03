@@ -123,9 +123,21 @@ public class StudentProfileService {
         return v;
     }
 
-    /** May account ang student (may email): saka lang mababago ang email, gaya ng Students page */
+    /** Batch 14: may account ang student (account_state; kapag wala pa, ang dating tuntunin na may email) */
     public static boolean hasAccount(Student s) {
-        return s.getEmail() != null && !s.getEmail().isBlank();
+        return s.isRegistered();
+    }
+
+    public static final String SENSITIVE_NOT_REGISTERED =
+            "Birthday, address, parent and guardian are added by the student after they register.";
+
+    /**
+     * Batch 14 (Q11): kaunting datos lang para sa Not registered (pangalan, Student ID, section, email at contact).
+     * Ang birthday, address, parent at guardian ay hindi maidadagdag hangga't hindi nagre-register; ang pag-alis ay puwede.
+     */
+    private static String sensitive(Student s, String raw, String next) {
+        if (!s.isRegistered() && !clean(raw).isEmpty()) throw ActionException.conflict(SENSITIVE_NOT_REGISTERED);
+        return next;
     }
 
     // ---------------------------------------------------------------------
@@ -204,8 +216,11 @@ public class StudentProfileService {
             }
             case "contact" -> { next = validContact(raw); set = s::setContact; }
             case "email" -> {
-                if (!hasAccount(s)) {
-                    throw ActionException.conflict("Create the account first, then you can change the email.");
+                // Batch 14: ang Not registered ay puwedeng may email (opsyonal, walang ipinapadala); blangko = alisin
+                if (!hasAccount(s) && clean(raw).isEmpty()) {
+                    next = null;
+                    set = s::setEmail;
+                    break;
                 }
                 next = validEmail(raw);
                 if (accountEmails.inUse(next, AccountEmailService.Exclude.student(id))) {
@@ -213,10 +228,10 @@ public class StudentProfileService {
                 }
                 set = s::setEmail;
             }
-            case "birthday" -> { next = validBirthday(raw); set = s::setBirthday; }
-            case "address" -> { next = validAddress(raw); set = s::setAddress; }
-            case "parent" -> { next = validShortText(raw, "Parent"); set = s::setParent; }
-            case "guardian" -> { next = validShortText(raw, "Guardian"); set = s::setGuardian; }
+            case "birthday" -> { next = sensitive(s, raw, validBirthday(raw)); set = s::setBirthday; }
+            case "address" -> { next = sensitive(s, raw, validAddress(raw)); set = s::setAddress; }
+            case "parent" -> { next = sensitive(s, raw, validShortText(raw, "Parent")); set = s::setParent; }
+            case "guardian" -> { next = sensitive(s, raw, validShortText(raw, "Guardian")); set = s::setGuardian; }
             default -> throw ActionException.bad("That field can't be edited here.");
         }
 

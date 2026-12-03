@@ -125,7 +125,11 @@ public class EnrollmentController {
             if (!limiter.allow("sub:google-reg:" + id.sub(), 10, TEN_MINUTES)) {
                 throw GoogleAuthException.tooMany();
             }
-            ResponseEntity<?> taken = googleTaken(id.email(), id.sub());
+            // Batch 14: hindi pa alam ang Student ID dito; ang Not registered na record na may parehong email ay
+            // hindi humaharang (titingnan sa /register kasama ang Student ID)
+            Long recordWithEmail = students.findByEmail(id.email()).stream()
+                    .filter(x -> !x.isRegistered()).map(Student::getId).findFirst().orElse(null);
+            ResponseEntity<?> taken = googleTaken(id.email(), id.sub(), recordWithEmail);
             if (taken != null) return taken;
 
             GoogleAuthService.Issued t = googleAuth.issueTicket(link.getId(), id);
@@ -142,9 +146,13 @@ public class EnrollmentController {
     }
 
     /** 409 kapag may account na ang email o ang Google account; null = puwede */
-    private ResponseEntity<?> googleTaken(String email, String sub) {
-        boolean student = students.emailExists(email) || students.existsByGoogleSub(sub);
-        if (student || registrationService.emailTaken(email, null) || registrations.googleSubActive(sub)) {
+    private ResponseEntity<?> googleTaken(String email, String sub, Long exceptRecordId) {
+        // Batch 14: ang record na iuugnay (Not registered) ay hindi "may account"
+        boolean student = students.findByEmail(email).stream().anyMatch(x -> !x.getId().equals(exceptRecordId))
+                || students.existsByGoogleSub(sub);
+        boolean other = exceptRecordId == null ? registrationService.emailTaken(email, null)
+                : registrationService.emailTakenForLink(email, exceptRecordId, null);
+        if (student || other || registrations.googleSubActive(sub)) {
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("message", RegistrationService.EMAIL_TAKEN);
             body.put("fieldErrors", Map.of("email", RegistrationService.EMAIL_TAKEN));
@@ -233,12 +241,19 @@ public class EnrollmentController {
         }
 
         Long semesterId = link.getSemester().getId();
-        if (registrationService.numberTaken(number, semesterId, null)) {
+        // Batch 14: kapag ang Student ID ay sa record (Not registered) ng coordinator na ito, iuugnay doon sa halip
+        // na tanggihan. Pareho ang sagot sa nagre-register (walang datos ng record na ibinabalik).
+        Student record = registrationService.linkCandidate(number, semesterId, link.getCoordinator().getId());
+        boolean numberUsed = record == null
+                ? registrationService.numberTaken(number, semesterId, null)
+                : registrations.numberTaken(number, semesterId, null);
+        if (numberUsed) {
             fail(ip);
             return conflict("studentNumber", RegistrationService.NUMBER_TAKEN);
         }
+        Long recordId = record == null ? null : record.getId();
         if (google) {
-            ResponseEntity<?> taken = googleTaken(email, ticket.getGoogleSub());
+            ResponseEntity<?> taken = googleTaken(email, ticket.getGoogleSub(), recordId);
             if (taken != null) {
                 fail(ip);
                 return taken;
@@ -249,7 +264,8 @@ public class EnrollmentController {
             } catch (GoogleAuthException e) {
                 return ResponseEntity.status(e.getStatus()).body(e.body());
             }
-        } else if (registrationService.emailTaken(email, null)) {
+        } else if (recordId == null ? registrationService.emailTaken(email, null)
+                : registrationService.emailTakenForLink(email, recordId, null)) {
             fail(ip);
             return conflict("email", RegistrationService.EMAIL_TAKEN);
         }
@@ -281,6 +297,7 @@ public class EnrollmentController {
             reg.setAuthProvider(StudentRegistration.PROVIDER_GOOGLE);
             reg.setGoogleSub(ticket.getGoogleSub());
         }
+        reg.setLinkStudentId(recordId);
         reg.setPrivacyAckAt(LocalDateTime.now());
         reg.setPrivacyAckVersion(privacySettings.getNoticeVersion());
         registrations.save(reg);
@@ -313,7 +330,8 @@ public class EnrollmentController {
             if (s != null) {
                 String token = jwtUtil.generateToken(s.getEmail());
                 return ResponseEntity.ok(Map.of("state", "created", "provider", "google",
-                        "auth", new AuthResponse(token, s.getEmail(), s.getFirstname() + " " + s.getLastname(), "STUDENT", null)));
+                        // Batch 14: pangalan mula sa registration, hindi sa record na naiugnay
+                        "auth", new AuthResponse(token, s.getEmail(), reg.getFirstname() + " " + reg.getLastname(), "STUDENT", null)));
             }
         }
         return ResponseEntity.ok(Map.of("state", "approval", "provider", "google"));
