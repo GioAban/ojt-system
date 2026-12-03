@@ -1,6 +1,7 @@
 import { Fragment, useState } from "react";
+import { Link } from "react-router-dom";
 import {
-  CalendarRange, Ellipsis, Eye, Pencil, Plus, Repeat, Search, UserMinus, WifiOff,
+  CalendarRange, Ellipsis, Eye, Info, Pencil, Plus, Repeat, Search, UserMinus, WifiOff,
 } from "lucide-react";
 import { CONTACT_MAX, contactError } from "@/lib/company";
 import { formatDeployed, formatLongDate } from "@/lib/dates";
@@ -415,6 +416,35 @@ export function CompanyInformationTable({
           Students in their current company. Click Date started or Date ended to edit it; address, contact, supervisor and
           location change the company for everyone placed there.
         </p>
+      )}
+
+      {/* Batch 15: hindi tahimik na nawawala ang mga student na wala pang company o itinago ng Status filter */}
+      {data && ((data.unplacedCount ?? 0) > 0 || (data.hiddenByStatus ?? 0) > 0) && (
+        <div className="flex flex-col gap-1 rounded-lg border bg-muted/30 px-3 py-2 text-sm text-muted-foreground" data-company-info-hint>
+          {(data.unplacedCount ?? 0) > 0 && (
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <Info className="h-4 w-4 shrink-0" aria-hidden />
+              <span>
+                {data.unplacedCount} of your students {data.unplacedCount === 1 ? "isn't" : "aren't"} shown: no company assigned yet.
+              </span>
+              <Link to="/coordinator/host-training-establishments" className="font-medium text-primary underline-offset-4 hover:underline">
+                Assign in Companies
+              </Link>
+            </p>
+          )}
+          {(data.hiddenByStatus ?? 0) > 0 && (
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <Info className="h-4 w-4 shrink-0" aria-hidden />
+              <span>
+                {data.hiddenByStatus} placed {data.hiddenByStatus === 1 ? "student is" : "students are"} hidden by the Status filter.
+              </span>
+              <button type="button" className="font-medium text-primary underline-offset-4 hover:underline"
+                onClick={() => ci.setFilter("status", "all")}>
+                Show all
+              </button>
+            </p>
+          )}
+        </div>
       )}
 
       {ci.error && <p className="text-sm text-destructive">{ci.error}</p>}

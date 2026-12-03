@@ -96,6 +96,8 @@ export interface ReportData {
   students: ReportStudent[];
   companies: ReportCompany[];
   departments: ReportDepartment[];
+  /** Batch 15: mga naka-archive sa semester na ito (hindi kasama sa report; binabanggit lang) */
+  archivedCount?: number;
 }
 
 export interface ListRequirement {
@@ -282,6 +284,11 @@ export interface HteContent {
   filters?: Record<string, string>;
   studentSort?: HteStudentSort;
   display?: DisplaySettings;
+  /**
+   * Batch 15: mga student (id sa system) na sadyang inalis sa report na ito (Delete row o "Leave them out").
+   * Hindi na sila itinuturing na "bago" sa linya sa itaas ng report.
+   */
+  leftOut?: number[];
 }
 
 export type HteVariant = "report" | "list";

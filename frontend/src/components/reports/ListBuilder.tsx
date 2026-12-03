@@ -10,6 +10,9 @@ import {
   filterOptions, parseListContent, templateColumns, templateFilters, templateGroupingLabel, templateInfo, visibleUnits,
 } from "@/lib/listTemplates";
 import { listLayout } from "@/lib/listLayout";
+import { addMissingRows, listCoverage, updateChangedRows } from "@/lib/reportCoverage";
+import { useConnection } from "@/offline/connection";
+import { ReportCoverage } from "@/components/reports/ReportCoverage";
 import { paperSize } from "@/lib/paperExport";
 import { downloadExcel, listExcel } from "@/lib/reportExcel";
 import { listCellSpec } from "@/lib/reportFields";
@@ -77,11 +80,9 @@ export function ListBuilder({ template, reportId }: { template: ListTemplate; re
   // Pirmahan sa dulo: naka-save sa device lang
   const sign = useSignatoryControls(reportId, { hasBuiltIn: false, title: title || templateInfo(template).title });
 
-  // Nagbago ba ang datos ng system mula nang buuin ang listahan?
-  const stale = useMemo(() => {
-    if (!content || !source) return false;
-    return JSON.stringify(buildListRows(content.template, source)) !== JSON.stringify(content.rows);
-  }, [content, source]);
+  // Batch 15: sino ang bago, sino ang wala na, at aling row ang nagbago (sa halip na "may nagbago" lang)
+  const coverage = useMemo(() => (content && source ? listCoverage(content, source) : null), [content, source]);
+  const { online } = useConnection();
 
   const mutate = (fn: (c: ListContent) => ListContent, key?: string) => {
     const cur = get();
@@ -136,6 +137,19 @@ export function ListBuilder({ template, reportId }: { template: ListTemplate; re
   const shown = units.filter((u) => u.kind === "row").length;
   const paperWidth = paperSize(c.settings.orientation, c.settings.paper).width;
   const editedCount = Object.values(c.overrides).reduce((n, e) => n + Object.keys(e).length, 0);
+  const coverageProps = (cov: NonNullable<typeof coverage>) => ({
+    coverage: cov, semesterName: ctx.semesterName, offline: !online,
+    onAdd: () => {
+      const n = cov.added.length;
+      mutate((cur) => addMissingRows(cur, source));
+      notify.success(n > 0 ? `Added ${n} student${n === 1 ? "" : "s"}. Your edits were kept.` : "Added the new rows. Your edits were kept.");
+    },
+    onUpdateRows: () => {
+      mutate((cur) => updateChangedRows(cur, source));
+      notify.success("Rows updated from the system. Your report-only edits were kept.");
+    },
+    onClearFilters: () => mutate((cur) => ({ ...cur, filters: {} }), "filters"),
+  });
   const editMode = session.editMode;
   const manual = { items: sign.items, showBuiltIn: false };
   const defaults = defaultListView(template);
@@ -176,11 +190,11 @@ export function ListBuilder({ template, reportId }: { template: ListTemplate; re
 
   const confirmText = confirm === "regenerate"
     ? {
-        title: "Regenerate from live data?",
+        title: "Regenerate from scratch?",
         description: editedCount > 0
-          ? `The records will be replaced with the current system data, and your ${editedCount} report-only ${editedCount === 1 ? "edit" : "edits"} in the table will be replaced with the system values. Your title, header, footer, filters, columns, paper settings and unsaved changes to the system stay. You can undo this.`
-          : "The records will be replaced with the current system data. Your title, header, footer, filters, columns, paper settings and unsaved changes to the system stay. You can undo this.",
-        label: "Regenerate",
+          ? `Every row is rebuilt from the current system data and your ${editedCount} report-only ${editedCount === 1 ? "edit" : "edits"} in the table will be lost. To keep your edits, use "Add them" or "Update these rows" above the list instead. Your title, header, footer, filters, columns, paper settings and unsaved changes to the system stay. You can undo this.`
+          : "Every row is rebuilt from the current system data, and any report-only edits in the table would be lost (this list has none right now). Your title, header, footer, filters, columns, paper settings and unsaved changes to the system stay. You can undo this.",
+        label: "Regenerate from scratch",
       }
     : { title: "", description: "", label: "" };
 
@@ -220,14 +234,7 @@ export function ListBuilder({ template, reportId }: { template: ListTemplate; re
         onPreview={() => setShowPreview(true)}
       />
 
-      {stale && (
-        <Alert className="mb-3">
-          <AlertDescription className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            The system data has changed since this list was generated.
-            <Button variant="outline" size="sm" onClick={() => setConfirm("regenerate")}>Regenerate</Button>
-          </AlertDescription>
-        </Alert>
-      )}
+      {coverage && <ReportCoverage {...coverageProps(coverage)} />}
 
       {session.count > 0 && !editMode && (
         <Alert className="mb-3">
@@ -373,6 +380,7 @@ export function ListBuilder({ template, reportId }: { template: ListTemplate; re
         onSettings={(settings) => mutate((cur) => ({ ...cur, settings }), "settings")}
         allowOrientation
         onExcel={() => downloadExcel({ ...listExcel(c, title || info.title, ctx), signatories: manual.items })}
+        notice={coverage && <ReportCoverage {...coverageProps(coverage)} variant="preview" />}
         renderSheet={(mode) => <ListSheet content={c} title={title} context={ctx} mode={mode} manual={manual} />}
       />
 

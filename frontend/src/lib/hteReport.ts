@@ -154,6 +154,7 @@ export function parseHteContent(raw: unknown): HteContent | null {
     filters: c.filters && typeof c.filters === "object" ? c.filters : {},
     studentSort: SORTS.includes(c.studentSort as HteStudentSort) ? (c.studentSort as HteStudentSort) : "manual",
     display: displayOf(c.display),
+    ...(Array.isArray(c.leftOut) ? { leftOut: c.leftOut.filter((x): x is number => typeof x === "number") } : {}),
     groups: c.groups.map((g) => ({
       id: g.id || newId(),
       companyId: g.companyId ?? null,
@@ -175,16 +176,40 @@ export function parseHteContent(raw: unknown): HteContent | null {
   };
 }
 
-/** Mga student sa system na wala pa sa report (hal. na-enroll pagkatapos ma-save) */
-export function missingStudents(content: HteContent, source: ReportSource): ReportStudent[] {
+/** Mga id ng student sa system na nasa report */
+export function hteStudentIds(content: HteContent): Set<number> {
   const inReport = new Set<number>();
   for (const g of content.groups) for (const s of g.students) if (s.studentId !== null) inReport.add(s.studentId);
-  return source.data.students.filter((s) => !inReport.has(s.id));
+  return inReport;
+}
+
+/**
+ * Mga student sa system na wala pa sa report (hal. na-enroll pagkatapos ma-save).
+ * Hindi kasama ang mga sadyang inalis (leftOut, Batch 15).
+ */
+export function missingStudents(content: HteContent, source: ReportSource): ReportStudent[] {
+  const inReport = hteStudentIds(content);
+  const leftOut = new Set(content.leftOut ?? []);
+  return source.data.students.filter((s) => !inReport.has(s.id) && !leftOut.has(s.id));
+}
+
+/** Batch 15: itinatala na sadyang inalis ang mga student na ito (hindi na lalabas bilang "bago") */
+export function leaveOut(content: HteContent, ids: number[]): HteContent {
+  if (ids.length === 0) return content;
+  const next = new Set([...(content.leftOut ?? []), ...ids]);
+  return { ...content, leftOut: [...next].sort((a, b) => a - b) };
+}
+
+/** Batch 15: ibinabalik ang mga sadyang inalis (kung nasa system pa), sa grupo ng kanilang company */
+export function addBackLeftOut(content: HteContent, source: ReportSource): HteContent {
+  if (!content.leftOut || content.leftOut.length === 0) return content;
+  return addMissingStudents({ ...content, leftOut: [] }, source, content.leftOut);
 }
 
 /** Idinadagdag ang mga bagong student sa grupo ng kanilang company (o bagong grupo / "No HTE yet") nang hindi ginagalaw ang mga edit */
-export function addMissingStudents(content: HteContent, source: ReportSource): HteContent {
-  const missing = missingStudents(content, source).sort(bySurname);
+export function addMissingStudents(content: HteContent, source: ReportSource, only?: number[]): HteContent {
+  const pick = only ? new Set(only) : null;
+  const missing = missingStudents(content, source).filter((s) => !pick || pick.has(s.id)).sort(bySurname);
   if (missing.length === 0) return content;
   const groups = content.groups.map((g) => ({ ...g, students: [...g.students], departments: [...g.departments] }));
   const companyName = new Map(source.data.companies.map((c) => [c.id, c.name]));
@@ -205,7 +230,10 @@ export function addMissingStudents(content: HteContent, source: ReportSource): H
     if (dept && dept.toUpperCase() !== "N/A" && !target.departments.includes(dept)) target.departments.push(dept);
     target.students.push(toStudent(s, deptName));
   }
-  return { ...content, groups };
+  // Ang naidagdag ay hindi na "sadyang inalis"
+  const added = new Set(missing.map((s) => s.id));
+  const leftOut = (content.leftOut ?? []).filter((id) => !added.has(id));
+  return { ...content, groups, ...(content.leftOut ? { leftOut } : {}) };
 }
 
 /** Pinupunan ang department ng mga lumang kopya kapag unang ipinakita ang column */

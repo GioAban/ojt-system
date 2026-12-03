@@ -154,7 +154,7 @@ export function EditorToolbar(p: EditorToolbarProps) {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-60">
             <DropdownMenuItem className="gap-2" onClick={p.onReload}>
-              <RefreshCw className="h-4 w-4" /> Regenerate from live data
+              <RefreshCw className="h-4 w-4" /> Regenerate from scratch…
             </DropdownMenuItem>
             <DropdownMenuItem className="gap-2 sm:hidden" onClick={p.onFit}>
               <Maximize2 className="h-4 w-4" /> Fit the page width

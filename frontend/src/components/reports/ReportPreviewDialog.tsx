@@ -25,6 +25,8 @@ interface ReportPreviewDialogProps {
   onExcel: () => Promise<void>;
   /** Ang papel sa anyong "preview" (sa dialog) o "print" (para sa Print/PDF) */
   renderSheet: (mode: Exclude<SheetMode, "edit">) => ReactNode;
+  /** Batch 15: linya tungkol sa mga student na wala sa report (sa screen lang; hindi napi-print) */
+  notice?: ReactNode;
 }
 
 /**
@@ -32,7 +34,7 @@ interface ReportPreviewDialogProps {
  * May hiwalay na kopya para sa pag-print/PDF (walang zoom o scale) sa labas ng dialog.
  */
 export function ReportPreviewDialog({
-  open, onOpenChange, title, fileName, settings, onSettings, allowOrientation = false, onExcel, renderSheet,
+  open, onOpenChange, title, fileName, settings, onSettings, allowOrientation = false, onExcel, renderSheet, notice,
 }: ReportPreviewDialogProps) {
   const [pdfBusy, setPdfBusy] = useState(false);
   const [excelBusy, setExcelBusy] = useState(false);
@@ -94,6 +96,8 @@ export function ReportPreviewDialog({
               Close
             </Button>
           </div>
+
+          {notice}
 
           <details className="rounded-lg border bg-background p-3 text-sm">
             <summary className="cursor-pointer select-none font-medium">Page settings (advanced)</summary>

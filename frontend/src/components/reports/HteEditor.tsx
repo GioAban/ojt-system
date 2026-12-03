@@ -10,9 +10,12 @@ import { useReportDraft } from "@/hooks/useReportDraft";
 import { useSignatories } from "@/hooks/useSignatories";
 import { useUndoRedo } from "@/hooks/useUndoRedo";
 import {
-  addMissingStudents, backfillDepartments, buildGroups, buildHteContent, hteAfterCommit, missingStudents, newId,
+  addBackLeftOut, addMissingStudents, backfillDepartments, buildGroups, buildHteContent, hteAfterCommit, leaveOut, newId,
   parseHteContent,
 } from "@/lib/hteReport";
+import { hteCoverage } from "@/lib/reportCoverage";
+import { useConnection } from "@/offline/connection";
+import { ReportCoverage } from "@/components/reports/ReportCoverage";
 import { HTE_COLUMNS, applyCell, hteCells, hteColumnsOf, hteLiveIndex, signatoryOf } from "@/lib/hteCells";
 import { builtInAsSignatories } from "@/lib/manualSignatories";
 import { paperSize } from "@/lib/paperExport";
@@ -112,6 +115,7 @@ export function HteEditor({ variant, reportId }: { variant: HteVariant; reportId
   const sig = useSignatories(source?.context ?? null);
   const history = useUndoRedo<Snapshot>();
   const touch = useIsMobile();
+  const { online } = useConnection();
 
   const [zoom, setZoom] = useState<Zoom>("fit");
   const [scale, setScale] = useState(1);
@@ -258,7 +262,11 @@ export function HteEditor({ variant, reportId }: { variant: HteVariant; reportId
     setActiveRow({ kind: "student", groupId, studentId });
   };
   const deleteStudent = (studentId: string) => {
-    mutate((c) => setGroupsOf(c, c.groups.map((g) => ({ ...g, students: g.students.filter((s) => s.id !== studentId) }))));
+    mutate((c) => {
+      // Batch 15: ang student mula sa system na sadyang inalis ay hindi na lalabas bilang "bago"
+      const removed = c.groups.flatMap((g) => g.students).filter((s) => s.id === studentId && s.studentId !== null).map((s) => s.studentId as number);
+      return leaveOut(setGroupsOf(c, c.groups.map((g) => ({ ...g, students: g.students.filter((s) => s.id !== studentId) }))), removed);
+    });
     setActiveRow(null);
   };
   const requestDeleteStudent = (studentId: string) => {
@@ -283,7 +291,10 @@ export function HteEditor({ variant, reportId }: { variant: HteVariant; reportId
     });
   };
   const deleteGroup = (groupId: string) => {
-    mutate((c) => setGroupsOf(c, c.groups.filter((g) => g.id !== groupId)));
+    mutate((c) => {
+      const removed = (c.groups.find((g) => g.id === groupId)?.students ?? []).flatMap((s) => (s.studentId === null ? [] : [s.studentId]));
+      return leaveOut(setGroupsOf(c, c.groups.filter((g) => g.id !== groupId)), removed);
+    });
     setActiveRow(null);
   };
   const requestDeleteGroup = (groupId: string) => {
@@ -462,7 +473,24 @@ export function HteEditor({ variant, reportId }: { variant: HteVariant; reportId
   const people = sig.values;
   const cells = hteCells(c, ctx, variant, people);
   const labels = new Map(cells.map((x) => [x.id, x.label]));
-  const missing = editMode ? missingStudents(c, source) : [];
+  // Batch 15: laging kinukuwenta (hindi lang sa Edit mode), para hindi tahimik na nawawala ang bagong student
+  const coverage = hteCoverage(c, source);
+  const addNew = () => {
+    const n = coverage.added.length;
+    mutate((cur) => addMissingStudents(cur, source));
+    notify.success(`Added ${n} student${n === 1 ? "" : "s"}. Your edits were kept.`);
+  };
+  const coverageProps = {
+    coverage, semesterName: ctx.semesterName, offline: !online, canDeleteRows: true,
+    onAdd: addNew,
+    onLeaveOut: () => {
+      const ids = coverage.added.map((s) => s.id);
+      mutate((cur) => leaveOut(cur, ids));
+      notify.success("Left out of this report. You can add them back from the line above the report.");
+    },
+    onAddBack: () => mutate((cur) => addBackLeftOut(cur, source)),
+    onClearFilters: () => mutate((cur) => ({ ...cur, filters: {} }), "filters"),
+  };
   const live = hteLiveIndex(c, source, variant);
   const cols = hteColumnsOf(c);
   const valueOf = new Map(cells.map((x) => [x.id, x.value]));
@@ -526,9 +554,9 @@ export function HteEditor({ variant, reportId }: { variant: HteVariant; reportId
     switch (confirm?.kind) {
       case "reload":
         return {
-          title: "Regenerate from live data?",
-          description: "The HTE groups and students will be rebuilt from the system data. Your edits to names, departments, periods and order in this report will be replaced. The title lines, HEI, address, degree program, page settings and signatories stay. You can undo this.",
-          label: "Regenerate",
+          title: "Regenerate from scratch?",
+          description: "The HTE groups and students will be rebuilt from the system data. Your report-only edits to names, departments, periods and order will be lost, and students you left out come back. To only add new students and keep your edits, use \"Add them\" above the report instead. The title lines, HEI, address, degree program, page settings and signatories stay. You can undo this.",
+          label: "Regenerate from scratch",
         };
       case "clear":
         return {
@@ -557,7 +585,7 @@ export function HteEditor({ variant, reportId }: { variant: HteVariant; reportId
       mutate(() => buildHteContent(source));
       notify.success("Cleared. The report is back to the system data.");
     } else if (cf.kind === "reload") {
-      mutate((cur) => ({ ...cur, groups: buildGroups(source) }));
+      mutate((cur) => ({ ...cur, groups: buildGroups(source), leftOut: [] }));
       notify.success("Regenerated from the live data.");
     } else if (cf.kind === "student") {
       deleteStudent(cf.studentId);
@@ -592,15 +620,12 @@ export function HteEditor({ variant, reportId }: { variant: HteVariant; reportId
         reportOnlyCount={session.reportOnlyCount}
         settingsOpen={settingsOpen}
         onToggleSettings={() => setSettingsOpen((o) => !o)}
-        missingCount={missing.length}
-        onAddMissing={() => {
-          mutate((cur) => addMissingStudents(cur, source));
-          notify.success(`Added ${missing.length} student${missing.length === 1 ? "" : "s"}. Your edits were kept.`);
-        }}
         onReload={() => setConfirm({ kind: "reload" })}
         onClear={() => setConfirm({ kind: "clear" })}
         onPreview={() => { flushTyping(); setShowPreview(true); }}
       />
+
+      <ReportCoverage {...coverageProps} />
 
       {session.count > 0 && !editMode && (
         <Alert className="mb-3">
@@ -785,6 +810,7 @@ export function HteEditor({ variant, reportId }: { variant: HteVariant; reportId
         settings={c.settings}
         onSettings={(settings) => mutate((cur) => ({ ...cur, settings }), "settings")}
         onExcel={() => downloadExcel({ ...hteExcel(shownContent, title || meta.title, ctx, variant), signatories: manual.items.length === 0 ? [] : manual.showBuiltIn ? [...builtInAsSignatories(people), ...manual.items] : manual.items })}
+        notice={<ReportCoverage {...coverageProps} variant="preview" />}
         renderSheet={(mode) => (
           <HteSheet content={shownContent} context={ctx} variant={variant} signatories={people} mode={mode} manual={manual} />
         )}

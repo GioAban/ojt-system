@@ -56,6 +56,10 @@ export interface CompanyInfoPage {
   };
   /** Batch 13: mga pangkat sa pahinang ito (kapag may Group) */
   groups: CompanyInfoGroup[];
+  /** Batch 15: mga student na wala pang company (hindi lumalabas dito) */
+  unplacedCount?: number;
+  /** Batch 15: may company pero itinago ng Status filter */
+  hiddenByStatus?: number;
 }
 
 export interface CompanyInfoEditResult {
