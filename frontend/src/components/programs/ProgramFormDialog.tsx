@@ -46,6 +46,8 @@ export function ProgramFormDialog({
   );
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  /** Batch 13: ilang student ang susunod sa bagong required hours (kumpirmasyon bago i-save) */
+  const [impact, setImpact] = useState<{ students: number; custom: number; coordinators: number; hours: number } | null>(null);
 
   // Active colleges lang, maliban sa kasalukuyang college ng program na ine-edit
   const collegeOptions = colleges.filter(
@@ -77,6 +79,20 @@ export function ProgramFormDialog({
 
     setSaving(true);
     setError("");
+
+    // Batch 13: binago ang required hours ng program: ipakita muna kung ilang student ang susunod dito
+    if (program && hoursNumber !== Number(program.trainingDuration) && impact?.hours !== hoursNumber) {
+      try {
+        const res = await api.post<{ students: number; custom: number; coordinators: number }>(
+          `/programs/${program.id}/required-hours/impact`, { hours: hoursNumber });
+        setImpact({ ...res.data, hours: hoursNumber });
+      } catch (err) {
+        setError(getErrorMessage(err, "Couldn't count the students that follow this program."));
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
 
     const payload = {
       collegeId: Number(collegeId),
@@ -111,8 +127,10 @@ export function ProgramFormDialog({
               {program ? "Edit Program" : "Add Program"}
             </DialogTitle>
             <DialogDescription>
-              Training hours apply to newly added students. Existing students
-              keep their current hours.
+              Training hours are each student's required hours. New students get them
+              automatically. When you change them, students who follow the program
+              default are updated (not students with a custom value set by their
+              coordinator), in semesters that are not archived.
             </DialogDescription>
           </DialogHeader>
 
@@ -162,7 +180,10 @@ export function ProgramFormDialog({
                   inputMode="decimal"
                   value={hours}
                   onChange={(e) =>
-                    setHours(e.target.value.replace(/[^\d.]/g, ""))
+                    {
+                      setHours(e.target.value.replace(/[^\d.]/g, ""));
+                      setImpact(null);
+                    }
                   }
                 />
               </div>
@@ -178,6 +199,22 @@ export function ProgramFormDialog({
               />
             </div>
 
+            {impact && program && (
+              <div role="alert" className="rounded-lg border border-[var(--chart-3)]/50 bg-[var(--chart-3)]/10 p-3 text-sm">
+                <p className="font-medium">
+                  Update {impact.students} student{impact.students === 1 ? "" : "s"} who follow the program default from{" "}
+                  {Number(program.trainingDuration)} to {impact.hours} hours?
+                </p>
+                <p className="mt-1 text-muted-foreground">
+                  {impact.custom > 0
+                    ? `${impact.custom} student${impact.custom === 1 ? "" : "s"} with a custom value keep${impact.custom === 1 ? "s" : ""} theirs. `
+                    : ""}
+                  {impact.coordinators > 1 ? `These students belong to ${impact.coordinators} coordinators. ` : ""}
+                  Their progress percentages will change. The change is logged.
+                </p>
+              </div>
+            )}
+
             {error && <p className="text-sm text-destructive">{error}</p>}
           </DialogBody>
 
@@ -190,7 +227,9 @@ export function ProgramFormDialog({
               Cancel
             </Button>
             <Button type="submit" disabled={saving}>
-              {saving ? "Saving..." : program ? "Save changes" : "Add program"}
+              {saving ? "Saving..." : impact && program
+                ? `Save and update ${impact.students} student${impact.students === 1 ? "" : "s"}`
+                : program ? "Save changes" : "Add program"}
             </Button>
           </DialogFooter>
         </form>

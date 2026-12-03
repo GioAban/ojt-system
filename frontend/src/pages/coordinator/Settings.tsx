@@ -8,6 +8,7 @@ import { downloadFile } from "@/lib/download";
 import { useConnection } from "@/offline/connection";
 import { cn } from "@/lib/utils";
 import { DashboardLayout } from "@/components/DashboardLayout";
+import { RequiredHoursCard } from "@/components/settings/RequiredHoursCard";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -264,6 +265,8 @@ export default function CoordinatorSettingsPage() {
           </fieldset>
         )}
       </section>
+
+      <RequiredHoursCard />
 
       <section className="mt-6 max-w-2xl rounded-xl border bg-card" aria-labelledby="backup-title">
         <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-start sm:px-5">

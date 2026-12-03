@@ -33,6 +33,11 @@ const YOUR_STUDENTS = "Your students in this semester.";
 const NOT_ARCHIVED = "Archived students (including revoked accounts) and other coordinators' students.";
 const ANALYTICS_STUDENTS = "Your students in the chosen scope (all time, a school year or a semester) and filters (section, company).";
 
+/** Batch 13: saan galing ang required hours (training duration) */
+const REQUIRED_FROM =
+  "Required hours (training duration) come from the program of the student's coordinator, set by the director on Programs, " +
+  "unless the coordinator set a custom value for that student. New students get the program's hours automatically.";
+
 const OVERALL =
   "Overall progress is the same number students see on their Progress page: the average of the parts that have at least one item " +
   "(initial, pre- and post-deployment requirements: checked ÷ total; DTR: hours ÷ training duration, or months with hours ÷ DTR months " +
@@ -139,7 +144,7 @@ export const METRICS = {
     formula: `Overall progress ≥ ${HIGH_PROGRESS}%. Hours left = training duration − hours from Checked DTRs (never below 0). ${OVERALL}`,
     includes: `${YOUR_STUDENTS} Any status.`,
     excludes: NOT_ARCHIVED,
-    basis: "Live. Hours left use Checked DTRs only.",
+    basis: `Live. Hours left use Checked DTRs only. ${REQUIRED_FROM}`,
     scope: "semester",
   },
   hoursRendered: {
@@ -150,7 +155,7 @@ export const METRICS = {
       "Required = sum of training durations. Share = rendered ÷ required × 100, so it never goes over 100%.",
     includes: "Students with a training duration.",
     excludes: `Students without a training duration (listed under the bar). DTRs not checked yet. ${NOT_ARCHIVED}`,
-    basis: "Checked DTRs only, the same hours as Analytics and the student's rendered hours.",
+    basis: `Checked DTRs only, the same hours as Analytics and the student's rendered hours. ${REQUIRED_FROM}`,
     scope: "semester",
     alsoSee: { id: "kpiHoursProgress", why: "Analytics averages each student's own share instead of adding up hours" },
   },
@@ -342,7 +347,7 @@ export const METRICS = {
     formula: "Average over students of (rendered hours ÷ training duration), each capped at 100%.",
     includes: "Students in the scope who have a training duration.",
     excludes: `Students without a training duration (shown below the number). DTRs not checked yet. ${NOT_ARCHIVED}`,
-    basis: "Checked DTRs only.",
+    basis: `Checked DTRs only. ${REQUIRED_FROM}`,
     scope: "analytics",
     alsoSee: { id: "hoursRendered", why: "the Dashboard adds up hours instead of averaging each student's share" },
   },
@@ -449,7 +454,7 @@ export const METRICS = {
     formula: `Students per range: ${HOURS_BUCKETS.join(", ")}.`,
     includes: `${ANALYTICS_STUDENTS} Students without a training duration are in "No required hours".`,
     excludes: `DTRs not checked yet. ${NOT_ARCHIVED}`,
-    basis: "Checked DTRs only.",
+    basis: `Checked DTRs only. ${REQUIRED_FROM}`,
     scope: "analytics",
   },
   avgHoursBySection: {
@@ -458,7 +463,7 @@ export const METRICS = {
     formula: "Rendered = average of rendered hours of all students in the section. Required = average training duration of students who have one.",
     includes: ANALYTICS_STUDENTS,
     excludes: `DTRs not checked yet. ${NOT_ARCHIVED}`,
-    basis: "Checked DTRs only. Note: rendered includes students without a training duration, required doesn't.",
+    basis: `Checked DTRs only. Note: rendered includes students without a training duration, required doesn't. ${REQUIRED_FROM}`,
     scope: "analytics",
   },
   supervisorRatings: {

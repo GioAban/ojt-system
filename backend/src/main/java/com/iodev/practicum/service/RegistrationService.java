@@ -39,6 +39,7 @@ public class RegistrationService {
     @Autowired private MailService mail;
     @Autowired private EmailTokenService emailTokens;
     @Autowired private AccountEmailService accountEmails;
+    @Autowired private RequiredHoursService requiredHours;
 
     // ---------------------------------------------------------------------
     // Paglinis at pagsusuri
@@ -190,6 +191,8 @@ public class RegistrationService {
         s.setPrivacyAckAt(r.getPrivacyAckAt());
         s.setPrivacyAckVersion(r.getPrivacyAckVersion());
         s.setProfileRequired(true);
+        // Batch 13: required hours mula sa program ng coordinator
+        requiredHours.applyProgramDefault(s);
         students.save(s);
 
         r.setStatus(StudentRegistration.VERIFIED);

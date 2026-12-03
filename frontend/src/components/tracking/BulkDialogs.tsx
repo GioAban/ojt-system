@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { formatPeriod } from "@/lib/dates";
 import { getErrorMessage } from "@/lib/errors";
+import { requiredHoursError } from "@/lib/requiredHours";
 import { cn } from "@/lib/utils";
 import type { TrackingStatus } from "@/types/tracking";
 import type {
@@ -438,6 +439,61 @@ export function BulkDateDialog({
         />
         {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
       </div>
+    </Shell>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Batch 13: required hours ng mga napiling student (custom, o ibalik sa program)
+// ---------------------------------------------------------------------------
+
+interface BulkRequiredHoursDialogProps {
+  onOpenChange: (open: boolean) => void;
+  count: number;
+  /** hours = null → ibalik sa program */
+  onSubmit: (hours: number | null) => Promise<void>;
+}
+
+export function BulkRequiredHoursDialog({ onOpenChange, count, onSubmit }: BulkRequiredHoursDialogProps) {
+  const [mode, setMode] = useState<"custom" | "program">("custom");
+  const [hours, setHours] = useState("");
+  const parsed = Number(hours.trim());
+
+  return (
+    <Shell
+      onOpenChange={onOpenChange}
+      title="Required hours"
+      description={mode === "custom"
+        ? `Set a custom value for ${who(count)}. It is marked "custom" and stays when the program's hours change.`
+        : `Give ${who(count)} the program's required hours again. They will follow the program from now on.`}
+      submitLabel={mode === "custom" ? `Apply to ${who(count)}` : `Reset ${who(count)}`}
+      validate={() => (mode === "program" ? null : requiredHoursError(hours))}
+      onSubmit={() => onSubmit(mode === "custom" ? parsed : null)}
+    >
+      <fieldset className="flex flex-col gap-2">
+        <legend className="sr-only">What to do</legend>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="radio" name="bulk-required-hours" className="size-4 accent-primary" checked={mode === "custom"}
+            onChange={() => setMode("custom")} />
+          Set a custom value
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="radio" name="bulk-required-hours" className="size-4 accent-primary" checked={mode === "program"}
+            onChange={() => setMode("program")} />
+          Reset to the program default
+        </label>
+      </fieldset>
+      {mode === "custom" && (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="bulk-required-hours" required>Required hours</Label>
+          <Input id="bulk-required-hours" inputMode="decimal" placeholder="e.g. 486" value={hours} autoFocus
+            onChange={(e) => setHours(e.target.value.replace(/[^\d.]/g, ""))} />
+        </div>
+      )}
+      <p className="text-xs text-muted-foreground">
+        This changes the progress percentage of these students on the Dashboard, Analytics and DTR. Each change is logged
+        with your name and the old and new value.
+      </p>
     </Shell>
   );
 }

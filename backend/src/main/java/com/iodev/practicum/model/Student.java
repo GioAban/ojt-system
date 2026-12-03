@@ -114,6 +114,14 @@ public class Student {
     @Column(name = "training_duration", precision = 10, scale = 2)
     private BigDecimal trainingDuration;
 
+    /**
+     * Batch 13: saan galing ang training_duration. "program" = sinusunod ang required hours ng program (nagbabago
+     * kapag binago ng director ang program); "custom" = itinakda ng coordinator para sa student na ito.
+     * Null = luma pa (inaayos ng RequiredHoursBackfill sa pag-start).
+     */
+    @Column(name = "training_duration_source", length = 10)
+    private String trainingDurationSource;
+
     private String address;
 
     private String parent;
@@ -289,6 +297,9 @@ public class Student {
 
     public BigDecimal getTrainingDuration() { return trainingDuration; }
     public void setTrainingDuration(BigDecimal trainingDuration) { this.trainingDuration = trainingDuration; }
+
+    public String getTrainingDurationSource() { return trainingDurationSource; }
+    public void setTrainingDurationSource(String trainingDurationSource) { this.trainingDurationSource = trainingDurationSource; }
 
     public String getAddress() { return address; }
     public void setAddress(String address) { this.address = address; }

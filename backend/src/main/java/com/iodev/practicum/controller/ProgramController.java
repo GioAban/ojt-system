@@ -34,6 +34,9 @@ public class ProgramController {
     @Autowired
     private CoordinatorRepository coordinatorRepository;
 
+    @Autowired
+    private com.iodev.practicum.service.RequiredHoursService requiredHours;
+
     @GetMapping
     public List<ProgramResponse> getAll() {
         Map<Long, Long> counts = new HashMap<>();
@@ -86,7 +89,8 @@ public class ProgramController {
 
     @PutMapping("/{id}")
     @Transactional
-    public ResponseEntity<?> update(@PathVariable Long id, @RequestBody ProgramRequest request) {
+    public ResponseEntity<?> update(@PathVariable Long id, @RequestBody ProgramRequest request,
+                                    org.springframework.security.core.Authentication authentication) {
         Program program = programRepository.findById(id).orElse(null);
         if (program == null) {
             return ResponseEntity.notFound().build();
@@ -122,11 +126,35 @@ public class ProgramController {
         program.setName(name);
         program.setAbbreviation(abbreviation);
         program.setProgramHead(clean(request.getProgramHead()));
-        program.setTrainingDuration(request.getTrainingDuration().setScale(2, RoundingMode.HALF_UP));
+        BigDecimal oldHours = program.getTrainingDuration();
+        BigDecimal newHours = request.getTrainingDuration().setScale(2, RoundingMode.HALF_UP);
+        program.setTrainingDuration(newHours);
+        Program saved = programRepository.save(program);
+        // Batch 13: ang mga student na sumusunod sa program (hindi custom) ay sumusunod sa bagong halaga, may tala
+        requiredHours.applyProgramChange(saved, oldHours, newHours,
+                authentication == null ? null : authentication.getName());
 
         return ResponseEntity.ok(toResponse(
-                programRepository.save(program),
+                saved,
                 coordinatorRepository.countActiveByProgramId(id)));
+    }
+
+    /**
+     * Batch 13: bago baguhin ang required hours ng program, ilang student ang magbabago (para sa kumpirmasyon).
+     * POST para director lang (ang pagsulat sa /api/programs/** ay para sa director).
+     */
+    @PostMapping("/{id}/required-hours/impact")
+    @Transactional(readOnly = true)
+    public ResponseEntity<?> requiredHoursImpact(@PathVariable Long id, @RequestBody Map<String, Object> body) {
+        Program program = programRepository.findById(id).orElse(null);
+        if (program == null) return ResponseEntity.notFound().build();
+        BigDecimal hours;
+        try {
+            hours = new BigDecimal(String.valueOf(body == null ? null : body.get("hours")));
+        } catch (NumberFormatException e) {
+            return ResponseEntity.badRequest().body("Enter the required hours.");
+        }
+        return ResponseEntity.ok(requiredHours.impact(program, hours));
     }
 
     @PatchMapping("/{id}/archive")

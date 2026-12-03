@@ -40,6 +40,7 @@ public class StudentManagementController {
 
     @Autowired private CoordinatorRepository coordinatorRepository;
     @Autowired private StudentManagementRepository repository;
+    @Autowired private com.iodev.practicum.service.RequiredHoursService requiredHours;
     @Autowired private com.iodev.practicum.repository.StudentRegistrationRepository registrations;
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private StudentProfileService studentProfileService;
@@ -338,6 +339,8 @@ public class StudentManagementController {
         s.setIsVerified(false);
         s.setIsArchived(false);
         s.setMustChangePassword(false);
+        // Batch 13: required hours mula sa program ng coordinator
+        requiredHours.applyProgramDefault(s);
         return s;
     }
 

@@ -7,6 +7,7 @@ import {
   FileSignature,
   ListChecks,
   Star,
+  Timer,
   Undo2,
   UserMinus,
 } from "lucide-react";
@@ -25,6 +26,7 @@ import {
   BulkDateDialog,
   BulkHoursDialog,
   BulkRatingDialog,
+  BulkRequiredHoursDialog,
   BulkStatusDialog,
 } from "@/components/tracking/BulkDialogs";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -434,7 +436,7 @@ export function WeeklyBulkActions({
 // DTR
 // ---------------------------------------------------------------------------
 
-type DtrDialog = "hours" | "start" | "status" | null;
+type DtrDialog = "hours" | "start" | "status" | "required" | null;
 
 interface DtrBulkActionsProps {
   selection: RowSelection;
@@ -491,7 +493,32 @@ export function DtrBulkActions({
           <CalendarDays className="h-3.5 w-3.5" />
           Set start date
         </Button>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setDialog("required")}
+        >
+          <Timer className="h-3.5 w-3.5" />
+          Required hours
+        </Button>
       </BulkBar>
+
+      {dialog === "required" && (
+        <BulkRequiredHoursDialog
+          onOpenChange={close}
+          count={count}
+          onSubmit={async (hours) => {
+            await postBulk(
+              "required-hours",
+              { studentIds: ids, hours },
+              hours === null ? "Required hours reset to the program default" : `Required hours set to ${hours}`,
+            );
+            await onDone();
+          }}
+        />
+      )}
 
       {dialog === "status" && (
         <BulkItemsStatusDialog
