@@ -31,6 +31,8 @@ export function TrackingCards({ students, requirements, offset, onReview }: Prop
               </p>
               <p className="text-xs text-muted-foreground">
                 {s.studentNumber}
+                {/* Batch 16: Course code at Subject code, gaya ng table ("BSIT · C223-C224") */}
+                {[s.subjectCode?.trim(), s.ojtSubjectCode?.trim()].filter(Boolean).map((v) => ` · ${v}`).join("")}
                 {s.companyName ? ` · ${s.companyName}` : " · No company yet"}
               </p>
             </div>

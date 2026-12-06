@@ -78,7 +78,7 @@ export function RequestDetailsSheet({ departmentId, onClose, actions }: {
             <DetailsSection title="Student">
               <DetailsField label="Name" value={d.requestedBy.name} />
               <DetailsField label="Student ID" value={d.requestedBy.studentNumber} />
-              <DetailsField label="Section" value={d.requestedBy.section} />
+              <DetailsField label="Course code" value={d.requestedBy.section} />
               <DetailsField label="Placement status" value={d.requestedBy.status} />
               <DetailsField label="Current company" value={d.requestedBy.companyName} wide />
             </DetailsSection>

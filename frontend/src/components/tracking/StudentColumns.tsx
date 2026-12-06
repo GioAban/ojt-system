@@ -1,3 +1,4 @@
+import { courseLine } from "@/lib/courseLine";
 import { CircleDashed } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SelectBox } from "@/components/tracking/SelectBox";
@@ -8,7 +9,7 @@ export const STUDENT_COLS = {
   num: 32,
   student: 112,
   name: 176,
-  code: 92,
+  code: 108,
 } as const;
 export const STUDENT_COLS_WIDTH =
   STUDENT_COLS.num +
@@ -26,8 +27,10 @@ function offsets(selectable: boolean) {
 }
 
 export interface StudentIdentity {
-  /** Batch 14: REGISTERED o NOT_REGISTERED (wala sa ibang listahan) */
+  /** Batch 16: Student.accountDisplay (wala sa ibang listahan) */
   accountState?: string | null;
+  /** Batch 16: Subject code (hal. C223-C224); ipinapakita sa tabi ng Course code */
+  ojtSubjectCode?: string | null;
   studentNumber: string;
   firstname: string;
   lastname: string;
@@ -116,7 +119,7 @@ export function StudentHeadCells({
         Name
       </TableHead>
       <TableHead className={cn("px-2 pb-2 align-bottom", className)}>
-        Code
+        Course · Subject
       </TableHead>
     </>
   );
@@ -191,8 +194,12 @@ export function StudentCells({
           )}
         </span>
       </TableCell>
-      <TableCell className="truncate px-2 py-0" title={student.subjectCode}>
+      <TableCell
+        className="truncate px-2 py-0"
+        title={courseLine(student)}
+      >
         {student.subjectCode}
+        {student.ojtSubjectCode?.trim() && <span className="text-muted-foreground"> · {student.ojtSubjectCode}</span>}
       </TableCell>
     </>
   );

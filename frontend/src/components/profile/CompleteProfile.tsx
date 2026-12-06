@@ -4,8 +4,8 @@ import { useFormDraft } from "@/offline/useFormDraft";
 import { UserRoundCheck } from "lucide-react";
 import api from "@/lib/api";
 import { getErrorMessage, getFieldErrors } from "@/lib/errors";
-import { validOptionalPhone } from "@/lib/students";
-import { CONTACT_HINT, CONTACT_MAX } from "@/lib/company";
+import { CONTACT_SEPARATOR, checkContacts, contactsOf, joinContacts } from "@/lib/contactNumbers";
+import { ContactNumbersEditor } from "@/components/students/ContactNumbersEditor";
 import type { StudentProfile } from "@/types/studentProfile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +15,7 @@ import { LogoutDialog } from "@/components/offline/LogoutDialog";
 import { RequiredMark } from "@/components/ui/label";
 
 interface Form {
+  /** Batch 16: mga numero sa iisang linya ("a / b"), opsyonal */
   contact: string;
   birthday: string;
   address: string;
@@ -30,14 +31,17 @@ function todayIso() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+/** Ang mga kahon ng contact number mula sa iisang linya ng form */
+function boxes(line: string) {
+  return line ? line.split(CONTACT_SEPARATOR) : [];
+}
+
 /** Parehong pagsusuri ng Students page; ang server pa rin ang huling nagpapasya */
 function validate(f: Form): Errors {
   const e: Errors = {};
-  if (!f.contact.trim()) e.contact = "Contact number is required.";
-  else {
-    const phone = validOptionalPhone(f.contact);
-    if (phone) e.contact = phone;
-  }
+  const c = checkContacts(boxes(f.contact));
+  if (c.tooMany) e.contact = c.tooMany;
+  else if (Object.keys(c.errors).length > 0) e.contact = Object.values(c.errors)[0];
   if (!f.birthday) e.birthday = "Birthday is required.";
   else if (f.birthday < "1950-01-01" || f.birthday > todayIso()) e.birthday = "Birthday is out of range.";
   if (!f.address.trim()) e.address = "Address is required.";
@@ -93,7 +97,7 @@ export function CompleteProfile({ profile, onDone }: { profile: StudentProfile; 
   const logout = useSafeLogout();
   const d = profile.details;
   const [form, setForm] = useState<Form>({
-    contact: d?.contact ?? "",
+    contact: joinContacts(d ? contactsOf(d) : []) ?? "",
     birthday: d?.birthday ? d.birthday.slice(0, 10) : "",
     address: d?.address ?? "",
     parent: d?.parent ?? "",
@@ -150,7 +154,8 @@ export function CompleteProfile({ profile, onDone }: { profile: StudentProfile; 
   const name = `${profile.firstname}${d?.middleInitial ? ` ${d.middleInitial}.` : ""} ${profile.lastname}`;
   const summary: [string, string | null | undefined][] = [
     ["Student ID", profile.studentNumber],
-    ["Course", d?.course],
+    ["Course code", d?.course],
+    ["Subject code", d?.ojtSubjectCode],
     ["Year", d?.year],
     ["Email", profile.email],
   ];
@@ -185,15 +190,9 @@ export function CompleteProfile({ profile, onDone }: { profile: StudentProfile; 
             <p className="mt-2 text-xs text-muted-foreground">Something wrong here? Ask your coordinator to fix it.</p>
           </div>
 
-          <Field id="contact" label="Contact number" required hint={`Example: 0917 123 4567. ${CONTACT_HINT}`} error={errors.contact}>
-            <Input
-              id="cp-contact"
-              autoComplete="tel"
-              maxLength={CONTACT_MAX}
-              value={form.contact}
-              onChange={(e) => set("contact", e.target.value)}
-              {...describe("contact")}
-            />
+          <Field id="contact" label="Contact numbers" hint="Example: 0917 123 4567. You can add up to 5 numbers." error={errors.contact}>
+            <ContactNumbersEditor id="cp-contact" value={boxes(form.contact)}
+              onChange={(v) => set("contact", v.join(CONTACT_SEPARATOR))} />
           </Field>
 
           <Field id="birthday" label="Birthday" required error={errors.birthday}>

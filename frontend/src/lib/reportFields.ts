@@ -339,7 +339,7 @@ function sectionField(source: ReportSource, studentId: number): Built {
   return {
     type: "field",
     key: changeKey("student", s.id, "section"), target: "student", id: s.id, field: "section", refId: null,
-    label: "Section / Subject code", who: whoOf(s), kind: "select", live, expected: live, options,
+    label: "Course code", who: whoOf(s), kind: "select", live, expected: live, options,
     note: "Only sections already used by your students can be chosen.",
     validate: (v) => (!v ? "Choose a section." : !sections.includes(v) ? "Choose one of the existing sections." : null),
     show: (v) => v,
@@ -812,7 +812,13 @@ function listField(c: ListContent, row: ListRow, col: string, source: ReportSour
   switch (col) {
     case "studentNumber":
     case "gender":
-    case "contact":
+    case "contact": {
+      // Batch 16: kapag higit sa isa ang numero, sa Students ito binabago (ang pangunahin lang ang nasa report data)
+      const all = source.lists.students.find((x) => x.id === sid)?.contacts ?? "";
+      if (all.includes(" / ")) return { locked: "This student has more than one contact number. Change them in Students." };
+      return profileField(source, sid, col);
+    }
+    case "ojtSubjectCode": return { locked: "Subject code can't be changed from a report. Change it in Students." };
     case "email":
     case "birthday":
     case "address":

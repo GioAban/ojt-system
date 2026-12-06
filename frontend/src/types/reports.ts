@@ -115,6 +115,9 @@ export interface ListStudent {
   id: number;
   studentNumber: string;
   subjectCode: string;
+  /** Batch 16: Subject code at lahat ng contact number ("a / b"); wala sa lumang kopya */
+  ojtSubjectCode?: string;
+  contacts?: string;
   renderedHours: number | null;
   requiredHours: number | null;
   midtermStatus: TrackingStatus;

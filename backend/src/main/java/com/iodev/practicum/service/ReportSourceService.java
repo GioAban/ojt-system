@@ -8,6 +8,7 @@ import com.iodev.practicum.model.CoordinatorReportSignatories;
 import com.iodev.practicum.model.Department;
 import com.iodev.practicum.model.DocumentRequirement;
 import com.iodev.practicum.model.Program;
+import com.iodev.practicum.util.ContactNumbers;
 import com.iodev.practicum.model.Semester;
 import com.iodev.practicum.model.Student;
 import com.iodev.practicum.repository.CompanyRepository;
@@ -233,7 +234,7 @@ public class ReportSourceService {
                     "CHECKED".equals(midterm) ? scores.get(midtermKey) : null,
                     fin, EvaluationAccess.isOpen(s, EvaluationAccess.FINAL), started.contains(finalKey),
                     "CHECKED".equals(fin) ? scores.get(finalKey) : null,
-                    perRequirement));
+                    perRequirement, nz(s.getOjtSubjectCode()), nz(ContactNumbers.joined(s))));
         }
         List<ListRequirement> columns = requirements.stream()
                 .map(r -> new ListRequirement(r.getId(), nz(r.getTitle()), nz(r.getType()).toLowerCase(),

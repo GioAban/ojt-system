@@ -1,3 +1,4 @@
+import { contactsOf, joinContacts } from "@/lib/contactNumbers";
 import type { ReactNode } from "react";
 import { formatDeployed, formatLongDate } from "@/lib/dates";
 import { cn } from "@/lib/utils";
@@ -71,7 +72,8 @@ export function PersonalSectionsReadOnly({ d }: { d: StudentDetail }) {
     <>
       <InfoSection title="Student info">
         <InfoItem label="Student ID" value={s.studentNumber} />
-        <InfoItem label="Course / Section" value={s.subjectCode} />
+        <InfoItem label="Course code" value={s.subjectCode} />
+        <InfoItem label="Subject code" value={s.ojtSubjectCode || null} />
         <InfoItem label="Last name" value={s.lastname} />
         <InfoItem label="First name" value={s.firstname} />
         <InfoItem label="Middle initial" value={s.middleInitial} />
@@ -80,7 +82,7 @@ export function PersonalSectionsReadOnly({ d }: { d: StudentDetail }) {
       </InfoSection>
       <InfoSection title="Contact and personal">
         <InfoItem label="Email" value={s.email ?? (s.registered ? null : "Not registered yet")} />
-        <InfoItem label="Contact" value={s.contact} />
+        <InfoItem label={contactsOf(s).length > 1 ? "Contact numbers" : "Contact"} value={joinContacts(contactsOf(s))} />
         <InfoItem label="Birthday" value={s.birthday ? formatLongDate(s.birthday.slice(0, 10)) : null} />
         <InfoItem label="Parent" value={d.parent} />
         <InfoItem label="Guardian" value={d.guardian} />

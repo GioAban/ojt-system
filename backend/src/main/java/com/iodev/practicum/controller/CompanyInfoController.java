@@ -83,6 +83,7 @@ public class CompanyInfoController {
                                   @RequestParam(required = false) Long companyId,
                                   @RequestParam(required = false) Long departmentId,
                                   @RequestParam(required = false) String section,
+                                  @RequestParam(required = false) String subjectCode,
                                   @RequestParam(required = false) String status,
                                   @RequestParam(required = false) String sort,
                                   @RequestParam(required = false) String dir,
@@ -96,11 +97,27 @@ public class CompanyInfoController {
         if (denied != null) return denied;
         try {
             return ResponseEntity.ok(listService.page(coordinator.getId(), semesterId,
-                    new CompanyInfoListService.Filter(q, companyId, departmentId, section, status, sort, dir, group),
+                    new CompanyInfoListService.Filter(q, companyId, departmentId, section, status, sort, dir, group, subjectCode),
                     page, size));
         } catch (ActionException e) {
             return e.toResponse();
         }
+    }
+
+    /** Ang dating anyo (walang Subject code filter) */
+    public ResponseEntity<?> page(Long semesterId, String q, Long companyId, Long departmentId, String section,
+                                  String status, String sort, String dir, String group, int page, int size,
+                                  Authentication authentication) {
+        return page(semesterId, q, companyId, departmentId, section, null, status, sort, dir, group, page, size,
+                authentication);
+    }
+
+    /** Ang dating anyo (walang Subject code filter) */
+    public ResponseEntity<?> export(Long semesterId, String q, Long companyId, Long departmentId, String section,
+                                    String status, String sort, String dir, String columns, String group, String scope,
+                                    jakarta.servlet.http.HttpServletRequest httpRequest, Authentication authentication) {
+        return export(semesterId, q, companyId, departmentId, section, null, status, sort, dir, columns, group, scope,
+                httpRequest, authentication);
     }
 
     /**
@@ -114,6 +131,7 @@ public class CompanyInfoController {
                                     @RequestParam(required = false) Long companyId,
                                     @RequestParam(required = false) Long departmentId,
                                     @RequestParam(required = false) String section,
+                                    @RequestParam(required = false) String subjectCode,
                                     @RequestParam(required = false) String status,
                                     @RequestParam(required = false) String sort,
                                     @RequestParam(required = false) String dir,
@@ -130,7 +148,7 @@ public class CompanyInfoController {
         List<CompanyInfoListService.Row> rows;
         try {
             rows = listService.rows(coordinator.getId(), semesterId,
-                    new CompanyInfoListService.Filter(q, companyId, departmentId, section, status, sort, dir, group));
+                    new CompanyInfoListService.Filter(q, companyId, departmentId, section, status, sort, dir, group, subjectCode));
         } catch (ActionException e) {
             return e.toResponse();
         }

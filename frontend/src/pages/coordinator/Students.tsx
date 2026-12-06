@@ -24,7 +24,8 @@ import {
   required,
   validEmail,
   validNumber,
-  validOptionalPhone,
+  courseCodeError,
+  subjectCodeError,
 } from "@/lib/students";
 import { useSemester } from "@/contexts/semesterContext";
 import { useSectionData } from "@/hooks/useTracking";
@@ -37,7 +38,9 @@ import { StatCard } from "@/components/companies/parts";
 import { EditableCell } from "@/components/tracking/EditableCell";
 import { AddStudentPanel } from "@/components/students/AddStudentPanel";
 import { AccountStateBadge } from "@/components/students/AccountStateBadge";
-import { accountStateOf } from "@/lib/accountState";
+import { accountStateOf, notSetUp } from "@/lib/accountState";
+import { contactsLineError, contactsOf, joinContacts } from "@/lib/contactNumbers";
+import { StudentBulkBar } from "@/components/students/StudentBulkBar";
 import { PendingRegistrationsTab } from "@/components/students/PendingRegistrationsTab";
 import { CompanyInformationTable } from "@/components/company-info/CompanyInformationTable";
 import { SelectCell } from "@/components/students/SelectCell";
@@ -69,7 +72,24 @@ const BASE = "/coordinator/student-management";
 
 type StatusFilter = "active" | "archived" | "all";
 type PlacementFilter = "all" | "placed" | "unplaced";
-type AccountFilter = "all" | "with" | "without" | "pending";
+/** Batch 16: mga kalagayan ng account (ang Archived ay ang Status na Archived) */
+type AccountFilter = "all" | "registered" | "imported" | "temporary" | "notsetup" | "expired" | "notregistered" | "disabled" | "pending";
+
+const ACCOUNT_FILTERS: { value: AccountFilter; label: string }[] = [
+  { value: "all", label: "Any account" },
+  { value: "registered", label: "Registered" },
+  { value: "imported", label: "Imported, first login pending" },
+  { value: "temporary", label: "Temporary password" },
+  { value: "notsetup", label: "Not set up yet" },
+  { value: "expired", label: "Password expired" },
+  { value: "notregistered", label: "Not registered" },
+  { value: "disabled", label: "Disabled" },
+  { value: "pending", label: "Registration pending" },
+];
+
+function accountFrom(v: string | null): AccountFilter {
+  return ACCOUNT_FILTERS.some((o) => o.value === v) ? (v as AccountFilter) : "all";
+}
 
 const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
   { value: "active", label: "Active" },
@@ -84,14 +104,24 @@ const COL = {
   first: 160,
   mi: 70,
   gender: 110,
+  select: 40,
   course: 110,
+  subject: 130,
   year: 120,
   email: 230,
-  contact: 150,
+  contact: 190,
   company: 220,
   status: 150,
   actions: 120,
 } as const;
+
+/** Batch 16: value ng filter para sa walang Subject code */
+const NO_SUBJECT = "__none__";
+
+/** Mga natatanging halaga (walang blangko), ayon sa abakada */
+function distinct(values: (string | null | undefined)[]) {
+  return [...new Set(values.map((v) => (v ?? "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+}
 
 const HEAD = "px-2";
 const CELL = "whitespace-normal px-1 py-1 align-top";
@@ -104,7 +134,9 @@ type Field =
   | "gender"
   | "year"
   | "course"
+  | "ojtSubjectCode"
   | "contact"
+  | "contacts"
   | "email"
   | "birthday"
   | "address";
@@ -116,8 +148,10 @@ const FIELD_LABELS: Record<Field, string> = {
   middleInitial: "Middle initial",
   gender: "Gender",
   year: "Year",
-  course: "Course",
+  course: "Course code",
+  ojtSubjectCode: "Subject code",
   contact: "Contact",
+  contacts: "Contact numbers",
   email: "Email",
   birthday: "Birthday",
   address: "Address",
@@ -160,7 +194,12 @@ export default function Students() {
   const [status, setStatus] = useState<StatusFilter>("active");
   const [year, setYear] = useState("");
   const [placement, setPlacement] = useState<PlacementFilter>("all");
-  const [account, setAccount] = useState<AccountFilter>("all");
+  const [account, setAccount] = useState<AccountFilter>(() => accountFrom(new URLSearchParams(window.location.search).get("account")));
+  // Batch 16: filter ayon sa Course code at Subject code
+  const [courseFilter, setCourseFilter] = useState("");
+  const [subjectFilter, setSubjectFilter] = useState("");
+  // Batch 16: pinili para sa bulk (mga id; nananatili kahit lumipat ng pahina)
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
 
@@ -237,10 +276,19 @@ export default function Students() {
       if (year && s.year !== year) return false;
       if (placement === "placed" && !s.companyName) return false;
       if (placement === "unplaced" && s.companyName) return false;
+      if (courseFilter && (s.subjectCode ?? "").trim().toLowerCase() !== courseFilter.toLowerCase()) return false;
+      if (subjectFilter === NO_SUBJECT && (s.ojtSubjectCode ?? "").trim()) return false;
+      if (subjectFilter && subjectFilter !== NO_SUBJECT
+        && (s.ojtSubjectCode ?? "").trim().toLowerCase() !== subjectFilter.toLowerCase()) return false;
       // Batch 14: Registered / Registration pending / Not registered
       const state = accountStateOf(s);
-      if (account === "with" && state !== "REGISTERED") return false;
-      if (account === "without" && state !== "NOT_REGISTERED") return false;
+      if (account === "registered" && state !== "REGISTERED") return false;
+      if (account === "imported" && state !== "IMPORTED") return false;
+      if (account === "temporary" && state !== "TEMPORARY") return false;
+      if (account === "notsetup" && !notSetUp(state)) return false;
+      if (account === "expired" && state !== "EXPIRED") return false;
+      if (account === "notregistered" && state !== "NOT_REGISTERED") return false;
+      if (account === "disabled" && state !== "DISABLED") return false;
       if (account === "pending" && state !== "PENDING") return false;
       if (!q) return true;
       return [
@@ -248,8 +296,9 @@ export default function Students() {
         s.lastname,
         s.firstname,
         s.subjectCode,
+        s.ojtSubjectCode,
         s.email,
-        s.contact,
+        ...contactsOf(s),
         s.companyName,
         s.address,
       ]
@@ -258,12 +307,40 @@ export default function Students() {
         .toLowerCase()
         .includes(q);
     });
-  }, [students, status, year, placement, account, q]);
+  }, [students, status, year, placement, account, courseFilter, subjectFilter, q]);
+
+  // Batch 16: mga Course code at Subject code na nasa semester (para sa filter)
+  const courseCodes = useMemo(() => distinct(students.map((s) => s.subjectCode)), [students]);
+  const subjectCodes = useMemo(() => distinct(students.map((s) => s.ojtSubjectCode)), [students]);
+  const someWithoutSubject = students.some((s) => !(s.ojtSubjectCode ?? "").trim());
+  const selectedRows = useMemo(() => students.filter((s) => selectedIds.has(s.id)), [students, selectedIds]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const offset = (currentPage - 1) * pageSize;
   const pageRows = filtered.slice(offset, offset + pageSize);
+  const pageAllSelected = pageRows.length > 0 && pageRows.every((s) => selectedIds.has(s.id));
+  const allFilteredSelected = filtered.length > 0 && filtered.every((s) => selectedIds.has(s.id));
+
+  function toggleSelect(id: number) {
+    setSelectedIds((cur) => {
+      const next = new Set(cur);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function togglePage() {
+    setSelectedIds((cur) => {
+      const next = new Set(cur);
+      for (const s of pageRows) {
+        if (pageAllSelected) next.delete(s.id);
+        else next.add(s.id);
+      }
+      return next;
+    });
+  }
 
   function replaceRow(row: StudentRow) {
     update((d) => ({
@@ -427,6 +504,7 @@ export default function Students() {
             {adding && (
               <AddStudentPanel
                 semesterId={semesterId}
+                defaultCourse={data?.programAbbreviation}
                 onClose={() => setAdding(false)}
                 onCreated={(row) =>
                   update((d) => ({
@@ -451,7 +529,7 @@ export default function Students() {
                       setSearch(e.target.value);
                       setPage(1);
                     }}
-                    placeholder="Search name, number, email..."
+                    placeholder="Search name, ID, code, email..."
                     aria-label="Search students"
                     className="w-full pl-8 sm:w-64"
                   />
@@ -495,19 +573,43 @@ export default function Students() {
                     setPage(1);
                   }}
                 >
-                  <NativeSelectOption value="all">
-                    Any account
-                  </NativeSelectOption>
-                  <NativeSelectOption value="with">
-                    Registered
-                  </NativeSelectOption>
-                  <NativeSelectOption value="pending">
-                    Registration pending
-                  </NativeSelectOption>
-                  <NativeSelectOption value="without">
-                    Not registered
-                  </NativeSelectOption>
+                  {ACCOUNT_FILTERS.map((o) => (
+                    <NativeSelectOption key={o.value} value={o.value}>
+                      {o.label}
+                    </NativeSelectOption>
+                  ))}
                 </NativeSelect>
+                {courseCodes.length > 1 && (
+                  <NativeSelect
+                    aria-label="Filter by course code"
+                    value={courseFilter}
+                    onChange={(e) => {
+                      setCourseFilter(e.target.value);
+                      setPage(1);
+                    }}
+                  >
+                    <NativeSelectOption value="">All course codes</NativeSelectOption>
+                    {courseCodes.map((c) => (
+                      <NativeSelectOption key={c} value={c}>{c}</NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                )}
+                {(subjectCodes.length > 0 || subjectFilter) && (
+                  <NativeSelect
+                    aria-label="Filter by subject code"
+                    value={subjectFilter}
+                    onChange={(e) => {
+                      setSubjectFilter(e.target.value);
+                      setPage(1);
+                    }}
+                  >
+                    <NativeSelectOption value="">All subject codes</NativeSelectOption>
+                    {subjectCodes.map((c) => (
+                      <NativeSelectOption key={c} value={c}>{c}</NativeSelectOption>
+                    ))}
+                    {someWithoutSubject && <NativeSelectOption value={NO_SUBJECT}>No subject code</NativeSelectOption>}
+                  </NativeSelect>
+                )}
               </div>
               <div className="flex items-center gap-1">
                 <DropdownMenu>
@@ -567,10 +669,32 @@ export default function Students() {
                       : "No students match your filters."}
                   </p>
                 ) : (
+                  <>
+                  {pageAllSelected && !allFilteredSelected && (
+                    <p className="mb-2 rounded-lg border bg-muted/40 p-2 text-sm">
+                      All {pageRows.length} on this page are selected.{" "}
+                      <button
+                        type="button"
+                        className="text-primary underline underline-offset-2"
+                        onClick={() => setSelectedIds(new Set(filtered.map((s) => s.id)))}
+                      >
+                        Select all {filtered.length} matching this filter
+                      </button>
+                    </p>
+                  )}
                   <div className="overflow-x-auto overscroll-x-contain rounded-xl border bg-card">
                     <Table style={{ minWidth }}>
                       <TableHeader>
                         <TableRow>
+                          <TableHead className={HEAD} style={{ width: COL.select }}>
+                            <input
+                              type="checkbox"
+                              className="h-4 w-4 accent-primary"
+                              aria-label="Select all on this page"
+                              checked={pageAllSelected}
+                              onChange={togglePage}
+                            />
+                          </TableHead>
                           <TableHead
                             className={HEAD}
                             style={{ width: COL.num }}
@@ -608,7 +732,13 @@ export default function Students() {
                             className={HEAD}
                             style={{ width: COL.course }}
                           >
-                            Course
+                            Course code
+                          </TableHead>
+                          <TableHead
+                            className={HEAD}
+                            style={{ width: COL.subject }}
+                          >
+                            Subject code
                           </TableHead>
                           <TableHead
                             className={HEAD}
@@ -657,7 +787,17 @@ export default function Students() {
                           <TableRow
                             key={s.id}
                             className={cn(s.archived && "opacity-60")}
+                            data-state={selectedIds.has(s.id) ? "selected" : undefined}
                           >
+                            <TableCell className="px-2 py-2 align-top">
+                              <input
+                                type="checkbox"
+                                className="h-4 w-4 accent-primary"
+                                aria-label={`Select ${s.firstname} ${s.lastname}`}
+                                checked={selectedIds.has(s.id)}
+                                onChange={() => toggleSelect(s.id)}
+                              />
+                            </TableCell>
                             <TableCell className="px-2 py-2 align-top text-muted-foreground">
                               {offset + i + 1}
                             </TableCell>
@@ -707,10 +847,19 @@ export default function Students() {
                             <TableCell className={CELL}>
                               <EditableCell
                                 value={s.subjectCode}
-                                label="Course"
+                                label="Course code"
                                 maxLength={50}
-                                validate={required("Course")}
+                                validate={(v) => required("Course code")(v) ?? courseCodeError(v)}
                                 onSave={(v) => save(s, "course", v)}
+                              />
+                            </TableCell>
+                            <TableCell className={CELL}>
+                              <EditableCell
+                                value={s.ojtSubjectCode ?? null}
+                                label="Subject code"
+                                maxLength={50}
+                                validate={subjectCodeError}
+                                onSave={(v) => save(s, "ojtSubjectCode", v)}
                               />
                             </TableCell>
                             <TableCell className={CELL}>
@@ -735,11 +884,12 @@ export default function Students() {
                             {showContact && (
                               <TableCell className={CELL}>
                                 <EditableCell
-                                  value={s.contact}
-                                  label="Contact"
-                                  maxLength={255}
-                                  validate={validOptionalPhone}
-                                  onSave={(v) => save(s, "contact", v)}
+                                  value={joinContacts(contactsOf(s))}
+                                  label="Contact numbers"
+                                  placeholder="Separate numbers with /"
+                                  maxLength={1300}
+                                  validate={(v) => contactsLineError(v)}
+                                  onSave={(v) => save(s, "contacts", v)}
                                 />
                               </TableCell>
                             )}
@@ -798,7 +948,17 @@ export default function Students() {
                       </TableBody>
                     </Table>
                   </div>
+                  </>
                 )}
+
+                <StudentBulkBar
+                  selected={selectedRows}
+                  onClear={() => setSelectedIds(new Set())}
+                  onDone={() => {
+                    setSelectedIds(new Set());
+                    reload();
+                  }}
+                />
 
                 {filtered.length > 0 && (
                   <div className="mt-3 rounded-xl border bg-card">

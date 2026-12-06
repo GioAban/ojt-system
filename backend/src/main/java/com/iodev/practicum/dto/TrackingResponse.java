@@ -38,6 +38,8 @@ public record TrackingResponse(
             String trainingTo,
             String startTrainingDate,
             String endTrainingDate,
-            /* Batch 14: REGISTERED o NOT_REGISTERED */
-            String accountState) {}
+            /* Batch 16: Student.accountDisplay */
+            String accountState,
+            /* Batch 16: Subject code */
+            String ojtSubjectCode) {}
 }

@@ -33,6 +33,8 @@ public class AnalyticsController {
 
     @Autowired private CoordinatorRepository coordinatorRepository;
     @Autowired private AnalyticsService analytics;
+    /** Batch 16: para sa ?subjectCode= (proxy ng kasalukuyang request) */
+    @Autowired(required = false) private jakarta.servlet.http.HttpServletRequest request;
 
     /** Mga pagpipilian sa Scope: school years at semesters na may datos ako */
     @GetMapping("/scopes")
@@ -111,7 +113,10 @@ public class AnalyticsController {
 
     private ResponseEntity<?> scoped(Authentication auth, String scope, String schoolYear, Long semesterId, String section,
                                      Long companyId, BiFunction<Coordinator, Scope, Object> body) {
-        return with(auth, c -> body.apply(c, analytics.scope(c.getId(), scope, schoolYear, semesterId, section, companyId)));
+        // Batch 16: ang Subject code ay galing sa parehong query (?subjectCode=), para hindi baguhin ang bawat endpoint
+        String subjectCode = request == null ? null : request.getParameter("subjectCode");
+        return with(auth, c -> body.apply(c,
+                analytics.scope(c.getId(), scope, schoolYear, semesterId, section, companyId).withSubjectCode(subjectCode)));
     }
 
     private ResponseEntity<?> with(Authentication auth, Function<Coordinator, Object> body) {

@@ -27,8 +27,10 @@ export interface CompanyInfoRow {
   requiredSource: "program" | "custom" | null;
   programHours: number | null;
   renderedHours: number;
-  /** Batch 14: REGISTERED o NOT_REGISTERED */
-  accountState?: "REGISTERED" | "NOT_REGISTERED" | null;
+  /** Batch 16: Student.accountDisplay */
+  accountState?: string | null;
+  /** Batch 16: Subject code */
+  ojtSubjectCode?: string | null;
 }
 
 export type CompanyInfoStatus = "deployed_completed" | "deployed" | "completed" | "assigned" | "all";
@@ -53,6 +55,8 @@ export interface CompanyInfoPage {
     companies: { id: number; name: string }[];
     departments: { id: number; companyId: number; name: string }[];
     sections: string[];
+    /** Batch 16: mga Subject code */
+    subjectCodes?: string[];
   };
   /** Batch 13: mga pangkat sa pahinang ito (kapag may Group) */
   groups: CompanyInfoGroup[];

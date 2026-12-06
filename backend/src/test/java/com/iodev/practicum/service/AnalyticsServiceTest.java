@@ -341,6 +341,7 @@ class AnalyticsServiceTest {
         st.setCoordinator(c);
         st.setSemester(s);
         st.setSubjectCode(section);
+        st.setOjtSubjectCode(section); // Batch 16: ang mga grupo ay ayon sa Subject code
         st.setStudentNumber("S-" + UUID.randomUUID().toString().substring(0, 8));
         st.setFirstname("Juan");
         st.setLastname("Cruz");

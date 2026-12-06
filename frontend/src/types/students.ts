@@ -182,3 +182,21 @@ export interface ApprovalResult {
   email: string;
   temporaryPassword: string;
 }
+
+/** Batch 16: resulta ng isang id sa bulk (pareho ang hugis sa server) */
+export interface BulkItem {
+  id: number | null;
+  name: string | null;
+  ok: boolean;
+  status: string | null;
+  reason: string | null;
+  emailSent: boolean | null;
+}
+
+export interface BulkItemsResult {
+  done: number;
+  skipped: number;
+  problems: string[];
+  results: BulkItem[];
+  emailsNotSent: number;
+}

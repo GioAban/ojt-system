@@ -19,7 +19,12 @@ public final class AnalyticsDtos {
 
     public record CompanyOption(Long id, String name) {}
 
-    public record Filters(List<String> sections, List<CompanyOption> companies) {}
+    /** sections = mga Course code; subjectCodes (Batch 16) = mga Subject code */
+    public record Filters(List<String> sections, List<CompanyOption> companies, List<String> subjectCodes) {
+        public Filters(List<String> sections, List<CompanyOption> companies) {
+            this(sections, companies, List.of());
+        }
+    }
 
     // ---------------------------------------------------------------------
     // Saklaw (scope): All time, isang school year, o isang semester

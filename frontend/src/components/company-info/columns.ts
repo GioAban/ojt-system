@@ -1,7 +1,7 @@
 import type { CompanyInfoSort, CompanyInfoStatus } from "@/types/companyInfo";
 
 export type CompanyInfoColumnKey =
-  | "studentId" | "name" | "code" | "company" | "address" | "contact" | "supervisor" | "position"
+  | "studentId" | "name" | "code" | "ojtSubjectCode" | "company" | "address" | "contact" | "supervisor" | "position"
   | "started" | "ended" | "location" | "department" | "status" | "year" | "deployedOn"
   | "requiredHours" | "requiredSource" | "hours" | "progress";
 
@@ -14,7 +14,8 @@ export const COMPANY_INFO_COLUMNS: {
 }[] = [
   { key: "studentId", label: "Student ID", width: 124, sort: "studentId", group: "Student" },
   { key: "name", label: "Name", width: 190, sort: "name", group: "Student" },
-  { key: "code", label: "Code", width: 80, sort: "code", group: "Student" },
+  { key: "code", label: "Course code", width: 100, sort: "code", group: "Student" },
+  { key: "ojtSubjectCode", label: "Subject code", width: 120, sort: "ojtSubjectCode", group: "Student" },
   { key: "company", label: "Company name", width: 260, sort: "company", group: "Company" },
   { key: "address", label: "Company address", width: 260, sort: "address", group: "Company" },
   { key: "contact", label: "Contact No.", width: 150, sort: "contact", group: "Company" },

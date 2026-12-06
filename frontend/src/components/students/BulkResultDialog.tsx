@@ -1,5 +1,5 @@
 import { CheckCircle2, MailWarning, XCircle } from "lucide-react";
-import type { BulkItemsResult } from "@/types/registrations";
+import type { BulkItemsResult } from "@/types/students";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,

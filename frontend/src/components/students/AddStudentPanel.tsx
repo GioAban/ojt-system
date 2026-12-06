@@ -16,6 +16,8 @@ import { RequiredMark } from "@/components/ui/label";
 
 interface Props {
   semesterId: number;
+  /** Batch 16: code ng program (hal. BSIT), ginagamit kapag walang inilagay sa Course code */
+  defaultCourse?: string | null;
   onClose: () => void;
   onCreated: (row: StudentRow) => void;
 }
@@ -63,7 +65,7 @@ function Field({ label, required = false, error, hint, children, className }: {
  * section, at opsyonal na email at contact): ang birthday, address at magulang/guardian ay ang student mismo
  * ang maglalagay pagkatapos mag-register. Karaniwan: datos lang (Not registered) na iuugnay kapag nag-register.
  */
-export function AddStudentPanel({ semesterId, onClose, onCreated }: Props) {
+export function AddStudentPanel({ semesterId, defaultCourse, onClose, onCreated }: Props) {
   const [form, setForm] = useState<AddForm>(EMPTY);
   const [errors, setErrors] = useState<Errors>({});
   const [contactErrors, setContactErrors] = useState<Record<number, string>>({});
@@ -76,7 +78,7 @@ export function AddStudentPanel({ semesterId, onClose, onCreated }: Props) {
   }
 
   function validate(f: AddForm): Errors {
-    const e: Errors = { ...validateForm(f) };
+    const e: Errors = { ...validateForm({ ...f, course: f.course.trim() || defaultCourse || "" }) };
     if (f.email.trim()) {
       const m = validEmail(f.email);
       if (m) e.email = m;
@@ -113,7 +115,7 @@ export function AddStudentPanel({ semesterId, onClose, onCreated }: Props) {
         middleInitial: form.middleInitial,
         gender: form.gender,
         year: form.year,
-        course: form.course,
+        course: form.course.trim() || defaultCourse || "",
         ojtSubjectCode: form.ojtSubjectCode.trim() || null,
         email: form.email.trim() || null,
         contacts: checkContacts(form.contacts).values,
@@ -184,8 +186,8 @@ export function AddStudentPanel({ semesterId, onClose, onCreated }: Props) {
           </NativeSelect>
         </Field>
         <Field label="Course code" error={errors.course}
-          hint="e.g. BSIT">
-          <Input value={form.course} maxLength={50} autoCapitalize="characters"
+          hint={defaultCourse ? `Leave blank to use ${defaultCourse}.` : "e.g. BSIT"}>
+          <Input value={form.course} placeholder={defaultCourse ?? ""} maxLength={50} autoCapitalize="characters"
             onChange={(e) => set("course", e.target.value)} aria-invalid={Boolean(errors.course)} />
         </Field>
         <Field label="Subject code" error={errors.ojtSubjectCode} hint="Optional. e.g. C223-C224">

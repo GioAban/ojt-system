@@ -48,7 +48,9 @@ public class CompanyInfoListService {
                       BigDecimal requiredHours, String requiredSource, BigDecimal programHours,
                       BigDecimal renderedHours,
                       /* Batch 16: Student.accountDisplay (REGISTERED, NOT_REGISTERED, IMPORTED, TEMPORARY, EXPIRED, DISABLED) */
-                      String accountState) {
+                      String accountState,
+                      /* Batch 16: Subject code (hal. C223-C224) */
+                      String ojtSubjectCode) {
 
         public Row(Long id, String studentNumber, String firstname, String lastname, String middleInitial,
                    String subjectCode, String year, String status,
@@ -61,7 +63,7 @@ public class CompanyInfoListService {
             this(id, studentNumber, firstname, lastname, middleInitial, subjectCode, year, status, companyId,
                     companyName, departmentId, departmentName, address, contactNumber, location, supervisorName,
                     supervisorPosition, supervisorEditTarget, startDate, endDate, deployedAt, requiredHours,
-                    requiredSource, programHours, renderedHours, null);
+                    requiredSource, programHours, renderedHours, null, null);
         }
 
         /** Ang dating anyo (walang required hours) */
@@ -73,7 +75,7 @@ public class CompanyInfoListService {
                    String startDate, String endDate, String deployedAt) {
             this(id, studentNumber, firstname, lastname, middleInitial, subjectCode, year, status, companyId,
                     companyName, departmentId, departmentName, address, contactNumber, location, supervisorName,
-                    supervisorPosition, supervisorEditTarget, startDate, endDate, deployedAt, null, null, null, null, null);
+                    supervisorPosition, supervisorEditTarget, startDate, endDate, deployedAt, null, null, null, null, null, null);
         }
 
         /** % ng required hours (0-100), hanggang 100 lang gaya ng Dashboard; null kapag walang required */
@@ -89,10 +91,15 @@ public class CompanyInfoListService {
      * @param group "none", "company" o "department"
      */
     public record Filter(String q, Long companyId, Long departmentId, String section, String status,
-                         String sort, String dir, String group) {
+                         String sort, String dir, String group, String ojtSubjectCode) {
+        public Filter(String q, Long companyId, Long departmentId, String section, String status,
+                      String sort, String dir, String group) {
+            this(q, companyId, departmentId, section, status, sort, dir, group, null);
+        }
+
         public Filter(String q, Long companyId, Long departmentId, String section, String status,
                       String sort, String dir) {
-            this(q, companyId, departmentId, section, status, sort, dir, null);
+            this(q, companyId, departmentId, section, status, sort, dir, null, null);
         }
     }
 
@@ -100,7 +107,13 @@ public class CompanyInfoListService {
 
     public record DepartmentOption(Long id, Long companyId, String name) {}
 
-    public record Filters(List<Option> companies, List<DepartmentOption> departments, List<String> sections) {}
+    /** sections = mga Course code; subjectCodes (Batch 16) = mga Subject code ng mga student */
+    public record Filters(List<Option> companies, List<DepartmentOption> departments, List<String> sections,
+                          List<String> subjectCodes) {
+        public Filters(List<Option> companies, List<DepartmentOption> departments, List<String> sections) {
+            this(companies, departments, sections, List.of());
+        }
+    }
 
     /** Isang pangkat na makikita sa pahina: kabuuang bilang (sa lahat ng pahina) at kung nagsimula sa naunang pahina */
     public record Group(String key, String label, long rows, boolean startsBefore) {}
@@ -127,6 +140,7 @@ public class CompanyInfoListService {
         SORT_FIELDS.put("name", r -> TableSort.text(nz(r.lastname()) + ", " + nz(r.firstname())));
         SORT_FIELDS.put("studentId", r -> TableSort.text(r.studentNumber()));
         SORT_FIELDS.put("code", r -> TableSort.text(r.subjectCode()));
+        SORT_FIELDS.put("ojtSubjectCode", r -> TableSort.text(r.ojtSubjectCode()));
         // Magkakatabi ang parehong company (pati magkaparehong pangalan na magkaibang company), saka department
         SORT_FIELDS.put("company", r -> TableSort.text(r.companyName()) + "\u0001" + String.format("%012d", r.companyId())
                 + "\u0001" + TableSort.text(r.departmentName()));
@@ -161,6 +175,7 @@ public class CompanyInfoListService {
         String status = f.status() == null || !STATUSES.contains(f.status()) ? "deployed_completed" : f.status();
         String q = f.q() == null ? "" : f.q().trim().toLowerCase(Locale.ROOT);
         String section = f.section() == null ? "" : f.section().trim();
+        String subjectCode = f.ojtSubjectCode() == null ? "" : f.ojtSubjectCode().trim();
 
         List<Row> out = new ArrayList<>();
         for (Student s : deploymentQueries.placed(coordinatorId, semesterId)) {
@@ -170,6 +185,7 @@ public class CompanyInfoListService {
             if (f.companyId() != null && !c.getId().equals(f.companyId())) continue;
             if (f.departmentId() != null && !d.getId().equals(f.departmentId())) continue;
             if (!section.isEmpty() && !section.equalsIgnoreCase(nz(s.getSubjectCode()))) continue;
+            if (!subjectCode.isEmpty() && !subjectCode.equalsIgnoreCase(nz(s.getOjtSubjectCode()))) continue;
             Row r = row(s);
             if (!q.isEmpty() && !haystack(r).contains(q)) continue;
             out.add(r);
@@ -211,10 +227,12 @@ public class CompanyInfoListService {
                         .sorted(Comparator.comparing(DepartmentOption::name, String.CASE_INSENSITIVE_ORDER))
                         .toList();
         Set<String> sections = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        Set<String> subjectCodes = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
         for (Student s : deploymentQueries.placed(coordinatorId, semesterId)) {
             if (s.getSubjectCode() != null && !s.getSubjectCode().isBlank()) sections.add(s.getSubjectCode().trim());
+            if (s.getOjtSubjectCode() != null && !s.getOjtSubjectCode().isBlank()) subjectCodes.add(s.getOjtSubjectCode().trim());
         }
-        return new Filters(companyOptions, departments, List.copyOf(sections));
+        return new Filters(companyOptions, departments, List.copyOf(sections), List.copyOf(subjectCodes));
     }
 
     // ---------------------------------------------------------------------
@@ -309,7 +327,7 @@ public class CompanyInfoListService {
                 s.getTrainingDuration(), RequiredHoursService.sourceOf(s),
                 RequiredHoursService.programHours(s.getCoordinator()),
                 s.getRenderedHours() == null ? BigDecimal.ZERO : s.getRenderedHours(),
-                s.accountDisplay(java.time.LocalDateTime.now()));
+                s.accountDisplay(java.time.LocalDateTime.now()), s.getOjtSubjectCode());
     }
 
     /** Kung saan isusulat ang pagbabago ng supervisor: "department" o "company" (immediate supervisor) */
@@ -322,7 +340,7 @@ public class CompanyInfoListService {
 
     private static String haystack(Row r) {
         return String.join(" ", nz(r.studentNumber()), nz(r.lastname()), nz(r.firstname()), nz(r.subjectCode()),
-                nz(r.companyName()), nz(r.departmentName()), nz(r.address()), nz(r.contactNumber()),
+                nz(r.ojtSubjectCode()), nz(r.companyName()), nz(r.departmentName()), nz(r.address()), nz(r.contactNumber()),
                 nz(r.supervisorName()), nz(r.supervisorPosition()), nz(r.location())).toLowerCase(Locale.ROOT);
     }
 

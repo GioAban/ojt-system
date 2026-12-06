@@ -78,7 +78,19 @@ public final class ReportDtos {
                               BigDecimal renderedHours, BigDecimal requiredHours,
                               String midtermStatus, boolean midtermOpen, boolean midtermStarted, BigDecimal midtermScore,
                               String finalStatus, boolean finalOpen, boolean finalStarted, BigDecimal finalScore,
-                              Map<Long, String> requirementStatuses) {}
+                              Map<Long, String> requirementStatuses,
+                              /* Batch 16: Subject code at lahat ng contact number ("a / b"); ang Annex ay contact lang */
+                              String ojtSubjectCode, String contacts) {
+        public ListStudent(Long id, String studentNumber, String subjectCode,
+                           BigDecimal renderedHours, BigDecimal requiredHours,
+                           String midtermStatus, boolean midtermOpen, boolean midtermStarted, BigDecimal midtermScore,
+                           String finalStatus, boolean finalOpen, boolean finalStarted, BigDecimal finalScore,
+                           Map<Long, String> requirementStatuses) {
+            this(id, studentNumber, subjectCode, renderedHours, requiredHours, midtermStatus, midtermOpen,
+                    midtermStarted, midtermScore, finalStatus, finalOpen, finalStarted, finalScore,
+                    requirementStatuses, "", "");
+        }
+    }
 
     /** sections: mga section / subject code na ginagamit na ng mga student (para sa dropdown) */
     public record ListData(List<ListRequirement> requirements, List<ListStudent> students, List<String> sections) {}

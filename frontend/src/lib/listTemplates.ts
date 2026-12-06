@@ -26,7 +26,9 @@ export const NONE = "__none__";
 const COL: Record<string, ListColumn> = {
   name: { key: "name", label: "NAME OF STUDENT", weight: 26 },
   studentNumber: { key: "studentNumber", label: "STUDENT NO.", weight: 12, center: true },
-  section: { key: "section", label: "SECTION / SUBJECT CODE", weight: 13, center: true },
+  section: { key: "section", label: "COURSE CODE", weight: 13, center: true },
+  // Batch 16: Subject code (wala sa simula; idagdag sa Columns)
+  ojtSubjectCode: { key: "ojtSubjectCode", label: "SUBJECT CODE", weight: 13, center: true },
   program: { key: "program", label: "COURSE", weight: 12, center: true },
   year: { key: "year", label: "YEAR", weight: 9, center: true },
   gender: { key: "gender", label: "GENDER", weight: 13, center: true },
@@ -48,7 +50,7 @@ const COL: Record<string, ListColumn> = {
   finalScore: { key: "finalScore", label: "FINAL SCORE (%)", weight: 10, center: true, kind: "number" },
   finalBand: { key: "finalBand", label: "FINAL BAND", weight: 12, center: true },
   // Personal na datos (Data Privacy Act): nakatago sa simula, isama lang kapag kailangan
-  contact: { key: "contact", label: "CONTACT NO.", weight: 13, center: true },
+  contact: { key: "contact", label: "CONTACT NO.", weight: 15, center: true },
   email: { key: "email", label: "EMAIL", weight: 20 },
   birthday: { key: "birthday", label: "BIRTHDAY", weight: 13, center: true, kind: "date" },
   address: { key: "address", label: "ADDRESS", weight: 22 },
@@ -61,7 +63,7 @@ export const PERSONAL_COLUMNS = ["contact", "email", "birthday", "address", "par
 
 /** Laging kasama sa picker ng bawat listahan */
 const COMMON = [
-  "name", "studentNumber", "section", "program", "year", "gender", "company", "department", "supervisor", "supervisorPosition", "status",
+  "name", "studentNumber", "section", "ojtSubjectCode", "program", "year", "gender", "company", "department", "supervisor", "supervisorPosition", "status",
   ...PERSONAL_COLUMNS,
 ];
 
@@ -100,6 +102,7 @@ function studentCells(source: ReportSource) {
       name: formatStudentName(s),
       studentNumber: extra.get(s.id)?.studentNumber ?? "",
       section: extra.get(s.id)?.subjectCode ?? "",
+      ojtSubjectCode: extra.get(s.id)?.ojtSubjectCode ?? "",
       program: s.program,
       year: s.year,
       gender: formatGender(s.gender),
@@ -108,7 +111,8 @@ function studentCells(source: ReportSource) {
       supervisor: d?.supervisor ?? "",
       supervisorPosition: d?.supervisorPosition ?? "",
       status: s.status || "For Approval",
-      contact: s.contact ?? "",
+      // Batch 16: lahat ng numero ("a / b"); ang Annex C/D ay ang pangunahin lang
+      contact: extra.get(s.id)?.contacts || s.contact || "",
       email: s.email ?? "",
       birthday: formatLongDate(s.birthday ?? ""),
       address: s.address ?? "",
@@ -297,7 +301,7 @@ export const GROUP_BY_OPTIONS: { value: ListGroupBy; label: string }[] = [
   { value: "template", label: "This list's default" },
   { value: "none", label: "None" },
   { value: "company", label: "Company" },
-  { value: "section", label: "Section" },
+  { value: "section", label: "Course code" },
   { value: "status", label: "Status" },
 ];
 
@@ -389,7 +393,7 @@ export function visibleUnits(c: ListContent): ListUnit[] {
   }));
   const dir = c.sort.dir === "asc" ? 1 : -1;
   // Pangkat: ang sariling pangkat ng listahan, wala, o ayon sa company, section o status
-  const blankGroup: Record<string, string> = { company: "No HTE yet", section: "No section", status: "No status" };
+  const blankGroup: Record<string, string> = { company: "No HTE yet", section: "No course code", status: "No status" };
   const by = c.groupBy ?? "template";
   const groupOf = (r: ListRow): { group: string; order: number } => {
     if (by === "template") return { group: r.group, order: r.groupOrder };

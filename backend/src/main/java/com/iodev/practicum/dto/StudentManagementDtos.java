@@ -79,6 +79,16 @@ public class StudentManagementDtos {
 
     public record DisableRequest(String reason) {}
 
+    /**
+     * Batch 16: bulk sa Students list. ids hanggang 500; reason para sa disable; course/ojtSubjectCode/year para sa fields
+     * (null o walang laman = huwag baguhin).
+     */
+    public record BulkRequest(List<Long> ids, String reason, String course, String ojtSubjectCode, String year) {}
+
+    /** Isang id sa bulk: ok + bagong kalagayan, o ang dahilan kung bakit hindi (walang nilalaktawan nang tahimik) */
+    public record BulkItem(Long id, String name, boolean ok, String status, String reason, Boolean emailSent) {}
+
+    public record BulkResult(int done, int skipped, List<String> problems, List<BulkItem> results, int emailsNotSent) {}
 
     /** Isang pangyayari sa account; bulk = bahagi ng isang bulk na gawa */
     public record AccountEventItem(String type, String at, String actor, String detail, boolean bulk) {}

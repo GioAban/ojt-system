@@ -7,7 +7,7 @@ import { notify } from "@/lib/notify";
 import { useConnection } from "@/offline/connection";
 import {
   ANALYTICS, loadFilters, loadScope, parseScope, pct, queryParams, saveFilters, saveScope, scopeValue, useAnalyticsSection,
-  type AnalyticsParams, type ScopeChoice,
+  type AnalyticsFilterChoice, type AnalyticsParams, type ScopeChoice,
 } from "@/lib/analytics";
 import type {
   AnalyticsFilters, CompaniesData, EvaluationsData, HoursData, Overview, RequirementsData, Scopes, TrendsData,
@@ -59,9 +59,9 @@ export default function AnalyticsPage() {
     saveScope(next);
   }
 
-  function change(next: { section: string | null; companyId: number | null }) {
+  function change(next: AnalyticsFilterChoice) {
     setFilters(next);
-    saveFilters(scopeKey, next.section, next.companyId);
+    saveFilters(scopeKey, next);
   }
 
   async function download() {
@@ -115,14 +115,24 @@ export default function AnalyticsPage() {
               <NativeSelectOption value={scopeKey}>{scopeLabel || "Selected scope"}</NativeSelectOption>
             )}
           </NativeSelect>
-          <NativeSelect aria-label="Section" className="min-w-36" value={filters.section ?? ""}
+          <NativeSelect aria-label="Course code" className="min-w-36" value={filters.section ?? ""}
             onChange={(e) => change({ ...filters, section: e.target.value || null })}>
-            <NativeSelectOption value="">All sections</NativeSelectOption>
+            <NativeSelectOption value="">All course codes</NativeSelectOption>
             {(options.data?.sections ?? []).map((s) => <NativeSelectOption key={s} value={s}>{s}</NativeSelectOption>)}
             {filters.section && !options.data?.sections.includes(filters.section) && (
               <NativeSelectOption value={filters.section}>{filters.section}</NativeSelectOption>
             )}
           </NativeSelect>
+          {((options.data?.subjectCodes ?? []).length > 0 || filters.subjectCode) && (
+            <NativeSelect aria-label="Subject code" className="min-w-36" value={filters.subjectCode ?? ""}
+              onChange={(e) => change({ ...filters, subjectCode: e.target.value || null })}>
+              <NativeSelectOption value="">All subject codes</NativeSelectOption>
+              {(options.data?.subjectCodes ?? []).map((b) => <NativeSelectOption key={b} value={b}>{b}</NativeSelectOption>)}
+              {filters.subjectCode && !(options.data?.subjectCodes ?? []).includes(filters.subjectCode) && (
+                <NativeSelectOption value={filters.subjectCode}>{filters.subjectCode}</NativeSelectOption>
+              )}
+            </NativeSelect>
+          )}
           <NativeSelect aria-label="Company" className="min-w-44 max-w-64" value={filters.companyId ?? ""}
             onChange={(e) => change({ ...filters, companyId: e.target.value ? Number(e.target.value) : null })}>
             <NativeSelectOption value="">All companies</NativeSelectOption>
@@ -153,7 +163,7 @@ export default function AnalyticsPage() {
       <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         <KpiCard metric="kpiStudents" loading={overview.loading && !o} value={k ? String(k.students) : "–"}
           delta={k?.previousStudents != null ? k.students - k.previousStudents : null}
-          detail={k ? (k.uniqueStudents !== k.students ? `${k.uniqueStudents} unique Student IDs` : `In ${k.sections} section${k.sections === 1 ? "" : "s"}`) : undefined} />
+          detail={k ? (k.uniqueStudents !== k.students ? `${k.uniqueStudents} unique Student IDs` : `In ${k.sections} subject code${k.sections === 1 ? "" : "s"}`) : undefined} />
         <KpiCard metric="kpiPlacementRate" loading={overview.loading && !o} value={k ? `${pct(k.placed, k.approvedOrHigher)}%` : "–"}
           detail={k ? `${k.placed} of ${k.approvedOrHigher} approved or higher` : undefined} />
         <KpiCard metric="kpiCompletionRate" loading={overview.loading && !o} value={k ? `${pct(k.completed, k.students)}%` : "–"}

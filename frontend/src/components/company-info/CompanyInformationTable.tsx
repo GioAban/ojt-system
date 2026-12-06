@@ -159,6 +159,7 @@ export function CompanyInformationTable({
           </span>
         );
       case "code": return <span className="px-2">{r.subjectCode}</span>;
+      case "ojtSubjectCode": return <span className="px-2">{r.ojtSubjectCode || "—"}</span>;
       case "company": return <span className="block px-2">{companyLabel(r)}</span>;
       case "address":
         return editable ? <EditableCell field="address" value={r.address} label="Company address" kind="multiline" maxLength={255}
@@ -294,7 +295,7 @@ export function CompanyInformationTable({
             {displayName(r)}
           </button>
           <p className="text-xs text-muted-foreground">
-            {r.studentNumber} · {r.subjectCode}
+            {[r.studentNumber, r.subjectCode, r.ojtSubjectCode].filter((v) => v && v.trim()).join(" · ")}
             {r.accountState === "NOT_REGISTERED" && " · Not registered"}
           </p>
           <p className="mt-1 text-sm">{companyLabel(r)}</p>
@@ -369,10 +370,16 @@ export function CompanyInformationTable({
             <NativeSelectOption value="">All departments</NativeSelectOption>
             {departments.map((d) => <NativeSelectOption key={d.id} value={String(d.id)}>{d.name}</NativeSelectOption>)}
           </NativeSelect>
-          <NativeSelect aria-label="Filter by section" value={ci.section} onChange={(e) => ci.setFilter("section", e.target.value)}>
-            <NativeSelectOption value="">All sections</NativeSelectOption>
+          <NativeSelect aria-label="Filter by course code" value={ci.section} onChange={(e) => ci.setFilter("section", e.target.value)}>
+            <NativeSelectOption value="">All course codes</NativeSelectOption>
             {(filters?.sections ?? []).map((s) => <NativeSelectOption key={s} value={s}>{s}</NativeSelectOption>)}
           </NativeSelect>
+          {(filters?.subjectCodes ?? []).length > 0 && (
+            <NativeSelect aria-label="Filter by subject code" value={ci.subjectCode} onChange={(e) => ci.setFilter("subjectCode", e.target.value)}>
+              <NativeSelectOption value="">All subject codes</NativeSelectOption>
+              {(filters?.subjectCodes ?? []).map((b) => <NativeSelectOption key={b} value={b}>{b}</NativeSelectOption>)}
+            </NativeSelect>
+          )}
           <NativeSelect aria-label="Filter by status" value={ci.status}
             onChange={(e) => ci.setFilter("status", e.target.value as CompanyInfoStatus)}>
             {STATUS_OPTIONS.map((o) => <NativeSelectOption key={o.value} value={o.value}>{o.label}</NativeSelectOption>)}

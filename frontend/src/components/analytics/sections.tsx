@@ -167,7 +167,7 @@ export function StudentsSection({ state }: { state: SectionState<Overview> }) {
   const o = state.data;
   // Unang bar = lahat ng section (ito ang dating Placement status donut); haba ng bar = bilang ng student (dating Students by section)
   const statusKeys = o?.byStatus.map((b) => b.key) ?? [];
-  const totals = o ? { label: "All sections", ...Object.fromEntries(o.byStatus.map((b) => [b.key, b.value])) } : null;
+  const totals = o ? { label: "All subject codes", ...Object.fromEntries(o.byStatus.map((b) => [b.key, b.value])) } : null;
   const perSection = o?.statusBySection.map((s) => ({ label: s.label, ...Object.fromEntries(o.byStatus.map((b) => [b.key, s.values[b.label] ?? 0])) })) ?? [];
   return (
     <>
@@ -175,11 +175,11 @@ export function StudentsSection({ state }: { state: SectionState<Overview> }) {
       <div className={CHART_GRID}>
         <ChartCard metric="placementBySection" icon={Layers} wide
           state={cardState(state, !!o && total(o.byStatus) === 0)}
-          summary={o ? `All sections: ${sliceSummary(o.byStatus)}` : undefined}
+          summary={o ? `All subject codes: ${sliceSummary(o.byStatus)}` : undefined}
           table={o ? {
-            columns: ["Section", ...o.byStatus.map((s) => s.label), "Total"],
+            columns: ["Subject code", ...o.byStatus.map((s) => s.label), "Total"],
             rows: [
-              ["All sections", ...o.byStatus.map((b) => b.value), total(o.byStatus)],
+              ["All subject codes", ...o.byStatus.map((b) => b.value), total(o.byStatus)],
               ...o.statusBySection.map((s) => [s.label, ...o.byStatus.map((b) => s.values[b.label] ?? 0),
                 o.byStatus.reduce((n, b) => n + (s.values[b.label] ?? 0), 0)]),
             ],
@@ -235,7 +235,7 @@ export function OutcomeHoursSection({ state }: { state: SectionState<HoursData> 
             tones={d.progressBuckets.map((b) => toneOf(b.key))} />}
         </ChartCard>
         <ChartCard metric="avgHoursBySection" icon={BarChart3} state={cardState(state, !!d && d.bySection.length === 0)}
-          table={d ? { columns: ["Section", "Rendered", "Required"], rows: d.bySection.map((s) => [s.section, s.rendered, s.required]) } : undefined}>
+          table={d ? { columns: ["Subject code", "Rendered", "Required"], rows: d.bySection.map((s) => [s.section, s.rendered, s.required]) } : undefined}>
           {d && (
             <BarsV data={d.bySection.map((s) => ({ section: s.section, rendered: s.rendered, required: s.required }))}
               xKey="section" series={["rendered", "required"]} unit="hours" longLabels

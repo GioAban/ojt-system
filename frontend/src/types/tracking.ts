@@ -43,8 +43,10 @@ export interface TrackingStudent {
   /** Ang naka-save lang, para sa pag-edit */
   startTrainingDate?: string | null;
   endTrainingDate?: string | null;
-  /** Batch 14: REGISTERED o NOT_REGISTERED */
-  accountState?: "REGISTERED" | "NOT_REGISTERED" | null;
+  /** Batch 16: Student.accountDisplay */
+  accountState?: string | null;
+  /** Batch 16: Subject code */
+  ojtSubjectCode?: string | null;
 }
 
 export type EvaluationKey = "MIDTERM_EVALUATION" | "FINAL_EVALUATION";
@@ -56,6 +58,8 @@ export interface EvaluationStudent {
   lastname: string;
   middleInitial: string | null;
   subjectCode: string;
+  /** Batch 16: Subject code */
+  ojtSubjectCode?: string | null;
   status: TrackingStatus;
   open: boolean;
 }

@@ -1,3 +1,4 @@
+import { courseLine } from "@/lib/courseLine";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
@@ -61,7 +62,7 @@ export function StudentSummarySheet({ studentId, onClose, showTrackingLink = tru
             {d?.record && <AccountStateBadge state={d.record.accountState} />}
           </SheetTitle>
           <SheetDescription>
-            {d ? `${d.student.studentNumber} · ${d.student.subjectCode} · ${d.student.status}` : "Student summary"}
+            {d ? [d.student.studentNumber, courseLine(d.student), d.student.status].filter(Boolean).join(" · ") : "Student summary"}
           </SheetDescription>
           {d && showTrackingLink && (
             <Link

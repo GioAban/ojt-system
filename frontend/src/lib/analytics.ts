@@ -13,6 +13,8 @@ export interface AnalyticsParams {
   semesterId: number | null;
   section: string | null;
   companyId: number | null;
+  /** Batch 16: Subject code filter (ang section ay ang Course code) */
+  subjectCode?: string | null;
 }
 
 export interface SectionState<T> {
@@ -32,6 +34,7 @@ export function queryParams(p: AnalyticsParams, withFilters = true) {
     semesterId: p.semesterId ?? undefined,
     section: withFilters ? p.section ?? undefined : undefined,
     companyId: withFilters ? p.companyId ?? undefined : undefined,
+    subjectCode: withFilters ? p.subjectCode ?? undefined : undefined,
   };
 }
 
@@ -129,20 +132,30 @@ export function saveScope(c: ScopeChoice) {
   }
 }
 
-export function loadFilters(scopeKey: string): { section: string | null; companyId: number | null } {
+export interface AnalyticsFilterChoice {
+  section: string | null;
+  companyId: number | null;
+  subjectCode: string | null;
+}
+
+export function loadFilters(scopeKey: string): AnalyticsFilterChoice {
   try {
-    const all = JSON.parse(localStorage.getItem(storeKey("analytics_filters")) ?? "{}") as Record<string, { section?: string | null; companyId?: number | null }>;
+    const all = JSON.parse(localStorage.getItem(storeKey("analytics_filters")) ?? "{}") as Record<string, { section?: string | null; companyId?: number | null; subjectCode?: string | null }>;
     const f = all[scopeKey] ?? {};
-    return { section: f.section ?? null, companyId: typeof f.companyId === "number" ? f.companyId : null };
+    return {
+      section: f.section ?? null,
+      companyId: typeof f.companyId === "number" ? f.companyId : null,
+      subjectCode: typeof f.subjectCode === "string" ? f.subjectCode : null,
+    };
   } catch {
-    return { section: null, companyId: null };
+    return { section: null, companyId: null, subjectCode: null };
   }
 }
 
-export function saveFilters(scopeKey: string, section: string | null, companyId: number | null) {
+export function saveFilters(scopeKey: string, f: AnalyticsFilterChoice) {
   try {
     const all = JSON.parse(localStorage.getItem(storeKey("analytics_filters")) ?? "{}") as Record<string, unknown>;
-    all[scopeKey] = { section, companyId };
+    all[scopeKey] = { section: f.section, companyId: f.companyId, subjectCode: f.subjectCode };
     localStorage.setItem(storeKey("analytics_filters"), JSON.stringify(all));
   } catch {
     // walang storage: sa session na ito lang

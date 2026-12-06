@@ -20,24 +20,7 @@ export interface RegistrationPage {
   counts: Record<RegistrationGroup, number>;
 }
 
-/** Resulta ng isang id sa bulk */
-export interface BulkItem {
-  id: number | null;
-  name: string | null;
-  ok: boolean;
-  status: string | null;
-  reason: string | null;
-  /** Para sa mano-manong verify: naipadala ba ang "account ready" na email (null = walang email) */
-  emailSent: boolean | null;
-}
-
-export interface BulkItemsResult {
-  done: number;
-  skipped: number;
-  problems: string[];
-  results: BulkItem[];
-  emailsNotSent: number;
-}
+export type { BulkItem, BulkItemsResult } from "@/types/students";
 
 /** POST /registrations/{id}/verify-email */
 export interface ManualVerifyResult {

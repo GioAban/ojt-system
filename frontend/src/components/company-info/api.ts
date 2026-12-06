@@ -14,6 +14,8 @@ export interface CompanyInfoQuery {
   companyId?: string;
   departmentId?: string;
   section?: string;
+  /** Batch 16: Subject code filter (ang section ay ang Course code) */
+  subjectCode?: string;
   status: CompanyInfoStatus;
   /** Batch 13: "name:asc" o "company:asc,started:desc" */
   sort: string;
@@ -27,6 +29,7 @@ function params(p: CompanyInfoQuery) {
     companyId: p.companyId || undefined,
     departmentId: p.departmentId || undefined,
     section: p.section || undefined,
+    subjectCode: p.subjectCode || undefined,
     status: p.status,
     sort: p.sort,
     group: p.group === "none" ? undefined : p.group,

@@ -52,15 +52,18 @@ public class AnalyticsExportController {
                                    @RequestParam(required = false) String schoolYear,
                                    @RequestParam(required = false) Long semesterId,
                                    @RequestParam(required = false) String section,
-                                   @RequestParam(required = false) Long companyId, Authentication auth) {
+                                   @RequestParam(required = false) Long companyId,
+                                   @RequestParam(required = false) String subjectCode, Authentication auth) {
         Coordinator c = current(auth);
         if (c == null) return text(403, "Coordinator profile not found.");
-        Scope sc;
+        Scope found;
         try {
-            sc = analytics.scope(c.getId(), scope, schoolYear, semesterId, section, companyId);
+            found = analytics.scope(c.getId(), scope, schoolYear, semesterId, section, companyId);
         } catch (ActionException e) {
             return text(e.getStatus(), e.getMessage());
         }
+        // Batch 16: Subject code filter
+        Scope sc = found == null ? null : found.withSubjectCode(subjectCode);
         String name = "analytics-" + slug(sc) + "-" + LocalDate.now() + ".xlsx";
         return start(c, name, XLSX, out -> export.writeWorkbook(sc, by(c), out));
     }

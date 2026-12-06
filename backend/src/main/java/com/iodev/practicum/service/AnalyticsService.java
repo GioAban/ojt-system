@@ -40,10 +40,15 @@ public class AnalyticsService {
      * Ang saklaw ng isang request. semesterIds ay hindi kailanman walang laman (-1 = wala); companyName ay naka-lowercase
      * (null = lahat; NO_MATCH = hindi kanya ang company).
      */
+    /**
+     * section = Course code (students.subject_code); ojtSubjectCode = Subject code (Batch 16). Ang mga grupong
+     * "by subject code" ay ayon sa ojt_subject_code (blangko = "No subject code").
+     */
     public record Scope(Long coordinatorId, List<Long> semesterIds, String section, String companyName, String kind,
-                        String label) {
+                        String label, String ojtSubjectCode) {
         public Scope {
             section = section == null || section.isBlank() ? null : section.trim();
+            ojtSubjectCode = ojtSubjectCode == null || ojtSubjectCode.isBlank() ? null : ojtSubjectCode.trim();
             semesterIds = semesterIds == null || semesterIds.isEmpty() ? List.of(-1L) : List.copyOf(semesterIds);
             kind = kind == null ? SEMESTER : kind;
         }
@@ -53,8 +58,18 @@ public class AnalyticsService {
             return new Scope(coordinatorId, List.of(semesterId), null, null, SEMESTER, null);
         }
 
+        public Scope(Long coordinatorId, List<Long> semesterIds, String section, String companyName, String kind,
+                     String label) {
+            this(coordinatorId, semesterIds, section, companyName, kind, label, null);
+        }
+
+        /** Batch 16: parehong saklaw na may Subject code filter */
+        public Scope withSubjectCode(String code) {
+            return new Scope(coordinatorId, semesterIds, section, companyName, kind, label, code);
+        }
+
         boolean filtered() {
-            return section != null || companyName != null;
+            return section != null || companyName != null || ojtSubjectCode != null;
         }
 
         boolean single() {
@@ -82,7 +97,9 @@ public class AnalyticsService {
     private static final String APPROVED_UP = "LOWER(TRIM(COALESCE(s.status, ''))) IN ('approved', 'deployed', 'completed')";
     /** Petsa ng simula ng training (varchar na "YYYY-MM-DD..."); null kapag wala o hindi mabasa */
     private static final String TRAINING_START = "STR_TO_DATE(LEFT(TRIM(s.start_training_date), 10), '%Y-%m-%d')";
-    private static final String SECTION = "COALESCE(NULLIF(TRIM(s.subject_code), ''), 'No section')";
+    /** Batch 16: ang mga grupo ay ayon sa Subject code (ojt_subject_code); blangko = "No subject code" */
+    public static final String NO_SUBJECT_CODE = "No subject code";
+    private static final String SECTION = "COALESCE(NULLIF(TRIM(s.ojt_subject_code), ''), '" + NO_SUBJECT_CODE + "')";
     private static final String STUDENTS = " FROM students s LEFT JOIN departments d ON d.id = s.department_id ";
     private static final String WEEK = "DATE(DATE_SUB(%1$s, INTERVAL WEEKDAY(%1$s) DAY))";
 
@@ -178,13 +195,19 @@ public class AnalyticsService {
                 + " AND TRIM(COALESCE(s.subject_code, '')) <> '' ORDER BY 1", sc)) {
             sections.add(str(r[0]));
         }
+        // Batch 16: mga Subject code
+        List<String> subjectCodes = new ArrayList<>();
+        for (Object[] r : rows("SELECT DISTINCT TRIM(s.ojt_subject_code), 1" + STUDENTS + "WHERE " + where(sc)
+                + " AND TRIM(COALESCE(s.ojt_subject_code, '')) <> '' ORDER BY 1", sc)) {
+            subjectCodes.add(str(r[0]));
+        }
         // Isang pangalan = isang pagpipilian (iba-iba ang id ng parehong company bawat semester)
         List<CompanyOption> companies = new ArrayList<>();
         for (Object[] r : rows("SELECT MIN(c.id), MIN(c.name)" + STUDENTS + "JOIN companies c ON c.id = d.company_id "
                 + "WHERE " + where(sc) + " GROUP BY LOWER(TRIM(c.name)) ORDER BY 2", sc)) {
             companies.add(new CompanyOption(num(r[0]), str(r[1])));
         }
-        return new Filters(sections, companies);
+        return new Filters(sections, companies, subjectCodes);
     }
 
     // ---------------------------------------------------------------------
@@ -242,7 +265,7 @@ public class AnalyticsService {
 
         List<Slice> byStatus = new ArrayList<>();
         status.forEach((k, v) -> byStatus.add(new Slice(key(k), k, v)));
-        long sections = bySection.stream().filter(s -> !"No section".equals(s.label())).count();
+        long sections = bySection.stream().filter(s -> !NO_SUBJECT_CODE.equals(s.label())).count();
         Kpis kpis = new Kpis(total, previous, sections, placed, hoursAvg, hoursBase, num(h[2]), reqChecked, reqExpected,
                 status.getOrDefault("Completed", 0L), num(h[3]), sc.count(), approvedOrHigher);
         return new Overview(new ScopeInfo(sc.kind(), sc.label(), sc.count()), kpis, byStatus, bySection, bySex, byYear,
@@ -285,6 +308,8 @@ public class AnalyticsService {
         List<Student> out = new ArrayList<>();
         for (Student s : studentRepository.findForTracking(sc.coordinatorId(), semesterId)) {
             if (sc.section() != null && !sc.section().equals(s.getSubjectCode())) continue;
+            if (sc.ojtSubjectCode() != null && !sc.ojtSubjectCode().equals(
+                    s.getOjtSubjectCode() == null ? null : s.getOjtSubjectCode().trim())) continue;
             if (sc.companyName() != null) {
                 String name = s.getDepartment() == null || s.getDepartment().getCompany() == null ? null
                         : s.getDepartment().getCompany().getName();
@@ -729,6 +754,7 @@ public class AnalyticsService {
     static String where(Scope sc) {
         StringBuilder w = new StringBuilder("s.coordinator_id = :c AND s.semester_id IN (:sems) AND COALESCE(s.is_archived, 0) = 0");
         if (sc.section() != null) w.append(" AND s.subject_code = :section");
+        if (sc.ojtSubjectCode() != null) w.append(" AND TRIM(s.ojt_subject_code) = :subjectCode");
         if (sc.companyName() != null) {
             w.append(" AND d.company_id IN (SELECT cf.id FROM companies cf WHERE cf.coordinator_id = :c "
                     + "AND LOWER(TRIM(cf.name)) = :companyName)");
@@ -809,6 +835,7 @@ public class AnalyticsService {
         if (sql.contains(":c ") || sql.contains(":c)") || sql.endsWith(":c")) q.setParameter("c", sc.coordinatorId());
         if (sql.contains(":sems")) q.setParameter("sems", sc.semesterIds());
         if (sql.contains(":section")) q.setParameter("section", sc.section());
+        if (sql.contains(":subjectCode")) q.setParameter("subjectCode", sc.ojtSubjectCode());
         if (sql.contains(":companyName")) q.setParameter("companyName", sc.companyName());
         extra.forEach(q::setParameter);
         List<Object[]> out = new ArrayList<>();

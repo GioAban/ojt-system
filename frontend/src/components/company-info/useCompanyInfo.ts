@@ -14,13 +14,14 @@ export interface CompanyInfoFilters {
   companyId: string;
   departmentId: string;
   section: string;
+  subjectCode: string;
   status: CompanyInfoStatus;
 }
 
 const DEFAULT_STATUS: CompanyInfoStatus = "deployed_completed";
 
 /** Ang filter ay nasa URL na may "ci_" sa unahan, para hindi bumangga sa sariling params ng Tracking o Students */
-const P = { q: "ci_q", company: "ci_company", department: "ci_dept", section: "ci_section", status: "ci_status", page: "ci_page" };
+const P = { q: "ci_q", company: "ci_company", department: "ci_dept", section: "ci_section", subjectCode: "ci_subject", status: "ci_status", page: "ci_page" };
 
 function sizeKey() {
   try {
@@ -51,6 +52,7 @@ export function useCompanyInfo(semesterId: number, initial?: Partial<CompanyInfo
   const [companyId, setCompanyId] = useState(() => initial?.companyId ?? pick(P.company));
   const [departmentId, setDepartmentId] = useState(() => initial?.departmentId ?? pick(P.department));
   const [section, setSection] = useState(() => initial?.section ?? pick(P.section));
+  const [subjectCode, setSubjectCode] = useState(() => initial?.subjectCode ?? pick(P.subjectCode));
   const [status, setStatus] = useState<CompanyInfoStatus>(() => {
     const v = initial?.status ?? pick(P.status);
     return STATUS_OPTIONS.some((o) => o.value === v) ? (v as CompanyInfoStatus) : DEFAULT_STATUS;
@@ -67,7 +69,7 @@ export function useCompanyInfo(semesterId: number, initial?: Partial<CompanyInfo
   const [reloadKey, setReloadKey] = useState(0);
 
   useUrlState(
-    { [P.q]: query, [P.company]: companyId, [P.department]: departmentId, [P.section]: section, [P.status]: status,
+    { [P.q]: query, [P.company]: companyId, [P.department]: departmentId, [P.section]: section, [P.subjectCode]: subjectCode, [P.status]: status,
       [P.page]: page },
     { [P.status]: DEFAULT_STATUS, [P.page]: 1 },
   );
@@ -85,7 +87,7 @@ export function useCompanyInfo(semesterId: number, initial?: Partial<CompanyInfo
   }, [q]);
 
   const request: CompanyInfoQuery = {
-    semesterId, q: query, companyId, departmentId, section, status, sort: view.sortParam, group: view.group,
+    semesterId, q: query, companyId, departmentId, section, subjectCode, status, sort: view.sortParam, group: view.group,
   };
 
   // Bagong ayos o pangkat: balik sa unang pahina
@@ -125,6 +127,7 @@ export function useCompanyInfo(semesterId: number, initial?: Partial<CompanyInfo
       setDepartmentId("");
     } else if (key === "departmentId") setDepartmentId(value as string);
     else if (key === "section") setSection(value as string);
+    else if (key === "subjectCode") setSubjectCode(value as string);
     else if (key === "status") setStatus(value as CompanyInfoStatus);
     setPage(1);
   }
@@ -143,10 +146,10 @@ export function useCompanyInfo(semesterId: number, initial?: Partial<CompanyInfo
     setData((d) => (d ? { ...d, rows: d.rows.map((r) => (match(r) ? { ...r, ...patch } : r)) } : d));
   }
 
-  const filtered = !!(query || companyId || departmentId || section || status !== DEFAULT_STATUS);
+  const filtered = !!(query || companyId || departmentId || section || subjectCode || status !== DEFAULT_STATUS);
 
   return {
-    q, setQ, companyId, departmentId, section, status, page, setPage, size, setSize,
+    q, setQ, companyId, departmentId, section, subjectCode, status, page, setPage, size, setSize,
     data, error, loading, reload, setFilter, patchRows, filtered, request, view,
   };
 }

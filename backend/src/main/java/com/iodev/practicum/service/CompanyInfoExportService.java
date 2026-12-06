@@ -39,6 +39,8 @@ public class CompanyInfoExportService {
         COLUMNS.put("studentId", new Column("Student ID", 14, false, (i, r) -> r.studentNumber()));
         COLUMNS.put("name", new Column("NAME", 30, true, (i, r) -> name(r)));
         COLUMNS.put("code", new Column("CODE", 10, false, (i, r) -> r.subjectCode()));
+        // Batch 16: Subject code, kasunod ng Course code
+        COLUMNS.put("ojtSubjectCode", new Column("Subject code", 14, false, (i, r) -> r.ojtSubjectCode()));
         COLUMNS.put("company", new Column("COMPANY NAME", 40, true, (i, r) -> companyName(r)));
         COLUMNS.put("address", new Column("COMPANY ADDRESS", 40, true, (i, r) -> r.address()));
         COLUMNS.put("contact", new Column("Contact No.", 20, true, (i, r) -> r.contactNumber()));

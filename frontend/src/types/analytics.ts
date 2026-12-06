@@ -13,6 +13,8 @@ export interface Stack {
 
 export interface AnalyticsFilters {
   sections: string[];
+  /** Batch 16: mga Subject code */
+  subjectCodes?: string[];
   companies: { id: number; name: string }[];
 }
 

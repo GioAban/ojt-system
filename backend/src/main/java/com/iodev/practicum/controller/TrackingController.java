@@ -121,7 +121,7 @@ public class TrackingController {
                 s.getStartTrainingDate() == null || s.getStartTrainingDate().isBlank() ? null
                         : s.getStartTrainingDate().substring(0, Math.min(10, s.getStartTrainingDate().length())),
                 s.getEndTrainingDate() == null ? null : s.getEndTrainingDate().toString(),
-                s.accountDisplay(java.time.LocalDateTime.now())));
+                s.accountDisplay(java.time.LocalDateTime.now()), s.getOjtSubjectCode()));
         }
 
         return ResponseEntity.ok(new TrackingResponse(semesterId, normalizedType, columns, rows));
