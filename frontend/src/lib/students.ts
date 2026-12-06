@@ -44,6 +44,28 @@ export function validOptionalPhone(v: string) {
   return contactError(v);
 }
 
+/**
+ * Batch 16: Course code (hal. BSIT) at Subject code (hal. C223-C224). Opsyonal dito; kapareho ng backend
+ * (StudentProfileService.validCourse / validSubjectCode). Ang server ang nagpapalaki ng titik.
+ */
+export const CODE_MAX = 50;
+const COURSE_CODE = /^[A-Za-z0-9/\- ]+$/;
+const SUBJECT_CODE = /^[A-Za-z0-9/\-,& ]+$/;
+
+export function courseCodeError(v: string) {
+  const t = v.trim();
+  if (!t) return null;
+  if (t.length > CODE_MAX) return `Course code is too long (max ${CODE_MAX} characters).`;
+  return COURSE_CODE.test(t) ? null : "Course code can only have letters, numbers, -, / and spaces.";
+}
+
+export function subjectCodeError(v: string) {
+  const t = v.trim();
+  if (!t) return null;
+  if (t.length > CODE_MAX) return `Subject code is too long (max ${CODE_MAX} characters).`;
+  return SUBJECT_CODE.test(t) ? null : "Subject code can only have letters, numbers, -, /, commas, & and spaces.";
+}
+
 /** Nagbabalik ng error bawat field para sa add form */
 export function validateForm(f: StudentForm): Partial<Record<keyof StudentForm, string>> {
   const e: Partial<Record<keyof StudentForm, string>> = {};
@@ -60,13 +82,17 @@ export function fullName(s: Pick<StudentRow, "lastname" | "firstname" | "middleI
   return `${s.lastname}, ${s.firstname}${mi}`;
 }
 
-/** Default password: Student ID + unang letra ng last name + huling letra ng first name (lowercase) */
+/**
+ * Batch 16: pansamantalang password = Student ID + unang letra ng FIRST name + unang letra ng LAST name, malalaking
+ * titik (Ñ → N, walang tuldik). Kapareho ng backend DefaultPassword; para sa paliwanag lang, hindi para ipakita ang
+ * password ng isang student.
+ */
 export function defaultPassword(studentNumber: string, lastname: string, firstname: string) {
-  const letters = (v: string) => Array.from(v).filter((c) => c.toLowerCase() !== c.toUpperCase());
-  const last = letters(lastname)[0] ?? "";
-  const first = letters(firstname).slice(-1)[0] ?? "";
-  return `${studentNumber.trim()}${last}${first}`.toLowerCase();
+  const fold = (v: string) => v.normalize("NFD").replace(/\p{Mn}/gu, "").toUpperCase();
+  const initial = (v: string) => Array.from(fold(v)).find((c) => /\p{L}/u.test(c)) ?? "";
+  return `${fold(studentNumber.trim())}${initial(firstname)}${initial(lastname)}`;
 }
 
 export const DEFAULT_PASSWORD_RULE =
-  "Student ID + first letter of the last name + last letter of the first name, all lowercase (example: 2021-00123dn).";
+  "Student ID + the first letter of the first name + the first letter of the last name, in capital letters " +
+  "(example: 2021-00123 + Juan + Dela Cruz = 2021-00123JD).";

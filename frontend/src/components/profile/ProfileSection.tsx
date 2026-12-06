@@ -3,6 +3,7 @@ import { Pencil } from "lucide-react";
 import api from "@/lib/api";
 import { getErrorMessage, getFieldErrors } from "@/lib/errors";
 import { notify } from "@/lib/notify";
+import { courseCodeError } from "@/lib/students";
 import { CONTACT_SEPARATOR, checkContacts, contactsOf, joinContacts } from "@/lib/contactNumbers";
 import { ContactNumbersEditor } from "@/components/students/ContactNumbersEditor";
 import { cn } from "@/lib/utils";
@@ -61,6 +62,10 @@ function validate(fields: ProfileField[], v: Values) {
       const c = checkContacts(boxes(v[f.key] ?? ""));
       const problem = c.tooMany ?? Object.values(c.errors)[0];
       if (problem) e[f.key] = problem;
+    }
+    if (f.key === "course" && value) {
+      const problem = courseCodeError(value);
+      if (problem) e.course = problem;
     }
     if (f.key === "birthday" && value && (value < "1950-01-01" || value > todayIso())) e.birthday = "Birthday is out of range.";
   }

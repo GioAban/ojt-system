@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Archive,
   ArchiveRestore,
@@ -9,6 +9,7 @@ import {
   SlidersHorizontal,
   Plus,
   Search,
+  Upload,
   UserPlus,
   UserCheck,
   Users,
@@ -150,6 +151,7 @@ function TabButton({
 }
 
 export default function Students() {
+  const navigate = useNavigate();
   const { semesterId, semester, loaded, error: semesterError } = useSemester();
   const { data, error, loading, reload, update, refresh } =
     useSectionData<StudentListData>(BASE, semesterId);
@@ -324,6 +326,14 @@ export default function Students() {
               onClick={() => setTab("registrations")}
             >
               <QrCode className="h-4 w-4" /> Registration link
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={semesterId === null}
+              onClick={() => navigate("/coordinator/students/import")}
+            >
+              <Upload className="h-4 w-4" /> Import
             </Button>
             <Button
               type="button"
