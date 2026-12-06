@@ -65,9 +65,9 @@ class StudentSelfServiceTest {
         em.flush();
         Authentication a = auth(s.getEmail());
 
-        // Hindi puwedeng baguhin ang Student ID, course o email dito
+        // Hindi puwedeng baguhin ang Student ID, Subject code o email dito (Batch 16: puwede na ang Course code)
         assertEquals(400, profile.updateProfile(body("studentNumber", "X"), a).getStatusCode().value());
-        assertEquals(400, profile.updateProfile(body("course", "BSIT"), a).getStatusCode().value());
+        assertEquals(400, profile.updateProfile(body("ojtSubjectCode", "C223"), a).getStatusCode().value());
         assertEquals(400, profile.updateProfile(body("email", "x@y.z"), a).getStatusCode().value());
 
         // Error bawat field; walang naisusulat

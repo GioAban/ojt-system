@@ -1,6 +1,7 @@
 package com.iodev.practicum.controller;
 
 import com.iodev.practicum.service.SupervisorResolver;
+import com.iodev.practicum.util.ContactNumbers;
 import com.iodev.practicum.dto.StudentProfileDtos.CompaniesResponse;
 import com.iodev.practicum.dto.StudentProfileDtos.CompanyDepartment;
 import com.iodev.practicum.dto.StudentProfileDtos.CompanyEntry;
@@ -69,6 +70,7 @@ public class StudentProfileController {
     @Autowired private com.iodev.practicum.service.SkillService skillService;
     @Autowired private StudentEmailChangeService emailChanges;
     @Autowired private com.iodev.practicum.service.CoordinatorNotifier coordinatorNotifier;
+    @Autowired private com.iodev.practicum.service.AccountEvents accountEvents;
 
     @GetMapping("/profile")
     @Transactional(readOnly = true)
@@ -95,19 +97,23 @@ public class StudentProfileController {
                 !privacySettings.needsAcknowledgement(s.getPrivacyAckVersion()),
                 s.needsProfile(),
                 new ProfileDetails(s.getMiddleInitial(), s.getGender(), s.getYear(), s.getSubjectCode(),
-                        s.getContact(), s.getBirthday(), s.getAddress(), s.getParent(), s.getGuardian()),
-                emailChanges.pending(s), StudentEmailChangeService.allowed(s));
+                        s.getContact(), s.getBirthday(), s.getAddress(), s.getParent(), s.getGuardian(), s.getOjtSubjectCode(),
+                        ContactNumbers.of(s)),
+                emailChanges.pending(s), StudentEmailChangeService.allowed(s), s.getEmailVerifiedAt() != null);
     }
 
     // ---------------------------------------------------------------------
     // Batch 11: sariling pag-edit ng student (Profile)
     // ---------------------------------------------------------------------
 
-    /** Mga field na puwedeng baguhin ng student. Ang iba (Student ID, course, email, status) ay hindi. */
+    /**
+     * Mga field na puwedeng baguhin ng student. Ang iba (Student ID, Subject code, email, status) ay hindi.
+     * Batch 16: course = Course code (itinatala sa Account history); contacts = lahat ng contact number (hanggang 5).
+     */
     private static final List<String> EDITABLE = List.of("firstname", "lastname", "middleInitial", "gender",
-            "birthday", "year", "contact", "address", "parent", "guardian");
-    /** Kailangang may laman (gaya ng Complete your profile at ng Students page) */
-    private static final Set<String> REQUIRED = Set.of("firstname", "lastname", "gender", "contact", "birthday",
+            "birthday", "year", "course", "contact", "contacts", "address", "parent", "guardian");
+    /** Kailangang may laman (Batch 16: opsyonal na ang contact number) */
+    private static final Set<String> REQUIRED = Set.of("firstname", "lastname", "gender", "course", "birthday",
             "address", "parent");
     /** Ginagamit sa mga report: may tahimik na abiso sa coordinator kapag binago */
     private static final Set<String> IDENTITY = Set.of("firstname", "lastname", "middleInitial", "gender", "year");
@@ -136,7 +142,10 @@ public class StudentProfileController {
         for (String key : EDITABLE) {
             if (!body.containsKey(key)) continue;
             Object raw = body.get(key);
-            String value = raw == null ? "" : raw.toString();
+            // Batch 16: ang contacts ay listahan ng numero, sa ayos (ang una ang pangunahin)
+            String value = raw instanceof List<?> list
+                    ? String.join(ContactNumbers.SEPARATOR, list.stream().map(o -> o == null ? "" : o.toString()).toList())
+                    : raw == null ? "" : raw.toString();
             if (REQUIRED.contains(key) && value.isBlank()) {
                 errors.add(key, StudentProfileService.labelOf(key) + " is required.");
                 continue;
@@ -155,6 +164,14 @@ public class StudentProfileController {
         if (!errors.isEmpty()) return errors.toResponse();
 
         changes.forEach(PreparedChange::run);
+        // Batch 16: ang pagbabago ng Course code ng student mismo ay nasa Account history (luma at bago lang)
+        for (PreparedChange c : changes) {
+            if ("Course code".equals(c.label())) {
+                String detail = (c.oldValue().isEmpty() ? "—" : c.oldValue()) + " → " + c.newValue();
+                accountEvents.byStudent(s, com.iodev.practicum.model.StudentAccountEvent.COURSE_CODE_CHANGED,
+                        detail.length() > 300 ? detail.substring(0, 300) : detail, null);
+            }
+        }
         if (!identity.isEmpty() && s.getCoordinator() != null) {
             String who = (s.getFirstname() + " " + s.getLastname()).trim();
             coordinatorNotifier.quietToCoordinator(s.getCoordinator().getId(), "profile_update",
@@ -175,6 +192,19 @@ public class StudentProfileController {
         try {
             return ResponseEntity.accepted().body(new EmailChangeSent(
                     emailChanges.request(s, body.email(), body.password())));
+        } catch (ActionException e) {
+            return e.toResponse();
+        }
+    }
+
+    /** Batch 16: link sa kasalukuyang email para makumpirma (para magamit ang Forgot password) */
+    @PostMapping("/profile/email/confirm")
+    @Transactional
+    public ResponseEntity<?> requestEmailConfirm(Authentication authentication) {
+        Student s = current(authentication);
+        if (s == null) return ResponseEntity.status(403).body("Student account not found.");
+        try {
+            return ResponseEntity.accepted().body(new EmailChangeSent(emailChanges.requestConfirm(s)));
         } catch (ActionException e) {
             return e.toResponse();
         }
@@ -202,7 +232,13 @@ public class StudentProfileController {
         if (r == null) return ResponseEntity.badRequest().body("Fill in the form.");
 
         FieldErrors errors = new FieldErrors();
-        String contact = required(errors, "contact", "Contact number", () -> studentProfiles.validContact(r.contact()));
+        // Batch 16: opsyonal na ang contact number; puwedeng higit sa isa
+        List<String> contacts = List.of();
+        try {
+            contacts = ContactNumbers.clean(ContactNumbers.split(r.contact()), ContactNumbers.MAX);
+        } catch (ActionException e) {
+            errors.add("contact", e.getMessage());
+        }
         String birthday = required(errors, "birthday", "Birthday", () -> studentProfiles.validBirthday(r.birthday()));
         String address = required(errors, "address", "Address", () -> studentProfiles.validAddress(r.address()));
         String parent = required(errors, "parent", "Parent's name", () -> studentProfiles.validShortText(r.parent(), "Parent's name"));
@@ -214,7 +250,7 @@ public class StudentProfileController {
         }
         if (!errors.isEmpty()) return errors.toResponse();
 
-        s.setContact(contact);
+        if (!contacts.isEmpty()) ContactNumbers.apply(s, contacts);
         s.setBirthday(birthday);
         s.setAddress(address);
         s.setParent(parent);

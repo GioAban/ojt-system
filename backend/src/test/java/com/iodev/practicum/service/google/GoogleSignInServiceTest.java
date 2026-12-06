@@ -64,6 +64,8 @@ class GoogleSignInServiceTest {
         s.setIsArchived(false);
         s.setMustChangePassword(false);
         s.setPassword(encoder.encode("my-own-password"));
+        // Batch 16: napatunayan ang email (kailangan para iugnay ang Google ayon sa email)
+        s.setEmailVerifiedAt(java.time.LocalDateTime.now().minusDays(1));
         all.add(s);
         return s;
     }
@@ -100,16 +102,23 @@ class GoogleSignInServiceTest {
     }
 
     @Test
-    void temporaryPasswordStopsWorkingOnFirstGoogleSignIn() {
+    void temporaryPasswordMustFinishSetupBeforeGoogle() {
+        // Batch 16: ang may pansamantalang password ay dadaan muna sa setup (walang pag-link, walang pagbabago)
         Student s = student(1, "juan@gmail.com", null);
         s.setPassword(encoder.encode("Temp1234"));
-        s.setTemporaryPassword("Temp1234");
         s.setMustChangePassword(true);
-        service.signIn(id("sub-9", "juan@gmail.com"));
-        assertFalse(encoder.matches("Temp1234", s.getPassword()));
-        assertNull(s.getTemporaryPassword());
-        assertFalse(s.getMustChangePassword());
-        assertFalse(s.isPasswordLogin());
+        GoogleAuthException e = fails(403, GoogleAuthException.BLOCKED, id("sub-9", "juan@gmail.com"));
+        assertEquals(GoogleSignInService.SETUP_FIRST, e.getMessage());
+        assertNull(s.getGoogleSub());
+        assertTrue(encoder.matches("Temp1234", s.getPassword()));
+    }
+
+    @Test
+    void unconfirmedEmailIsNeverLinked() {
+        Student s = student(1, "juan@gmail.com", null);
+        s.setEmailVerifiedAt(null);
+        fails(404, GoogleAuthException.NO_ACCOUNT, id("sub-9", "juan@gmail.com"));
+        assertNull(s.getGoogleSub());
     }
 
     @Test

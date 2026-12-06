@@ -2,6 +2,7 @@ package com.iodev.practicum.service;
 
 import com.iodev.practicum.model.Student;
 import com.iodev.practicum.repository.StudentManagementRepository;
+import com.iodev.practicum.util.ContactNumbers;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -20,6 +21,10 @@ import java.util.regex.Pattern;
 public class StudentProfileService {
 
     private static final Pattern NUMBER = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9\\-/]{2,49}$");
+    /** Batch 16 */
+    public static final int CODE_MAX = 50;
+    private static final Pattern COURSE = Pattern.compile("^[A-Za-z0-9/\\- ]+$");
+    private static final Pattern SUBJECT = Pattern.compile("^[A-Za-z0-9/\\-,& ]+$");
     private static final Pattern EMAIL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
 
     @Autowired private StudentManagementRepository repository;
@@ -102,11 +107,29 @@ public class StudentProfileService {
         return d.toString();
     }
 
-    public String validCourse(String raw) {
+    /**
+     * Course code (hal. BSIT): letra, numero, -, / at espasyo; hanggang 50; malalaking titik. Para lang sa bago o
+     * binagong halaga: ang dati nang nakasulat ay hindi kailanman binabago.
+     */
+    public static String validCourse(String raw) {
         String v = clean(raw);
         if (v.isEmpty()) return null;
-        if (v.length() > 50) throw ActionException.bad("Course is too long (max 50 characters).");
-        return v;
+        if (v.length() > CODE_MAX) throw ActionException.bad("Course code is too long (max 50 characters).");
+        if (!COURSE.matcher(v).matches()) {
+            throw ActionException.bad("Course code can only have letters, numbers, -, / and spaces.");
+        }
+        return v.toUpperCase();
+    }
+
+    /** Subject code ng OJT class (hal. C223-C224 o "C223, C224"): letra, numero, -, /, comma, & at espasyo; hanggang 50 */
+    public static String validSubjectCode(String raw) {
+        String v = clean(raw);
+        if (v.isEmpty()) return null;
+        if (v.length() > CODE_MAX) throw ActionException.bad("Subject code is too long (max 50 characters).");
+        if (!SUBJECT.matcher(v).matches()) {
+            throw ActionException.bad("Subject code can only have letters, numbers, -, /, commas, & and spaces.");
+        }
+        return v.toUpperCase();
     }
 
     public String validShortText(String raw, String label) {
@@ -153,8 +176,10 @@ public class StudentProfileService {
             case "middleInitial" -> "Middle initial";
             case "gender" -> "Gender";
             case "year" -> "Year";
-            case "course" -> "Section / Subject code";
+            case "course" -> "Course code";
+            case "ojtSubjectCode" -> "Subject code";
             case "contact" -> "Contact number";
+            case "contacts" -> "Contact numbers";
             case "email" -> "Email";
             case "birthday" -> "Birthday";
             case "address" -> "Address";
@@ -174,7 +199,9 @@ public class StudentProfileService {
             case "gender" -> s.getGender();
             case "year" -> s.getYear();
             case "course" -> s.getSubjectCode();
+            case "ojtSubjectCode" -> s.getOjtSubjectCode();
             case "contact" -> s.getContact();
+            case "contacts" -> ContactNumbers.joined(s);
             case "email" -> s.getEmail();
             case "birthday" -> s.getBirthday();
             case "address" -> s.getAddress();
@@ -214,19 +241,33 @@ public class StudentProfileService {
                 if (next == null) throw ActionException.bad("Course is required.");
                 set = s::setSubjectCode;
             }
+            case "ojtSubjectCode" -> { next = validSubjectCode(raw); set = s::setOjtSubjectCode; }
             case "contact" -> { next = validContact(raw); set = s::setContact; }
+            case "contacts" -> {
+                // Batch 16: lahat ng numero sa isang teksto, hinihiwalay ng /, comma o ; (ang una ang pangunahin)
+                List<String> cleaned = ContactNumbers.clean(ContactNumbers.split(raw), ContactNumbers.MAX);
+                next = cleaned.isEmpty() ? null : String.join(ContactNumbers.SEPARATOR, cleaned);
+                set = v -> ContactNumbers.apply(s, cleaned);
+            }
             case "email" -> {
                 // Batch 14: ang Not registered ay puwedeng may email (opsyonal, walang ipinapadala); blangko = alisin
                 if (!hasAccount(s) && clean(raw).isEmpty()) {
                     next = null;
-                    set = s::setEmail;
+                    set = v -> {
+                        s.setEmail(v);
+                        s.setEmailVerifiedAt(null);
+                    };
                     break;
                 }
                 next = validEmail(raw);
                 if (accountEmails.inUse(next, AccountEmailService.Exclude.student(id))) {
                     throw ActionException.conflict(AccountEmailService.IN_USE);
                 }
-                set = s::setEmail;
+                // Batch 16: ang email na itinype ng coordinator ay hindi pa napapatunayang sa student
+                set = v -> {
+                    s.setEmail(v);
+                    s.setEmailVerifiedAt(null);
+                };
             }
             case "birthday" -> { next = sensitive(s, raw, validBirthday(raw)); set = s::setBirthday; }
             case "address" -> { next = sensitive(s, raw, validAddress(raw)); set = s::setAddress; }

@@ -6,7 +6,6 @@ import com.iodev.practicum.model.Student;
 import com.iodev.practicum.model.User;
 import com.iodev.practicum.repository.CoordinatorRepository;
 import com.iodev.practicum.repository.StudentRegistrationRepository;
-import com.iodev.practicum.repository.StudentRepository;
 import com.iodev.practicum.repository.UserRepository;
 import com.iodev.practicum.security.JwtUtil;
 import com.iodev.practicum.security.LoginIdentifierResolver;
@@ -41,25 +40,25 @@ class StudentLoginRateLimitTest {
         encoder = mock(PasswordEncoder.class);
         when(encoder.matches(anyString(), anyString())).thenAnswer(inv -> inv.getArgument(0).equals(inv.getArgument(1)));
 
-        StudentRepository students = mock(StudentRepository.class);
-        when(students.findByEmail(anyString())).thenAnswer(inv -> {
+        StudentRegistrationRepository registrations = mock(StudentRegistrationRepository.class);
+        when(registrations.findForLogin(anyString())).thenReturn(List.of());
+        LoginIdentifierResolver resolver = mock(LoginIdentifierResolver.class);
+        when(resolver.resolveEmail(anyString())).thenAnswer(inv -> inv.getArgument(0));
+        // Bawat email ay isang Registered na student na "right-password" ang password
+        when(resolver.studentCandidates(anyString())).thenAnswer(inv -> {
             Student s = new Student();
             s.setEmail(inv.getArgument(0));
             s.setPassword("right-password");
             s.setFirstname("Juan");
             s.setLastname("Cruz");
             s.setIsArchived(false);
-            return Optional.of(s);
+            s.setAccountState(Student.REGISTERED);
+            return List.of(s);
         });
-        StudentRegistrationRepository registrations = mock(StudentRegistrationRepository.class);
-        when(registrations.findForLogin(anyString())).thenReturn(List.of());
-        LoginIdentifierResolver resolver = mock(LoginIdentifierResolver.class);
-        when(resolver.resolveEmail(anyString())).thenAnswer(inv -> inv.getArgument(0));
         JwtUtil jwt = mock(JwtUtil.class);
         when(jwt.generateToken(anyString())).thenReturn("jwt");
 
         controller = new StudentAuthController();
-        ReflectionTestUtils.setField(controller, "studentRepository", students);
         ReflectionTestUtils.setField(controller, "registrations", registrations);
         ReflectionTestUtils.setField(controller, "loginIdentifierResolver", resolver);
         ReflectionTestUtils.setField(controller, "passwordEncoder", encoder);

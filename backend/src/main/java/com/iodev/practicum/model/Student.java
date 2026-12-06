@@ -41,6 +41,10 @@ public class Student {
     @JoinColumn(name = "semester_id", nullable = false)
     private Semester semester;
 
+    /**
+     * Course code ng student (hal. BSIT). Luma na ang pangalan ng column: ang subject_code ay ang Course code,
+     * at ang Subject code ng OJT class ay nasa ojt_subject_code.
+     */
     @Column(name = "subject_code", nullable = false)
     private String subjectCode;
 
@@ -231,6 +235,52 @@ public class Student {
     @Column(name = "record_attested_at")
     private java.time.LocalDateTime recordAttestedAt;
 
+    // ---- Batch 16: import, pansamantalang password, setup, disable, subject code, mga contact number ----
+
+    /** Na-import ng coordinator (may default password) at hindi pa nakakapag-setup; setup lang ang mabubuksan */
+    public static final String IMPORTED = "IMPORTED";
+    public static final String SOURCE_IMPORT = "IMPORT";
+
+    /** Subject code ng OJT class (hal. C223-C224); hiwalay sa Course code (subject_code). Blangko sa mga dati nang student. */
+    @Column(name = "ojt_subject_code", length = 50)
+    private String ojtSubjectCode;
+
+    /**
+     * Iba pang contact number bukod sa contact (ang pangunahin), isa bawat linya, ayon sa pagkakasunod.
+     * Hanggang 4 dito (5 lahat). Tingnan ang ContactNumbers.
+     */
+    @Column(name = "other_contacts", length = 1100)
+    private String otherContacts;
+
+    /** Hanggang kailan gagana ang pansamantalang (default) password; null = walang hangganan (luma) */
+    @Column(name = "default_password_expires_at")
+    private java.time.LocalDateTime defaultPasswordExpiresAt;
+
+    /** Kailan tinapos ng student ang unang setup (sariling password, email, privacy) */
+    @Column(name = "setup_completed_at")
+    private java.time.LocalDateTime setupCompletedAt;
+
+    /** Aling import ang gumawa ng row na ito (UUID ng client); null = hindi galing sa import */
+    @Column(name = "record_import_id", length = 36)
+    private String recordImportId;
+
+    /** Hindi makaka-login habang naka-disable; nananatili ang lahat ng datos at nakikita pa sa listahan */
+    @Column(name = "disabled_at")
+    private java.time.LocalDateTime disabledAt;
+
+    @Column(name = "disabled_by")
+    private Long disabledBy;
+
+    @Column(name = "disabled_reason", length = 300)
+    private String disabledReason;
+
+    /**
+     * Kailan napatunayang sa student ang email (link na binuksan niya, o Google). null = hindi pa (hal. itinype ng
+     * coordinator o sa setup). Kailangan ito ng Forgot password at ng pag-link ng Google ayon sa email.
+     */
+    @Column(name = "email_verified_at")
+    private java.time.LocalDateTime emailVerifiedAt;
+
     @org.hibernate.annotations.CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private Timestamp createdAt;
@@ -405,11 +455,49 @@ public class Student {
     public String getAccountState() { return accountState; }
     public void setAccountState(String accountState) { this.accountState = accountState; }
 
-    /** Ang epektibong state: ang naka-save, o (kung wala pa) ang dating tuntunin na may email = may account */
+    /**
+     * Ang epektibong state: ang naka-save kapag kilala (NOT_REGISTERED, REGISTERED, IMPORTED), o (kung wala pa) ang
+     * dating tuntunin na may email = may account. Batch 16: ang IMPORTED ay HINDI kailanman Registered kahit may email.
+     */
     public String effectiveAccountState() {
-        if (REGISTERED.equals(accountState) || NOT_REGISTERED.equals(accountState)) return accountState;
+        if (REGISTERED.equals(accountState) || NOT_REGISTERED.equals(accountState) || IMPORTED.equals(accountState)) {
+            return accountState;
+        }
+        if (accountState != null && !accountState.isBlank()) return NOT_REGISTERED; // hindi kilala: walang login
         return email != null && !email.isBlank() ? REGISTERED : NOT_REGISTERED;
     }
+
+    /** Pansamantalang password pa ang gamit (na-import, o ni-reset/ginawa ng coordinator): setup lang ang bukas */
+    public boolean hasTemporaryPassword() {
+        String state = effectiveAccountState();
+        return IMPORTED.equals(state) || (REGISTERED.equals(state) && Boolean.TRUE.equals(mustChangePassword));
+    }
+
+    /** Lampas na sa petsa ang pansamantalang password (null na petsa = walang hangganan) */
+    public boolean temporaryPasswordExpired(java.time.LocalDateTime now) {
+        return defaultPasswordExpiresAt != null && now.isAfter(defaultPasswordExpiresAt);
+    }
+
+    public boolean isDisabled() { return disabledAt != null; }
+
+    public String getOjtSubjectCode() { return ojtSubjectCode; }
+    public void setOjtSubjectCode(String ojtSubjectCode) { this.ojtSubjectCode = ojtSubjectCode; }
+    public String getOtherContacts() { return otherContacts; }
+    public void setOtherContacts(String otherContacts) { this.otherContacts = otherContacts; }
+    public java.time.LocalDateTime getDefaultPasswordExpiresAt() { return defaultPasswordExpiresAt; }
+    public void setDefaultPasswordExpiresAt(java.time.LocalDateTime v) { this.defaultPasswordExpiresAt = v; }
+    public java.time.LocalDateTime getSetupCompletedAt() { return setupCompletedAt; }
+    public void setSetupCompletedAt(java.time.LocalDateTime v) { this.setupCompletedAt = v; }
+    public String getRecordImportId() { return recordImportId; }
+    public void setRecordImportId(String v) { this.recordImportId = v; }
+    public java.time.LocalDateTime getDisabledAt() { return disabledAt; }
+    public void setDisabledAt(java.time.LocalDateTime v) { this.disabledAt = v; }
+    public Long getDisabledBy() { return disabledBy; }
+    public void setDisabledBy(Long v) { this.disabledBy = v; }
+    public String getDisabledReason() { return disabledReason; }
+    public void setDisabledReason(String v) { this.disabledReason = v; }
+    public java.time.LocalDateTime getEmailVerifiedAt() { return emailVerifiedAt; }
+    public void setEmailVerifiedAt(java.time.LocalDateTime v) { this.emailVerifiedAt = v; }
 
     /** May account at puwedeng mag-login (kung hindi naka-archive) */
     public boolean isRegistered() { return REGISTERED.equals(effectiveAccountState()); }

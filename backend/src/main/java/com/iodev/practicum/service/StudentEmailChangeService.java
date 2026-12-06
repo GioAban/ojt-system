@@ -86,6 +86,25 @@ public class StudentEmailChangeService {
         return email;
     }
 
+    /**
+     * Batch 16: kinukumpirma ang KASALUKUYANG email (hindi pa napapatunayan, hal. itinype sa setup o ng coordinator).
+     * Parehong link at /confirm-email page ng pagpapalit; kapag binuksan, napapatunayang sa student ang email at
+     * magagamit na ang Forgot password. Hindi kailangan ng password: walang nagbabago hangga't hindi binubuksan.
+     */
+    @Transactional
+    public String requestConfirm(Student s) {
+        String email = s.getEmail() == null ? "" : AccountEmailService.normalize(s.getEmail());
+        if (email.isEmpty()) throw ActionException.bad("Add your email first.");
+        if (s.getEmailVerifiedAt() != null) throw ActionException.conflict("Your email is already confirmed.");
+        if (!tokens.mayIssue(EmailToken.CHANGE_EMAIL, EmailToken.STUDENT, s.getId(), email)) {
+            throw new ActionException(429, "We just sent a link. Please wait a minute, or try again tomorrow.");
+        }
+        String raw = tokens.issue(EmailToken.CHANGE_EMAIL, EmailToken.STUDENT, s.getId(), email, LINK_VALID_FOR);
+        mail.send(email, MailTemplates.confirmNewEmail(RegistrationService.collegeOf(s.getCoordinator()),
+                s.getFirstname(), mail.webUrl("/confirm-email?token=" + raw)));
+        return email;
+    }
+
     @Transactional
     public void cancel(Student s) {
         tokens.closeAll(EmailToken.STUDENT, s.getId(), EmailToken.CHANGE_EMAIL);
@@ -115,11 +134,24 @@ public class StudentEmailChangeService {
         }
 
         String old = s.getEmail();
+        LocalDateTime confirmedAt = LocalDateTime.now();
+        // Batch 16: parehong email (pagkumpirma lang): napatunayan na, walang ibang nagbabago
+        if (old != null && AccountEmailService.normalize(old).equals(next)) {
+            s.setEmailVerifiedAt(confirmedAt);
+            studentRepository.save(s);
+            tokens.markUsed(t);
+            tokens.closeAll(EmailToken.STUDENT, s.getId(), EmailToken.CHANGE_EMAIL);
+            log.info("Student {} confirmed their email", s.getId());
+            return new Confirmed("confirmed", next);
+        }
+        boolean oldConfirmed = s.getEmailVerifiedAt() != null;
         // Lahat ng account ng student na may lumang email (iba't ibang semester) ay sabay na pinapalitan
         List<Student> sameAccount = old == null ? List.of(s) : studentManagementRepository.findByEmail(old);
         LocalDateTime now = LocalDateTime.now();
         for (Student x : sameAccount.isEmpty() ? List.of(s) : sameAccount) {
             x.setEmail(next);
+            // Binuksan ng student ang link sa bagong address: napatunayang kanya ito
+            x.setEmailVerifiedAt(confirmedAt);
             // Kailangang mag-log in ulit gamit ang bagong email (hindi na tatanggapin ang lumang login)
             x.setPasswordChangedAt(now);
             studentRepository.save(x);
@@ -127,7 +159,8 @@ public class StudentEmailChangeService {
         tokens.markUsed(t);
         tokens.closeAll(EmailToken.STUDENT, s.getId(), EmailToken.CHANGE_EMAIL);
 
-        if (old != null && !old.isBlank()) {
+        // Batch 16: abiso sa lumang address kapag napatunayan iyon (hindi kailanman sa hindi napatunayang email)
+        if (old != null && !old.isBlank() && oldConfirmed) {
             mail.send(old, MailTemplates.emailChanged(RegistrationService.collegeOf(s.getCoordinator()),
                     s.getFirstname(), MailService.mask(next), "your coordinator"));
         }

@@ -31,6 +31,46 @@ public class JwtUtil {
                 .compact();
     }
 
+    /** Batch 16: claim ng uri ng token; "setup" = para lang sa unang setup ng student, hindi session */
+    public static final String TYPE_CLAIM = "typ";
+    public static final String SETUP = "setup";
+    private static final String SETUP_SUBJECT = "setup:";
+
+    /** Token na gumagana lang sa /api/auth/student/setup (hindi kailanman session) */
+    public String generateSetupToken(Long studentId, long validForMs) {
+        return Jwts.builder()
+                .subject(SETUP_SUBJECT + studentId)
+                .claim(TYPE_CLAIM, SETUP)
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + validForMs))
+                .signWith(getSigningKey())
+                .compact();
+    }
+
+    /** Setup token ba ito (pirmado at hindi pa expired)? false sa anumang mali */
+    public boolean isSetupToken(String token) {
+        try {
+            return SETUP.equals(extractClaim(token, c -> c.get(TYPE_CLAIM, String.class)));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** Student id at oras ng paggawa ng setup token; null kapag hindi setup token, mali, o expired */
+    public SetupClaims parseSetupToken(String token) {
+        try {
+            var claims = Jwts.parser().verifyWith(getSigningKey()).build().parseSignedClaims(token).getPayload();
+            if (!SETUP.equals(claims.get(TYPE_CLAIM, String.class))) return null;
+            String sub = claims.getSubject();
+            if (sub == null || !sub.startsWith(SETUP_SUBJECT)) return null;
+            return new SetupClaims(Long.valueOf(sub.substring(SETUP_SUBJECT.length())), claims.getIssuedAt());
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    public record SetupClaims(Long studentId, Date issuedAt) {}
+
     public String extractEmail(String token) {
         return extractClaim(token, claims -> claims.getSubject());
     }

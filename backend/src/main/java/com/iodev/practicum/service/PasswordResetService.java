@@ -132,6 +132,9 @@ public class PasswordResetService {
                 .findFirst().orElse(null);
         // Batch 14: hindi kailanman mabubuksan ng reset ang Not registered (datos lang): walang token, parehong sagot
         if (s == null || s.getEmail() == null || s.getEmail().isBlank() || !s.isRegistered()) return null;
+        // Batch 16: sa napatunayang email lang (ang itinype ng coordinator o sa setup ay maaaring mali o sa iba);
+        // ang may pansamantalang password o naka-disable ay coordinator ang nagre-reset
+        if (s.getEmailVerifiedAt() == null || s.hasTemporaryPassword() || s.isDisabled()) return null;
         return new Account(EmailToken.STUDENT, s.getId(), s.getEmail(), s.getFirstname(),
                 RegistrationService.collegeOf(s.getCoordinator()));
     }
@@ -140,7 +143,8 @@ public class PasswordResetService {
     private Object load(EmailToken t) {
         if (EmailToken.STUDENT.equals(t.getSubjectType())) {
             Student s = students.findById(t.getSubjectId()).orElse(null);
-            return s == null || Boolean.TRUE.equals(s.getIsArchived()) || !s.isRegistered() ? null : s;
+            return s == null || Boolean.TRUE.equals(s.getIsArchived()) || !s.isRegistered() || s.isDisabled()
+                    || s.getEmailVerifiedAt() == null ? null : s;
         }
         if (EmailToken.USER.equals(t.getSubjectType())) {
             User u = users.findById(t.getSubjectId()).orElse(null);

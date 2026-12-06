@@ -38,7 +38,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
             token = authHeader.substring(7);
             try {
-                email = jwtUtil.extractEmail(token);
+                // Batch 16: ang setup token ay hindi kailanman session (setup endpoints lang ang tumatanggap nito)
+                email = jwtUtil.isSetupToken(token) ? null : jwtUtil.extractEmail(token);
             } catch (io.jsonwebtoken.ExpiredJwtException e) {
                 // Pareho pa rin ang sagot (hindi naka-login), pero alam ng app na nag-expire lang ang token
                 // para itabi ang ginagawa offline at hilinging mag-login ulit

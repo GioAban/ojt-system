@@ -52,6 +52,16 @@ public interface StudentManagementRepository extends JpaRepository<Student, Long
             + "order by s.semester.id desc")
     List<Student> findLoginCandidates(@Param("number") String number);
 
+    /**
+     * Batch 16: mga student na puwedeng mag-sign in gamit ang Student ID na ito (may account o na-import), kasama ang
+     * naka-archive at naka-disable (para sa tamang mensahe kapag tama ang password). Pinakabagong semester ang una.
+     */
+    @Query("select s from Student s where lower(s.studentNumber) = lower(:number) "
+            + "and (s.accountState in ('REGISTERED', 'IMPORTED') "
+            + "or (s.accountState is null and s.email is not null and s.email <> '')) "
+            + "order by s.semester.id desc")
+    List<Student> findSignInCandidates(@Param("number") String number);
+
     @Query("select s from Student s where lower(s.studentNumber) = lower(:number) "
             + "and s.semester.id = :semesterId and s.coordinator.id = :coordinatorId")
     List<Student> findByNumber(@Param("number") String number,

@@ -25,4 +25,20 @@ public class LoginIdentifierResolver {
         List<Student> found = students.findLoginCandidates(value);
         return found.isEmpty() ? value : found.get(0).getEmail();
     }
+
+    /**
+     * Batch 16: ang mga student na susubukan sa student sign-in. May "@" = ayon sa email; wala = ayon sa Student ID
+     * (hanggang 5, pinakabagong semester muna, para hindi mabagal ang BCrypt). Kasama ang na-import na wala pang
+     * account at ang naka-archive/disable (sinasabi lang ang dahilan kapag tama ang password).
+     */
+    public List<Student> studentCandidates(String identifier) {
+        if (identifier == null) return List.of();
+        String value = identifier.trim();
+        if (value.isEmpty()) return List.of();
+        List<Student> found = value.contains("@") ? students.findByEmail(value) : students.findSignInCandidates(value);
+        return found.stream()
+                .filter(s -> s.isRegistered() || Student.IMPORTED.equals(s.effectiveAccountState()))
+                .limit(5)
+                .toList();
+    }
 }

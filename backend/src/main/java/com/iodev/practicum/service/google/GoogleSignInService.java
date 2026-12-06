@@ -61,7 +61,9 @@ public class GoogleSignInService {
     public Student signIn(GoogleIdentity id) {
         Student s = students.findByGoogleSub(id.sub()).orElse(null);
         // Batch 14: ang Not registered ay hindi makaka-login (kahit may naiwang Google link)
-        if (s != null && !s.isRegistered()) s = null;
+        if (s != null && !s.isRegistered() && !Student.IMPORTED.equals(s.effectiveAccountState())) {
+            s = null;
+        }
         if (s != null) {
             checkActive(s);
             return s;
@@ -69,14 +71,22 @@ public class GoogleSignInService {
 
         // Batch 14: ang may account lang ang iniuugnay ayon sa email; ang Not registered na may parehong email ay
         // dadaan sa registration at sa pag-link (hindi ito ina-activate dito, at hindi sinasabing may record)
-        List<Student> byEmail = students.findByEmail(id.email()).stream().filter(Student::isRegistered).toList();
+        // Batch 16: ayon sa email LAMANG kapag napatunayang sa student ang email (hindi itinype lang ng coordinator o
+        // sa setup); kung hindi, puwedeng makapasok ang may-ari ng maling email na itinype
+        List<Student> byEmail = students.findByEmail(id.email()).stream()
+                .filter(x -> x.isRegistered() || Student.IMPORTED.equals(x.effectiveAccountState()))
+                .toList();
         if (!byEmail.isEmpty()) {
             Student match = byEmail.get(0);
+            checkActive(match);
+            if (match.getEmailVerifiedAt() == null) {
+                log.info("Google sign-in rejected: email not confirmed");
+                throw new GoogleAuthException(404, GoogleAuthException.NO_ACCOUNT, NO_ACCOUNT_MESSAGE);
+            }
             if (match.getGoogleSub() != null && !match.getGoogleSub().isBlank()) {
                 log.info("Google sign-in rejected: other Google account linked");
                 throw new GoogleAuthException(409, GoogleAuthException.MISMATCH, MISMATCH_MESSAGE);
             }
-            checkActive(match);
             link(match, id.sub());
             return match;
         }
@@ -90,8 +100,20 @@ public class GoogleSignInService {
         throw new GoogleAuthException(404, GoogleAuthException.NO_ACCOUNT, NO_ACCOUNT_MESSAGE);
     }
 
+    public static final String SETUP_FIRST = "Sign in with your Student ID and temporary password first.";
+
     private static void checkActive(Student s) {
-        if (!Boolean.TRUE.equals(s.getIsArchived())) return;
+        if (!Boolean.TRUE.equals(s.getIsArchived())) {
+            // Batch 16: naka-disable, o pansamantalang password pa (kailangan munang tapusin ang setup)
+            if (s.isDisabled()) {
+                throw new GoogleAuthException(403, GoogleAuthException.BLOCKED,
+                        com.iodev.practicum.controller.StudentAuthController.DISABLED);
+            }
+            if (s.hasTemporaryPassword()) {
+                throw new GoogleAuthException(403, GoogleAuthException.BLOCKED, SETUP_FIRST);
+            }
+            return;
+        }
         if (s.getAccessRevokedAt() != null) {
             String reason = s.getAccessRevokeReason() == null ? "" : " Reason: " + s.getAccessRevokeReason();
             throw new GoogleAuthException(403, GoogleAuthException.BLOCKED,

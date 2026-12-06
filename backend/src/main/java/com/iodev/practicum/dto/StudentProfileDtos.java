@@ -15,7 +15,9 @@ public final class StudentProfileDtos {
             boolean mustChangePassword, boolean privacyAcknowledged,
             boolean profileRequired, ProfileDetails details,
             /* Batch 11: naghihintay na bagong email (hindi pa nakukumpirma), at kung puwedeng magpalit */
-            String pendingEmail, boolean emailChangeAllowed) {}
+            String pendingEmail, boolean emailChangeAllowed,
+            /* Batch 16: napatunayan na ba ang email (kailangan ng Forgot password) */
+            boolean emailConfirmed) {}
 
     /** PATCH /student/profile: ang mga field na puwedeng baguhin ng student (null = hindi babaguhin) */
     public record ProfileUpdate(String firstname, String lastname, String middleInitial, String gender,
@@ -28,10 +30,21 @@ public final class StudentProfileDtos {
 
     public record EmailConfirmRequest(String token) {}
 
-    /** Mga detalye para sa "Complete your profile" (ang unang 5 ay read-only doon) */
+    /**
+     * Mga detalye para sa "Complete your profile" at Profile. course = Course code.
+     * Batch 16: ojtSubjectCode = Subject code (itinatakda ng coordinator; read-only sa student);
+     * contacts = lahat ng contact number, ang pangunahin (contact) muna.
+     */
     public record ProfileDetails(
             String middleInitial, String gender, String year, String course,
-            String contact, String birthday, String address, String parent, String guardian) {}
+            String contact, String birthday, String address, String parent, String guardian, String ojtSubjectCode,
+            List<String> contacts) {
+        public ProfileDetails(String middleInitial, String gender, String year, String course, String contact,
+                              String birthday, String address, String parent, String guardian) {
+            this(middleInitial, gender, year, course, contact, birthday, address, parent, guardian, null,
+                    contact == null || contact.isBlank() ? List.of() : List.of(contact.trim()));
+        }
+    }
 
     public record CompanyDepartment(Long id, String name, int slots, int filled) {}
 
