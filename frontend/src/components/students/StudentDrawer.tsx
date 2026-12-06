@@ -5,20 +5,20 @@ import { StudentCompliance } from "@/components/students/StudentCompliance";
 import api from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { notify } from "@/lib/notify";
-import { GENDERS, YEARS, defaultPassword, fullName, required, validNumber, validOptionalPhone } from "@/lib/students";
+import { GENDERS, YEARS, courseCodeError, fullName, required, subjectCodeError, validNumber } from "@/lib/students";
+import { contactsOf } from "@/lib/contactNumbers";
+import { ContactNumbersCell } from "@/components/students/ContactNumbersCell";
+import { courseLine } from "@/lib/courseLine";
 import { cn } from "@/lib/utils";
 import { EditableCell } from "@/components/tracking/EditableCell";
 import { SelectCell } from "@/components/students/SelectCell";
-import type { ApprovalResult, StudentDetail, StudentRow } from "@/types/students";
-import { AccountStateBadge } from "@/components/students/AccountStateBadge";
-import { accountStateOf } from "@/lib/accountState";
+import type { StudentDetail, StudentRow } from "@/types/students";
 import { RecordSource } from "@/components/students/RecordSource";
-import { CredentialsCard } from "@/components/students/CredentialsCard";
+import { AccountPanel } from "@/components/students/AccountPanel";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ConfirmedEmailCell } from "./ConfirmedEmailCell";
 import { StudentSkillsEditor } from "@/components/skills/StudentSkillsEditor";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -44,8 +44,10 @@ const LABELS: Record<string, string> = {
   middleInitial: "Middle initial",
   gender: "Gender",
   year: "Year",
-  course: "Course",
+  course: "Course code",
+  ojtSubjectCode: "Subject code",
   contact: "Contact",
+  contacts: "Contact numbers",
   email: "Email",
   birthday: "Birthday",
   parent: "Parent",
@@ -71,15 +73,9 @@ export function StudentDrawer({ studentId, onClose, onRowChange }: Props) {
   const [passwordError, setPasswordError] = useState("");
   const [saving, setSaving] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
-  const [createEmail, setCreateEmail] = useState("");
-  const [createError, setCreateError] = useState("");
-  const [credentials, setCredentials] = useState<ApprovalResult | null>(null);
 
   useEffect(() => {
     if (studentId === null) return;
-    setCredentials(null);
-    setCreateEmail("");
-    setCreateError("");
     setPassword("");
     let cancelled = false;
     api
@@ -155,46 +151,6 @@ export function StudentDrawer({ studentId, onClose, onRowChange }: Props) {
     notify.success(`${LABELS[field] ?? "Field"} updated.`);
   }
 
-  function applyRowChange(email: string) {
-    if (!detail) return;
-    const row: StudentRow = { ...detail.student, email, registered: true, accountState: "REGISTERED" };
-    setDetail({ ...detail, student: row });
-    onRowChange?.(row);
-  }
-
-  async function createAccount() {
-    if (studentId === null) return;
-    setSaving(true);
-    setCreateError("");
-    try {
-      const res = await api.post<ApprovalResult>(`/coordinator/student-management/${studentId}/create-account`, {
-        email: createEmail.trim() || detail?.student.email || "",
-      });
-      setCredentials(res.data);
-      setCreateEmail("");
-      applyRowChange(res.data.email);
-      notify.success("Account created.");
-    } catch (err) {
-      setCreateError(getErrorMessage(err, "Couldn't create the account."));
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function resetPassword() {
-    if (studentId === null) return;
-    setSaving(true);
-    try {
-      const res = await api.post<ApprovalResult>(`/coordinator/student-management/${studentId}/reset-password`);
-      setCredentials(res.data);
-      notify.success("Password reset to the default.");
-    } catch (err) {
-      notify.error(getErrorMessage(err, "Couldn't reset the password."));
-    } finally {
-      setSaving(false);
-    }
-  }
-
   async function resetAccount() {
     if (studentId === null) return;
     setSaving(true);
@@ -203,8 +159,7 @@ export function StudentDrawer({ studentId, onClose, onRowChange }: Props) {
       setDetail((cur) => (cur ? { ...cur, student: res.data } : cur));
       onRowChange?.(res.data);
       setConfirmReset(false);
-      setCredentials(null);
-      notify.success("Account reset. The student can request an account again with the enrollment link.");
+      notify.success("Account reset. The student is Not registered now. Use Give login when they need to sign in.");
     } catch (err) {
       notify.error(getErrorMessage(err, "Couldn't reset the account."));
     } finally {
@@ -218,7 +173,7 @@ export function StudentDrawer({ studentId, onClose, onRowChange }: Props) {
         <SheetHeader>
           <SheetTitle>{d ? fullName(d.student) : "Student"}</SheetTitle>
           <SheetDescription>
-            {d ? `${d.student.studentNumber} · ${d.student.subjectCode}` : "Student profile"}
+            {d ? [d.student.studentNumber, courseLine(d.student)].filter(Boolean).join(" · ") : "Student profile"}
           </SheetDescription>
         </SheetHeader>
 
@@ -260,8 +215,12 @@ export function StudentDrawer({ studentId, onClose, onRowChange }: Props) {
                 <EditItem label="Student ID">
                   <EditableCell value={d.student.studentNumber} label="Student ID" maxLength={50} validate={(v) => validNumber(v)} onSave={(v) => saveField("studentNumber", v)} />
                 </EditItem>
-                <EditItem label="Course">
-                  <EditableCell value={d.student.subjectCode} label="Course" maxLength={50} validate={required("Course")} onSave={(v) => saveField("course", v)} />
+                <EditItem label="Course code">
+                  <EditableCell value={d.student.subjectCode} label="Course code" maxLength={50} validate={(v) => required("Course code")(v) ?? courseCodeError(v)} onSave={(v) => saveField("course", v)} />
+                </EditItem>
+                <EditItem label="Subject code">
+                  <EditableCell value={d.student.ojtSubjectCode ?? null} label="Subject code" maxLength={50} placeholder="e.g. C223-C224"
+                    validate={subjectCodeError} onSave={(v) => saveField("ojtSubjectCode", v)} />
                 </EditItem>
                 <EditItem label="Last name">
                   <EditableCell value={d.student.lastname} label="Last name" maxLength={100} validate={required("Last name")} onSave={(v) => saveField("lastname", v)} />
@@ -291,8 +250,8 @@ export function StudentDrawer({ studentId, onClose, onRowChange }: Props) {
                       onSave={(v) => saveField("email", v)} />
                   )}
                 </EditItem>
-                <EditItem label="Contact">
-                  <EditableCell value={d.student.contact} label="Contact" placeholder="One or more numbers" maxLength={255} validate={validOptionalPhone} onSave={(v) => saveField("contact", v)} />
+                <EditItem label="Contact numbers" wide>
+                  <ContactNumbersCell value={contactsOf(d.student)} onSave={(v) => saveField("contacts", v)} />
                 </EditItem>
                 {d.student.registered ? (
                   <>
@@ -339,94 +298,51 @@ export function StudentDrawer({ studentId, onClose, onRowChange }: Props) {
                 </InfoSection>
               )}
 
-              <section className="border-t pt-4">
-                <h3 className="mb-2 flex flex-wrap items-center gap-2 text-sm font-semibold">
-                  Account
-                  <AccountStateBadge state={d.record?.accountState ?? accountStateOf(d.student)} showRegistered />
-                </h3>
-                {d.record && <RecordSource record={d.record} />}
-                {credentials && (
-                  <div className="mb-3">
-                    <CredentialsCard result={credentials} onDone={() => setCredentials(null)} />
-                  </div>
-                )}
-                {d.student.registered ? (
-                  <div className="flex flex-col gap-3">
-                    <p className="text-xs text-muted-foreground">
-                      Registered with {d.student.email}. Reset the password to the default
-                      ({defaultPassword(d.student.studentNumber, d.student.lastname, d.student.firstname)}), or type one yourself.
-                      The student must change it after logging in.
-                    </p>
-                    <div className="flex flex-col gap-1">
-                      <Input
-                        type="password"
-                        autoComplete="new-password"
-                        placeholder="New password (min. 8 characters)"
-                        value={password}
-                        maxLength={72}
-                        aria-label="New password"
-                        aria-invalid={Boolean(passwordError)}
-                        onChange={(e) => {
-                          setPassword(e.target.value);
-                          setPasswordError("");
-                        }}
-                      />
-                      {passwordError && <p className="text-xs text-destructive">{passwordError}</p>}
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <Button type="button" size="sm" disabled={saving || !password} onClick={() => void savePassword()}>
+              {d.record && <RecordSource record={d.record} />}
+              <AccountPanel
+                student={d.student}
+                onRowChange={(row: StudentRow) => {
+                  setDetail((cur) => (cur && cur.student.id === row.id ? { ...cur, student: row } : cur));
+                  onRowChange?.(row);
+                }}
+              />
+              <details className="rounded-lg border p-3 text-sm">
+                <summary className="cursor-pointer font-medium">More account options</summary>
+                <div className="mt-3 flex flex-col gap-3">
+                  {!(d.student.accountState === "NOT_REGISTERED" || d.student.accountState === "PENDING") && (
+                    <>
+                      <p className="text-xs text-muted-foreground">
+                        Type a password for them instead of the temporary one. They still choose their own when they sign in.
+                      </p>
+                      <div className="flex flex-col gap-1">
+                        <Input
+                          type="password"
+                          autoComplete="new-password"
+                          placeholder="New password (min. 8 characters)"
+                          value={password}
+                          maxLength={72}
+                          aria-label="New password"
+                          aria-invalid={Boolean(passwordError)}
+                          onChange={(e) => {
+                            setPassword(e.target.value);
+                            setPasswordError("");
+                          }}
+                        />
+                        {passwordError && <p className="text-xs text-destructive">{passwordError}</p>}
+                      </div>
+                      <Button type="button" size="sm" className="w-fit" disabled={saving || !password} onClick={() => void savePassword()}>
                         {saving ? "Saving..." : "Set password"}
                       </Button>
-                      <Button type="button" variant="outline" size="sm" disabled={saving} onClick={() => void resetPassword()}>
-                        Reset to default password
-                      </Button>
-                      <Button type="button" variant="outline" size="sm" disabled={saving} onClick={() => setConfirmReset(true)}>
-                        Reset account
-                      </Button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex flex-col gap-3">
-                    {d.record?.accountState === "PENDING" ? (
-                      <p className="rounded-lg border border-[var(--chart-3)]/60 bg-[var(--chart-3)]/10 p-2 text-xs">
-                        Someone registered with this Student ID. Open Students → Registrations and use Compare and link to
-                        confirm it's this student.
-                      </p>
-                    ) : (
-                      <p className="text-xs text-muted-foreground">
-                        Not registered: they can't sign in yet. Best: ask them to register with your enrollment link
-                        (Students → Registrations shows the link and QR) using Student ID {d.student.studentNumber}; their
-                        account links to this record{d.student.email ? `, automatically when they use ${d.student.email}` : " once you confirm it"}.
-                      </p>
-                    )}
-                    <p className="text-xs text-muted-foreground">
-                      Or create a login here (the password will be{" "}
-                      {defaultPassword(d.student.studentNumber, d.student.lastname, d.student.firstname)}).
-                    </p>
-                    <div className="flex flex-col gap-1">
-                      <Label htmlFor="drawer-create-email" required={!d.student.email}>Student email</Label>
-                      <Input
-                        id="drawer-create-email"
-                        type="email"
-                        autoComplete="off"
-                        placeholder={d.student.email ?? "Student email"}
-                        value={createEmail}
-                        aria-invalid={Boolean(createError)}
-                        onChange={(e) => {
-                          setCreateEmail(e.target.value);
-                          setCreateError("");
-                        }}
-                      />
-                      {createError && <p className="text-xs text-destructive">{createError}</p>}
-                    </div>
-                    <div>
-                      <Button type="button" size="sm" disabled={saving || (!createEmail.trim() && !d.student.email) || d.record?.accountState === "PENDING"} onClick={() => void createAccount()}>
-                        {saving ? "Creating..." : "Create account"}
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </section>
+                    </>
+                  )}
+                  <p className="text-xs text-muted-foreground">
+                    Reset account removes the email, password and Google sign-in. The student becomes Not registered; their data stays.
+                  </p>
+                  <Button type="button" variant="outline" size="sm" className="w-fit" disabled={saving} onClick={() => setConfirmReset(true)}>
+                    Reset account
+                  </Button>
+                </div>
+              </details>
             </>
           )}
         </div>
@@ -435,7 +351,7 @@ export function StudentDrawer({ studentId, onClose, onRowChange }: Props) {
       <ConfirmDialog
         open={confirmReset}
         title="Reset this account?"
-        description="The email, password and Google sign-in are removed and the student becomes Not registered. Their data and work stay. They can register again with your link."
+        description="The email, password and Google sign-in are removed and the student becomes Not registered. Their data and work stay."
         confirmLabel="Reset account"
         loading={saving}
         onConfirm={() => void resetAccount()}

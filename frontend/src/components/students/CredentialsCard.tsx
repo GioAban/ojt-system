@@ -1,61 +1,45 @@
-import { Copy } from "lucide-react";
+import { Copy, KeyRound } from "lucide-react";
 import { notify } from "@/lib/notify";
-import type { ApprovalResult } from "@/types/students";
+import type { AccountResult } from "@/types/students";
 import { Button } from "@/components/ui/button";
 
 interface Props {
-  result: ApprovalResult;
+  result: AccountResult;
   onDone: () => void;
 }
 
-/** Login details na ibibigay ng coordinator sa student; isang beses lang makikita */
+/**
+ * Batch 16: ang tuntunin ng pansamantalang password na sasabihin ng coordinator sa student. Walang password na
+ * ipinapakita o kinokopya: ang student ang bubuo nito mula sa Student ID at mga inisyal.
+ */
 export function CredentialsCard({ result, onDone }: Props) {
   const message =
-    `OJT System login\n` +
-    `Email: ${result.email}\n` +
-    `Default password: ${result.temporaryPassword}\n` +
-    `Log in at: ${window.location.origin}/login\n` +
-    `You will be asked to change your password right after you log in. Do not share it.`;
+    `Your OJT System login is ready.\n` +
+    `Sign in at ${window.location.origin}/login with your Student ID.\n` +
+    `Temporary password: your Student ID + the first letter of your first name + the first letter of your last name, ` +
+    `in capital letters (example: 2021-00123 + Juan + Dela Cruz = 2021-00123JD).\n` +
+    (result.expiresAt ? `It works until ${result.expiresAt}. ` : "") +
+    `You'll choose your own password right after you sign in.`;
 
-  async function copy(text: string, done: string) {
+  async function copy() {
     try {
-      await navigator.clipboard.writeText(text);
-      notify.success(done);
+      await navigator.clipboard.writeText(message);
+      notify.success("Message copied.");
     } catch {
       notify.error("Couldn't copy. Select the text and copy it manually.");
     }
   }
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-emerald-300 bg-emerald-50 p-3 dark:border-emerald-900 dark:bg-emerald-950/40">
-      <div>
-        <p className="text-sm font-medium">Login details for {result.name}</p>
-        <p className="text-xs text-muted-foreground">
-          Share these with the student, or ask them to use the default password rule.
-        </p>
-      </div>
-      <dl className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 text-sm">
-        <dt className="text-muted-foreground">Email</dt>
-        <dd className="break-all">{result.email}</dd>
-        <dt className="text-muted-foreground">Password</dt>
-        <dd className="flex items-center gap-1">
-          <code className="rounded bg-background px-1.5 py-0.5 font-mono text-sm">{result.temporaryPassword}</code>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7"
-            aria-label="Copy password"
-            onClick={() => void copy(result.temporaryPassword, "Password copied.")}
-          >
-            <Copy className="h-3.5 w-3.5" />
-          </Button>
-        </dd>
-      </dl>
-      <p className="text-xs text-muted-foreground">The student must set their own password after logging in.</p>
+    <div className="flex flex-col gap-2 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm dark:border-emerald-900 dark:bg-emerald-950/40">
+      <p className="flex items-center gap-2 font-medium"><KeyRound className="h-4 w-4" aria-hidden /> Login ready for {result.name}</p>
+      <p className="text-muted-foreground">
+        Tell them: temporary password = <span className="font-medium text-foreground">{result.example}</span>, in capital
+        letters{result.expiresAt ? `, until ${result.expiresAt}` : ""}. They set up their account on first sign-in.
+      </p>
       <div className="flex gap-2">
-        <Button type="button" size="sm" variant="outline" onClick={() => void copy(message, "Login details copied.")}>
-          <Copy className="h-4 w-4" /> Copy login details
+        <Button type="button" size="sm" variant="outline" onClick={() => void copy()}>
+          <Copy className="h-4 w-4" /> Copy message
         </Button>
         <Button type="button" size="sm" variant="ghost" onClick={onDone}>Done</Button>
       </div>

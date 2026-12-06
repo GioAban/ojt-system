@@ -26,8 +26,17 @@ public class StudentManagementDtos {
             String departmentName,
             /* true = REGISTERED (kept for older clients; use accountState) */
             boolean registered,
-            /* Batch 14: REGISTERED, PENDING (may naghihintay na registration na iuugnay dito) o NOT_REGISTERED */
-            String accountState) {}
+            /* Batch 16: Student.accountDisplay (REGISTERED, NOT_REGISTERED, IMPORTED, TEMPORARY, EXPIRED, DISABLED)
+               o PENDING (may naghihintay na registration na iuugnay dito) */
+            String accountState,
+            /* Batch 16: ojtSubjectCode = Subject code (ang subjectCode sa itaas ay ang Course code) */
+            String ojtSubjectCode,
+            String passwordExpiresAt,
+            String setupCompletedAt,
+            String disabledReason,
+            boolean emailConfirmed,
+            /* Batch 16: lahat ng contact number, ang pangunahin (contact) muna */
+            List<String> contacts) {}
 
     public record StudentListResponse(
             Long semesterId,
@@ -53,10 +62,26 @@ public class StudentManagementDtos {
             String contact,
             java.math.BigDecimal requiredHours,
             String account,
-            Boolean attested) {}
+            Boolean attested,
+            /* Batch 16: Subject code (opsyonal) at lahat ng contact number (kapag null, ang contact lang) */
+            String ojtSubjectCode,
+            List<String> contacts) {
+        public StudentCreateRequest(Long semesterId, String studentNumber, String lastname, String firstname,
+                                    String middleInitial, String gender, String year, String course, String email,
+                                    String contact, java.math.BigDecimal requiredHours, String account, Boolean attested) {
+            this(semesterId, studentNumber, lastname, firstname, middleInitial, gender, year, course, email, contact,
+                    requiredHours, account, attested, null, null);
+        }
+    }
 
-    /** Ang sagot ng Add student: ang row, at ang default password kapag "Create login now" */
-    public record StudentCreated(StudentRow row, ApprovalResult credentials) {}
+    /** Batch 16: credentials = ang tuntunin ng pansamantalang password (walang password) kapag may login */
+    public record StudentCreated(StudentRow row, com.iodev.practicum.service.StudentAccountService.Result credentials) {}
+
+    public record DisableRequest(String reason) {}
+
+
+    /** Isang pangyayari sa account; bulk = bahagi ng isang bulk na gawa */
+    public record AccountEventItem(String type, String at, String actor, String detail, boolean bulk) {}
 
     /** Batch 14: pinagmulan ng datos (para sa note sa drawer) */
     public record RecordInfo(String accountState, String source, String encodedBy, String encodedAt,

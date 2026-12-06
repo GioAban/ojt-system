@@ -47,7 +47,7 @@ public class CompanyInfoListService {
                          at ang Checked na oras (students.rendered_hours, gaya ng Dashboard) */
                       BigDecimal requiredHours, String requiredSource, BigDecimal programHours,
                       BigDecimal renderedHours,
-                      /* Batch 14: REGISTERED o NOT_REGISTERED */
+                      /* Batch 16: Student.accountDisplay (REGISTERED, NOT_REGISTERED, IMPORTED, TEMPORARY, EXPIRED, DISABLED) */
                       String accountState) {
 
         public Row(Long id, String studentNumber, String firstname, String lastname, String middleInitial,
@@ -309,7 +309,7 @@ public class CompanyInfoListService {
                 s.getTrainingDuration(), RequiredHoursService.sourceOf(s),
                 RequiredHoursService.programHours(s.getCoordinator()),
                 s.getRenderedHours() == null ? BigDecimal.ZERO : s.getRenderedHours(),
-                s.effectiveAccountState());
+                s.accountDisplay(java.time.LocalDateTime.now()));
     }
 
     /** Kung saan isusulat ang pagbabago ng supervisor: "department" o "company" (immediate supervisor) */

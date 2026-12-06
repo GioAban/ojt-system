@@ -480,6 +480,26 @@ public class Student {
 
     public boolean isDisabled() { return disabledAt != null; }
 
+    /** Batch 16: mga kalagayang ipinapakita (badge) bukod sa REGISTERED, NOT_REGISTERED at IMPORTED */
+    public static final String TEMPORARY = "TEMPORARY";
+    public static final String EXPIRED = "EXPIRED";
+    public static final String DISABLED = "DISABLED";
+
+    /**
+     * Batch 16: ang iisang badge sa lahat ng listahan (Archived ay hiwalay na flag). Ayos: Disabled, Not registered,
+     * Password expired, Imported (first login pending), Temporary password, Registered.
+     */
+    public String accountDisplay(java.time.LocalDateTime now) {
+        if (isDisabled()) return DISABLED;
+        String state = effectiveAccountState();
+        if (NOT_REGISTERED.equals(state)) return NOT_REGISTERED;
+        if (hasTemporaryPassword()) {
+            if (temporaryPasswordExpired(now)) return EXPIRED;
+            return IMPORTED.equals(state) ? IMPORTED : TEMPORARY;
+        }
+        return REGISTERED;
+    }
+
     public String getOjtSubjectCode() { return ojtSubjectCode; }
     public void setOjtSubjectCode(String ojtSubjectCode) { this.ojtSubjectCode = ojtSubjectCode; }
     public String getOtherContacts() { return otherContacts; }

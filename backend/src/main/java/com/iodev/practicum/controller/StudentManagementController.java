@@ -2,6 +2,9 @@ package com.iodev.practicum.controller;
 
 import com.iodev.practicum.service.AccountEmailService;
 import com.iodev.practicum.service.ActionException;
+import com.iodev.practicum.service.AccountEvents;
+import com.iodev.practicum.service.StudentAccountService;
+import com.iodev.practicum.service.StudentImportService;
 import com.iodev.practicum.service.StudentProfileService;
 import com.iodev.practicum.service.SupervisorResolver;
 import com.iodev.practicum.dto.StudentManagementDtos.*;
@@ -11,9 +14,10 @@ import com.iodev.practicum.model.Department;
 import com.iodev.practicum.model.Program;
 import com.iodev.practicum.model.Semester;
 import com.iodev.practicum.model.Student;
-import com.iodev.practicum.model.StudentRegistration;
+import com.iodev.practicum.model.StudentAccountEvent;
 import com.iodev.practicum.repository.CoordinatorRepository;
 import com.iodev.practicum.repository.StudentManagementRepository;
+import com.iodev.practicum.util.ContactNumbers;
 import com.iodev.practicum.util.DefaultPassword;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -45,6 +49,9 @@ public class StudentManagementController {
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private StudentProfileService studentProfileService;
     @Autowired private AccountEmailService accountEmails;
+    @Autowired private StudentAccountService accounts;
+    @Autowired private AccountEvents accountEvents;
+    @Autowired private com.iodev.practicum.repository.StudentAccountEventRepository eventRepository;
     @PersistenceContext private EntityManager em;
 
     /** Mali ang input; ginagamit sa loob ng mga validator */
@@ -95,10 +102,12 @@ public class StudentManagementController {
             String gender = validGender(r.gender());
             String year = validYear(r.year());
             String course = validCourse(r.course());
-            String contact = wrap(() -> studentProfileService.validContact(r.contact()));
+            String ojtSubjectCode = wrap(() -> studentProfileService.validSubjectCode(r.ojtSubjectCode()));
+            // Batch 16: puwedeng higit sa isang numero (hanggang 5; ang una ang pangunahin)
+            List<String> numbers = wrapList(() -> ContactNumbers.clean(r.contacts() != null ? r.contacts()
+                    : ContactNumbers.split(r.contact()), ContactNumbers.MAX));
             String rawEmail = r.email() == null ? "" : r.email().trim();
             String email = rawEmail.isEmpty() ? null : wrap(() -> studentProfileService.validEmail(rawEmail));
-            if (login && email == null) return bad("Enter the student's email to create a login.");
             java.math.BigDecimal hours = r.requiredHours() == null ? null
                     : wrapHours(r.requiredHours());
             if (!Boolean.TRUE.equals(r.attested())) {
@@ -117,30 +126,33 @@ public class StudentManagementController {
             }
 
             Student s = build(coordinator, r.semesterId(), number, last, first, mi, gender, year, course);
-            s.setContact(contact);
+            ContactNumbers.apply(s, numbers);
             s.setEmail(email);
+            s.setOjtSubjectCode(ojtSubjectCode);
             java.time.LocalDateTime now = java.time.LocalDateTime.now();
             s.setRecordSource(Student.SOURCE_COORDINATOR);
             s.setRecordEncodedBy(coordinator.getUser() == null ? null : coordinator.getUser().getId());
             s.setRecordEncodedAt(now);
             s.setRecordAttestedAt(now);
-            ApprovalResult credentials = null;
+            java.time.LocalDateTime expires = null;
             if (login) {
-                String password = DefaultPassword.of(s);
-                s.setPassword(passwordEncoder.encode(password));
-                s.setIsVerified(true);
+                // Batch 16: kagaya ng na-import: pansamantalang password (30 araw) at setup sa unang sign in
+                expires = now.plusDays(StudentAccountService.VALID_DAYS);
+                s.setPassword(passwordEncoder.encode(DefaultPassword.of(s)));
                 s.setMustChangePassword(true);
-                s.setAccountState(Student.REGISTERED);
-                s.setRegisteredAt(now);
-                credentials = new ApprovalResult(null, last + ", " + first, email, password);
+                s.setAccountState(Student.IMPORTED);
+                s.setDefaultPasswordExpiresAt(expires);
             }
             repository.save(s);
             if (hours != null && (s.getTrainingDuration() == null || hours.compareTo(s.getTrainingDuration()) != 0)) {
                 requiredHours.setForStudent(coordinator, s, hours, false, null);
             }
-            if (credentials != null) {
-                credentials = new ApprovalResult(s.getId(), credentials.name(), credentials.email(),
-                        credentials.temporaryPassword());
+            StudentAccountService.Result credentials = null;
+            if (login) {
+                accountEvents.byCoordinator(s, StudentAccountEvent.LOGIN_GIVEN, coordinator, null, null);
+                credentials = new StudentAccountService.Result(s.getId(), StudentAccountService.name(s),
+                        s.accountDisplay(now), expires.toLocalDate().toString(), DefaultPassword.RULE,
+                        StudentAccountService.example(s));
             }
             return ResponseEntity.ok(new StudentCreated(toRow(s, false), credentials));
         } catch (Invalid e) {
@@ -184,6 +196,8 @@ public class StudentManagementController {
         }
 
         repository.save(s);
+        // Pangalan lang ng field ang itinatala (walang value ng email o contact)
+        accountEvents.byCoordinator(s, StudentAccountEvent.EDITED, coordinator, field, null);
         return ResponseEntity.ok(toRow(s));
     }
 
@@ -197,26 +211,65 @@ public class StudentManagementController {
                                      Authentication authentication) {
         Coordinator coordinator = current(authentication);
         if (coordinator == null) return noProfile();
-
-        Student s = repository.findById(id).orElse(null);
-        if (s == null) return ResponseEntity.notFound().build();
-        if (!owns(coordinator, s)) return ResponseEntity.status(403).body("You can only edit your own students.");
-
-        s.setIsArchived(archived);
-        if (!archived && s.getAccessRevokedAt() != null) {
-            // Ibinalik ang student na na-revoke: alisin ang revoke at ibalik ang registration sa "Account created"
-            s.setAccessRevokedAt(null);
-            s.setAccessRevokeReason(null);
-            registrations.findFirstByStudentIdOrderByIdDesc(s.getId())
-                    .filter(r -> StudentRegistration.REVOKED.equals(r.getStatus()))
-                    .ifPresent(r -> {
-                        r.setStatus(StudentRegistration.VERIFIED);
-                        r.setRejectReason(null);
-                        registrations.save(r);
-                    });
+        try {
+            accounts.archive(coordinator, id, archived, null);
+            return ResponseEntity.ok(toRow(accounts.owned(coordinator, id)));
+        } catch (ActionException e) {
+            return e.toResponse();
         }
-        repository.save(s);
-        return ResponseEntity.ok(toRow(s));
+    }
+
+    /** Batch 16: Disable (nananatili ang datos; hindi makakapag-sign in) */
+    @PostMapping("/{id}/disable")
+    @Transactional
+    public ResponseEntity<?> disable(@PathVariable Long id, @RequestBody(required = false) DisableRequest request,
+                                     Authentication authentication) {
+        Coordinator coordinator = current(authentication);
+        if (coordinator == null) return noProfile();
+        try {
+            accounts.disable(coordinator, id, request == null ? null : request.reason(), null);
+            return ResponseEntity.ok(toRow(accounts.owned(coordinator, id)));
+        } catch (ActionException e) {
+            return e.toResponse();
+        }
+    }
+
+    @PostMapping("/{id}/enable")
+    @Transactional
+    public ResponseEntity<?> enable(@PathVariable Long id, Authentication authentication) {
+        Coordinator coordinator = current(authentication);
+        if (coordinator == null) return noProfile();
+        try {
+            accounts.enable(coordinator, id, null);
+            return ResponseEntity.ok(toRow(accounts.owned(coordinator, id)));
+        } catch (ActionException e) {
+            return e.toResponse();
+        }
+    }
+
+    /** Batch 16: ang huling 20 pangyayari sa account (ano, sino, kailan) */
+    @GetMapping("/{id}/account-events")
+    @Transactional(readOnly = true)
+    public ResponseEntity<?> accountEvents(@PathVariable Long id, Authentication authentication) {
+        Coordinator coordinator = current(authentication);
+        if (coordinator == null) return noProfile();
+        try {
+            Student s = accounts.owned(coordinator, id);
+            Map<Long, String> names = new HashMap<>();
+            List<AccountEventItem> out = new ArrayList<>();
+            for (StudentAccountEvent e : eventRepository.latest(s.getId(), org.springframework.data.domain.PageRequest.of(0, 20))) {
+                String actor;
+                if (e.isActorStudent()) actor = "Student";
+                else if (e.getActorUserId() == null) actor = "System";
+                else actor = names.computeIfAbsent(e.getActorUserId(), uid ->
+                        em.find(com.iodev.practicum.model.User.class, uid) instanceof com.iodev.practicum.model.User u
+                                ? u.getFullname() : "Coordinator");
+                out.add(new AccountEventItem(e.getType(), str(e.getCreatedAt()), actor, e.getDetail(), e.getBulkId() != null));
+            }
+            return ResponseEntity.ok(out);
+        } catch (ActionException e) {
+            return e.toResponse();
+        }
     }
 
     /** Ang coordinator ang nagtatakda ng bagong password ng student na may account na */
@@ -241,69 +294,40 @@ public class StudentManagementController {
         s.setPassword(passwordEncoder.encode(password));
         s.setTemporaryPassword(null);
         s.setMustChangePassword(true);
+        s.setPasswordChangedAt(java.time.LocalDateTime.now());
         repository.save(s);
+        accountEvents.byCoordinator(s, StudentAccountEvent.PASSWORD_RESET, coordinator, "Typed by the coordinator", null);
         return ResponseEntity.ok().build();
     }
 
-    /** Manu-manong paggawa ng account: email lang ang kailangan; default password (ID + initials) */
+    /**
+     * Batch 16: Give login (dating Create account). Pansamantalang password (Student ID + inisyal, 30 araw) at
+     * setup sa unang sign in. Hindi na kailangan ang email. Walang password sa sagot: ang tuntunin lang.
+     */
     @PostMapping("/{id}/create-account")
     @Transactional
-    public ResponseEntity<?> createAccount(@PathVariable Long id, @RequestBody CreateAccountRequest request,
+    public ResponseEntity<?> createAccount(@PathVariable Long id, @RequestBody(required = false) CreateAccountRequest request,
                                            Authentication authentication) {
         Coordinator coordinator = current(authentication);
         if (coordinator == null) return noProfile();
-
-        Student s = repository.findById(id).orElse(null);
-        if (s == null) return ResponseEntity.notFound().build();
-        if (!owns(coordinator, s)) return ResponseEntity.status(403).body("You can only edit your own students.");
-        if (Boolean.TRUE.equals(s.getIsArchived())) return ResponseEntity.status(409).body("Restore the student first.");
-        if (hasAccount(s)) return ResponseEntity.status(409).body("This student already has an account.");
-
-        // Batch 14: ang email ng record ang default kapag walang ibinigay
-        String typed = request == null || request.email() == null ? "" : request.email().trim().toLowerCase();
-        String email = typed.isEmpty() && s.getEmail() != null ? s.getEmail().trim().toLowerCase() : typed;
-        if (email.isEmpty() || email.length() > 255 || !EMAIL.matcher(email).matches()) return bad("Enter a valid email.");
-        if (accountEmails.inUse(email, AccountEmailService.Exclude.student(s.getId()))) {
-            return ResponseEntity.status(409).body(AccountEmailService.IN_USE);
+        try {
+            return ResponseEntity.ok(accounts.giveLogin(coordinator, id, request == null ? null : request.email()));
+        } catch (ActionException e) {
+            return e.toResponse();
         }
-
-        String password = DefaultPassword.of(s);
-        s.setEmail(email);
-        s.setPassword(passwordEncoder.encode(password));
-        s.setTemporaryPassword(null);
-        s.setIsVerified(true);
-        s.setMustChangePassword(true);
-        s.setAccountState(Student.REGISTERED);
-        s.setRegisteredAt(java.time.LocalDateTime.now());
-        repository.save(s);
-        // Ang naghihintay na registration na iuugnay sana rito ay hindi na kailangan
-        for (StudentRegistration pendingLink : registrations.findPendingLinks(s.getId())) {
-            pendingLink.setStatus(StudentRegistration.REJECTED);
-            pendingLink.setRejectReason("Your coordinator created your account. Sign in with the details they gave you.");
-            pendingLink.setDecidedAt(java.time.LocalDateTime.now());
-            registrations.save(pendingLink);
-        }
-        return ResponseEntity.ok(new ApprovalResult(s.getId(), s.getLastname() + ", " + s.getFirstname(), email, password));
     }
 
-    /** Ibinabalik ang password sa default (ID + initials); kailangang magpalit ulit ang student */
+    /** Batch 16: pansamantalang password ulit (30 araw); napapaalis ang session; walang password sa sagot */
     @PostMapping("/{id}/reset-password")
     @Transactional
     public ResponseEntity<?> resetPassword(@PathVariable Long id, Authentication authentication) {
         Coordinator coordinator = current(authentication);
         if (coordinator == null) return noProfile();
-
-        Student s = repository.findById(id).orElse(null);
-        if (s == null) return ResponseEntity.notFound().build();
-        if (!owns(coordinator, s)) return ResponseEntity.status(403).body("You can only edit your own students.");
-        if (!hasAccount(s)) return ResponseEntity.status(409).body("This student hasn't created an account yet.");
-
-        String password = DefaultPassword.of(s);
-        s.setPassword(passwordEncoder.encode(password));
-        s.setTemporaryPassword(null);
-        s.setMustChangePassword(true);
-        repository.save(s);
-        return ResponseEntity.ok(new ApprovalResult(s.getId(), s.getLastname() + ", " + s.getFirstname(), s.getEmail(), password));
+        try {
+            return ResponseEntity.ok(accounts.resetPassword(coordinator, id, null));
+        } catch (ActionException e) {
+            return e.toResponse();
+        }
     }
 
     /** Binabawi ang account: puwedeng mag-claim ulit ang student gamit ang QR */
@@ -328,7 +352,11 @@ public class StudentManagementController {
         s.setGoogleLinkedAt(null);
         s.setPasswordLogin(true);
         s.setPasswordChangedAt(java.time.LocalDateTime.now());
+        // Batch 16: walang pansamantalang password na naiiwan
+        s.setDefaultPasswordExpiresAt(null);
+        s.setEmailVerifiedAt(null);
         repository.save(s);
+        accountEvents.byCoordinator(s, StudentAccountEvent.EDITED, coordinator, "Account reset to Not registered", null);
         return ResponseEntity.ok(toRow(s));
     }
 
@@ -370,8 +398,7 @@ public class StudentManagementController {
             by = em.find(com.iodev.practicum.model.User.class, s.getRecordEncodedBy()) instanceof com.iodev.practicum.model.User u
                     ? u.getFullname() : null;
         }
-        String state = s.isRegistered() ? Student.REGISTERED
-                : registrations.findPendingLinks(s.getId()).isEmpty() ? Student.NOT_REGISTERED : "PENDING";
+        String state = accountStateOf(s, !s.isRegistered() && !registrations.findPendingLinks(s.getId()).isEmpty());
         return new RecordInfo(state, s.getRecordSource(), by, str(s.getRecordEncodedAt()), str(s.getRecordAttestedAt()),
                 str(s.getRegisteredAt()), str(s.getPrivacyAckAt()), s.getPrivacyAckVersion());
     }
@@ -386,6 +413,14 @@ public class StudentManagementController {
 
     /** Ginagawang Invalid ang error ng service, para hindi magbago ang pagdagdag at pag-import */
     private String wrap(java.util.function.Supplier<String> check) {
+        try {
+            return check.get();
+        } catch (ActionException e) {
+            throw new Invalid(e.getMessage());
+        }
+    }
+
+    private List<String> wrapList(java.util.function.Supplier<List<String>> check) {
         try {
             return check.get();
         } catch (ActionException e) {
@@ -414,7 +449,9 @@ public class StudentManagementController {
         Student s = new Student();
         s.setCoordinator(coordinator);
         s.setSemester(em.getReference(Semester.class, semesterId));
-        s.setSubjectCode(course != null ? course : subjectCodeFor(coordinator, semesterId));
+        // Batch 16: walang Course code = ang code ng program ng coordinator (hal. BSIT)
+        String program = StudentImportService.defaultCourse(coordinator);
+        s.setSubjectCode(course != null ? course : program != null ? program : "OJT");
         s.setStudentNumber(number);
         s.setLastname(last);
         s.setFirstname(first);
@@ -442,22 +479,9 @@ public class StudentManagementController {
         return s.isRegistered();
     }
 
-    /** Ang pinakakaraniwang subject code ng coordinator sa semester; kung wala, abbreviation ng program */
-    private String subjectCodeFor(Coordinator coordinator, Long semesterId) {
-        List<?> found = em.createQuery(
-                        "select s.subjectCode from Student s where s.coordinator.id = :c and s.semester.id = :sem "
-                                + "group by s.subjectCode order by count(s) desc")
-                .setParameter("c", coordinator.getId())
-                .setParameter("sem", semesterId)
-                .setMaxResults(1)
-                .getResultList();
-        if (!found.isEmpty() && found.get(0) != null) return found.get(0).toString();
-        Program p = coordinator.getProgram();
-        return p != null && p.getAbbreviation() != null ? p.getAbbreviation() : "OJT";
-    }
-
     private StudentRow toRow(Student s) {
-        return toRow(s, !s.isRegistered() && !registrations.findPendingLinks(s.getId()).isEmpty());
+        return toRow(s, Student.NOT_REGISTERED.equals(s.effectiveAccountState())
+                && !registrations.findPendingLinks(s.getId()).isEmpty());
     }
 
     private StudentRow toRow(Student s, boolean pendingLink) {
@@ -469,7 +493,15 @@ public class StudentManagementController {
                 s.getSubjectCode(), s.getStatus(), Boolean.TRUE.equals(s.getIsArchived()),
                 c == null ? null : c.getName(), d == null ? null : SupervisorResolver.departmentLabel(d.getName()),
                 hasAccount(s),
-                hasAccount(s) ? Student.REGISTERED : pendingLink ? "PENDING" : Student.NOT_REGISTERED);
+                accountStateOf(s, pendingLink),
+                s.getOjtSubjectCode(), str(s.getDefaultPasswordExpiresAt()), str(s.getSetupCompletedAt()),
+                s.getDisabledReason(), s.getEmailVerifiedAt() != null, ContactNumbers.of(s));
+    }
+
+    /** Batch 16: ang badge; PENDING lang kapag Not registered at may naghihintay na registration */
+    private static String accountStateOf(Student s, boolean pendingLink) {
+        String state = s.accountDisplay(java.time.LocalDateTime.now());
+        return Student.NOT_REGISTERED.equals(state) && pendingLink ? "PENDING" : state;
     }
 
     private boolean owns(Coordinator coordinator, Student s) {

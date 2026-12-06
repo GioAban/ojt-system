@@ -310,21 +310,19 @@ class Batch14Test {
     }
 
     @Test
-    void createLoginNowMakesARegisteredStudentWithADefaultPassword() {
+    void createLoginNowGivesATemporaryPasswordWithoutShowingIt() {
+        // Batch 16: hindi na kailangan ang email; IMPORTED (setup sa unang sign in); walang password sa sagot
         Setup s = setup("lg");
-        ResponseEntity<?> missing = management.create(new StudentCreateRequest(s.sem().getId(), "LG0-" + s.t().tag,
-                "Last", "First", null, "Male", null, null, null, null, null, "login", true), auth(s.c()));
-        assertEquals(400, missing.getStatusCode().value());
-
         ResponseEntity<?> res = management.create(new StudentCreateRequest(s.sem().getId(), "LG1-" + s.t().tag,
                 "Dela Cruz", "Juan", null, "Male", null, null, "stu-lg-" + s.t().tag + "@test.local", null,
                 new BigDecimal("350"), "login", true), auth(s.c()));
         assertEquals(200, res.getStatusCode().value());
         StudentCreated created = (StudentCreated) res.getBody();
         assertNotNull(created.credentials());
-        assertEquals(Student.REGISTERED, created.row().accountState());
+        assertEquals(Student.IMPORTED, created.row().accountState());
         Student st = em.find(Student.class, created.row().id());
-        assertTrue(encoder.matches(created.credentials().temporaryPassword(), st.getPassword()));
+        assertTrue(encoder.matches(com.iodev.practicum.util.DefaultPassword.of(st), st.getPassword()));
+        assertFalse(String.valueOf(created).contains(com.iodev.practicum.util.DefaultPassword.of(st)));
         assertEquals(0, new BigDecimal("350").compareTo(st.getTrainingDuration()));
         assertEquals("custom", st.getTrainingDurationSource());
     }

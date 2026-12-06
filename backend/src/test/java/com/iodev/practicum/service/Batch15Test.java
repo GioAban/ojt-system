@@ -76,7 +76,8 @@ class Batch15Test {
         Student record = add(s, "B15-R-" + s.t().tag, "record", null);
         Student login = add(s, "B15-L-" + s.t().tag, "login", "b15-login-" + s.t().tag + "@test.local");
         assertEquals(Student.NOT_REGISTERED, record.getAccountState());
-        assertEquals(Student.REGISTERED, login.getAccountState());
+        // Batch 16: ang "Create a login now" ay pansamantalang password (setup sa unang sign in)
+        assertEquals(Student.IMPORTED, login.getAccountState());
 
         Data d = reports.data(s.c(), s.sem().getId());
         assertEquals(Set.of(placed.getId(), record.getId(), login.getId()), ids(d));

@@ -16,11 +16,43 @@ export interface StudentRow {
   companyName: string | null;
   departmentName: string | null;
   registered: boolean;
-  /** Batch 14: REGISTERED, PENDING (may naghihintay na registration na iuugnay) o NOT_REGISTERED */
+  /** Batch 16: ang badge ng account (Archived ay ang archived na flag) */
   accountState?: AccountState;
+  /** Batch 16: Subject code (hal. C223-C224); ang subjectCode sa itaas ay ang Course code. Wala sa lumang naka-cache. */
+  ojtSubjectCode?: string | null;
+  passwordExpiresAt?: string | null;
+  setupCompletedAt?: string | null;
+  disabledReason?: string | null;
+  emailConfirmed?: boolean;
+  /** Batch 16: lahat ng contact number, ang pangunahin (contact) muna */
+  contacts?: string[];
 }
 
-export type AccountState = "REGISTERED" | "PENDING" | "NOT_REGISTERED";
+/**
+ * Batch 14 + 16: REGISTERED, PENDING (may naghihintay na registration), NOT_REGISTERED, IMPORTED (first login
+ * pending), TEMPORARY (temporary password), EXPIRED (temporary password expired), DISABLED.
+ */
+export type AccountState = "REGISTERED" | "PENDING" | "NOT_REGISTERED" | "IMPORTED" | "TEMPORARY" | "EXPIRED" | "DISABLED";
+
+/** Batch 16: sagot ng Reset password / Give login: ang tuntunin, hindi ang password */
+export interface AccountResult {
+  studentId: number;
+  name: string;
+  state: AccountState;
+  expiresAt: string | null;
+  rule: string;
+  /** "Student ID + J + D" */
+  example: string;
+}
+
+/** Batch 16: isang pangyayari sa account */
+export interface AccountEvent {
+  type: string;
+  at: string;
+  actor: string;
+  detail: string | null;
+  bulk: boolean;
+}
 
 /** Batch 14: pinagmulan ng record at kalagayan ng account */
 export interface RecordInfo {
@@ -143,7 +175,7 @@ export interface BulkResult {
   problems: string[];
 }
 
-/** temporaryPassword = default password (ID + initials) */
+/** Ang lumang sagot ng approve ng registration (dating may password); para sa Registrations lang */
 export interface ApprovalResult {
   studentId: number;
   name: string;

@@ -238,7 +238,7 @@ public class StudentProfileService {
             case "year" -> { next = validYear(raw); set = s::setYear; }
             case "course" -> {
                 next = validCourse(raw);
-                if (next == null) throw ActionException.bad("Course is required.");
+                if (next == null) throw ActionException.bad("Course code is required.");
                 set = s::setSubjectCode;
             }
             case "ojtSubjectCode" -> { next = validSubjectCode(raw); set = s::setOjtSubjectCode; }
