@@ -2,7 +2,6 @@ package com.iodev.practicum.service;
 
 import com.iodev.practicum.repository.DirectorRepository;
 import com.iodev.practicum.repository.StudentManagementRepository;
-import com.iodev.practicum.repository.StudentRegistrationRepository;
 import com.iodev.practicum.repository.UserRepository;
 import com.iodev.practicum.service.AccountEmailService.Exclude;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,7 +25,6 @@ class AccountEmailServiceTest {
     private UserRepository users;
     private DirectorRepository directors;
     private StudentManagementRepository students;
-    private StudentRegistrationRepository registrations;
     private AccountEmailService service;
 
     @BeforeEach
@@ -34,8 +32,7 @@ class AccountEmailServiceTest {
         users = mock(UserRepository.class);
         directors = mock(DirectorRepository.class);
         students = mock(StudentManagementRepository.class);
-        registrations = mock(StudentRegistrationRepository.class);
-        service = new AccountEmailService(users, directors, students, registrations);
+        service = new AccountEmailService(users, directors, students);
     }
 
     @Test
@@ -58,7 +55,7 @@ class AccountEmailServiceTest {
     void blankEmailIsNeverInUseAndQueriesNothing() {
         assertFalse(service.inUse("   ", Exclude.NONE));
         assertFalse(service.inUse(null, null));
-        verifyNoInteractions(users, directors, students, registrations);
+        verifyNoInteractions(users, directors, students);
     }
 
     @Test
@@ -76,12 +73,6 @@ class AccountEmailServiceTest {
     @Test
     void studentEmailBlocks() {
         when(students.emailExists(EMAIL)).thenReturn(true);
-        assertTrue(service.inUse(EMAIL, Exclude.NONE));
-    }
-
-    @Test
-    void pendingRegistrationBlocks() {
-        when(registrations.emailTaken(EMAIL, null)).thenReturn(true);
         assertTrue(service.inUse(EMAIL, Exclude.NONE));
     }
 
@@ -114,16 +105,8 @@ class AccountEmailServiceTest {
     }
 
     @Test
-    void registrationDoesNotBlockItself() {
-        when(registrations.emailTaken(EMAIL, 5L)).thenReturn(false);
-        assertFalse(service.inUse(EMAIL, Exclude.registration(5L)));
-        verify(registrations).emailTaken(EMAIL, 5L);
-        verify(registrations, never()).emailTaken(EMAIL, null);
-    }
-
-    @Test
-    void registrationBlockedByADirector() {
-        when(directors.emailInUse(EMAIL)).thenReturn(true);
-        assertTrue(service.inUse(EMAIL, Exclude.registration(5L)));
+    void anotherStudentBlocksTheEmail() {
+        when(students.emailExistsExcluding(EMAIL, 42L)).thenReturn(true);
+        assertTrue(service.inUse(EMAIL, Exclude.student(42L)));
     }
 }

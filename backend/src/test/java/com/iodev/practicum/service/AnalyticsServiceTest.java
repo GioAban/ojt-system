@@ -146,8 +146,9 @@ class AnalyticsServiceTest {
         Overview leak = analytics.overview(analytics.scope(b.getId(), "semester", null, sem.getId(), null, companyA.getId()));
         assertEquals(0, leak.kpis().students());
         assertTrue(analytics.requirements(semester(b, sem)).timeliness().isEmpty());
-        Activity act = analytics.activity(b.getId(), sem.getId(), true, false);
-        assertEquals(0, act.registrations().funnel().registered());
+        Activity act = analytics.activity(b.getId(), sem.getId(), true);
+        // Batch 16: Account status ng b: ang 2 niyang student lang
+        assertEquals(2.0, act.accountStatus().stream().mapToDouble(x -> x.value()).sum());
         assertTrue(act.perRequirement().isEmpty());
         Filters f = analytics.filters(semester(b, sem));
         assertTrue(f.companies().stream().noneMatch(c -> c.id().equals(companyA.getId())));
@@ -221,8 +222,6 @@ class AnalyticsServiceTest {
         // Batch 12: deployed o completed ÷ Approved o higit pa (ang For Approval ay hindi kasama sa hinahatian)
         assertEquals(2, first.approvedOrHigher());
         assertEquals(100.0, first.placementPct(), 0.1);
-        assertEquals(2, first.registrations());
-        assertEquals(1, first.accountsCreated());
         assertEquals(1, first.companies());
         TrendRow second = t.rows().stream().filter(r -> r.semesterId().equals(sem2.getId())).findFirst().orElseThrow();
         assertEquals(100.0, second.completionPct(), 0.1);
@@ -253,7 +252,7 @@ class AnalyticsServiceTest {
 
     @Test
     void activityHasTheSemesterWork() {
-        Activity act = analytics.activity(a.getId(), sem.getId(), true, false);
+        Activity act = analytics.activity(a.getId(), sem.getId(), true);
         Stack row = act.perRequirement().stream().filter(s -> s.label().equals(reqA.getTitle())).findFirst().orElseThrow();
         assertEquals(1.0, row.values().get("checked"));
         assertEquals(1.0, row.values().get("forChecking"));
@@ -261,13 +260,13 @@ class AnalyticsServiceTest {
         assertEquals(List.of("Requirements", "Weekly reports", "DTR", "Evaluations"), act.heatmap().rows());
         long uploads = act.heatmap().cells().getFirst().stream().mapToLong(Long::longValue).sum();
         assertEquals(2, uploads);
-        assertEquals(2, act.registrations().funnel().registered());
-        assertEquals(1, act.registrations().funnel().accountCreated());
-        assertEquals(1, act.registrations().funnel().manual());
-        assertEquals(1, value(act.registrations().byStatus(), "Awaiting email"));
-        // Sa mano-manong paraan ay iba ang tawag
-        Activity manual = analytics.activity(a.getId(), sem.getId(), true, true);
-        assertEquals(1, value(manual.registrations().byStatus(), "Awaiting verification"));
+        // Batch 16: Account status: lahat ng student ng semester (kasama ang archived), at ang registrations sa
+        // fixture ay walang epekto sa anumang bilang
+        long all = em.createQuery("select count(s) from Student s where s.coordinator.id = :c and s.semester.id = :s", Long.class)
+                .setParameter("c", a.getId()).setParameter("s", sem.getId()).getSingleResult();
+        assertEquals((double) all, act.accountStatus().stream().mapToDouble(x -> x.value()).sum());
+        assertEquals(List.of("Not registered", "Imported, first login pending", "Temporary password", "Password expired",
+                "Registered", "Disabled", "Archived"), act.accountStatus().stream().map(x -> x.label()).toList());
     }
 
     @Test

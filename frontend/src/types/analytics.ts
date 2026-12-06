@@ -102,19 +102,11 @@ export interface TrendRow {
   midtermAvg: number | null;
   finalAvg: number | null;
   companies: number;
-  registrations: number;
-  accountsCreated: number;
   approvedOrHigher: number;
 }
 
 export interface TrendsData {
   rows: TrendRow[];
-}
-
-export interface RegistrationsData {
-  byStatus: Slice[];
-  perWeek: { week: string; count: number }[];
-  funnel: { registered: number; emailVerified: number; accountCreated: number; manual: number };
 }
 
 /** Dashboard: gawain ngayong semester */
@@ -129,6 +121,6 @@ export interface ActivityData {
   requests: Slice[];
   accepting: boolean;
   applications: Slice[];
-  registrations: RegistrationsData;
-  manualVerification: boolean;
+  /** Batch 16: bilang bawat kalagayan ng account (kapalit ng registrations) */
+  accountStatus: Slice[];
 }

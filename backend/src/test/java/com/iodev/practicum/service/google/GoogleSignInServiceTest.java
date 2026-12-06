@@ -2,12 +2,9 @@ package com.iodev.practicum.service.google;
 
 import com.iodev.practicum.model.Coordinator;
 import com.iodev.practicum.model.Student;
-import com.iodev.practicum.model.StudentRegistration;
 import com.iodev.practicum.repository.StudentManagementRepository;
 import com.iodev.practicum.repository.StudentNotificationRepository;
-import com.iodev.practicum.repository.StudentRegistrationRepository;
 import com.iodev.practicum.service.CoordinatorNotifier;
-import com.iodev.practicum.service.RegistrationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -24,12 +21,11 @@ import static org.mockito.Mockito.*;
 
 /**
  * Sign in with Google: ayon sa sub; iniuugnay ang parehong email kapag walang naka-link; hindi pinapalitan ang
- * ibang naka-link; walang account = "Register first"; parehong mensahe ng naghihintay/na-reject/na-revoke.
+ * ibang naka-link; walang account = "No account" (Student ID + pansamantalang password); parehong mensahe ng naghihintay/na-reject/na-revoke.
  */
 class GoogleSignInServiceTest {
 
     private final List<Student> all = new ArrayList<>();
-    private StudentRegistrationRepository registrations;
     private StudentNotificationRepository notifications;
     private CoordinatorNotifier notifier;
     private final PasswordEncoder encoder = new BCryptPasswordEncoder(4);
@@ -43,11 +39,9 @@ class GoogleSignInServiceTest {
         when(students.findByEmail(anyString())).thenAnswer(inv -> all.stream()
                 .filter(s -> s.getEmail().equalsIgnoreCase(inv.getArgument(0))).toList());
         when(students.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        registrations = mock(StudentRegistrationRepository.class);
-        when(registrations.findFirstByGoogleSubOrderByIdDesc(anyString())).thenReturn(Optional.empty());
         notifications = mock(StudentNotificationRepository.class);
         notifier = mock(CoordinatorNotifier.class);
-        service = new GoogleSignInService(students, registrations, notifications, notifier, encoder);
+        service = new GoogleSignInService(students, notifications, notifier, encoder);
     }
 
     private Student student(long id, String email, String sub) {
@@ -134,20 +128,6 @@ class GoogleSignInServiceTest {
         GoogleAuthException e = fails(404, GoogleAuthException.NO_ACCOUNT, id("sub-x", "nobody@gmail.com"));
         assertEquals(GoogleSignInService.NO_ACCOUNT_MESSAGE, e.getMessage());
         assertTrue(all.isEmpty(), "never creates an account");
-    }
-
-    @Test
-    void pendingOrRejectedGoogleRegistrationGetsTheLoginMessage() {
-        StudentRegistration r = new StudentRegistration();
-        r.setStatus(StudentRegistration.PENDING);
-        when(registrations.findFirstByGoogleSubOrderByIdDesc("sub-p")).thenReturn(Optional.of(r));
-        GoogleAuthException e = fails(403, GoogleAuthException.BLOCKED, id("sub-p", "p@gmail.com"));
-        assertEquals(RegistrationService.loginMessage(r), e.getMessage());
-
-        r.setStatus(StudentRegistration.REJECTED);
-        r.setRejectReason("Not in my class");
-        e = fails(403, GoogleAuthException.BLOCKED, id("sub-p", "p@gmail.com"));
-        assertTrue(e.getMessage().contains("Not in my class"));
     }
 
     @Test

@@ -18,14 +18,27 @@ public final class ReviewDtos {
 
     public record DtrCol(Long id, String month, Timestamp dueDate) {}
 
+    /** ojtSubjectCode: Batch 16, ang Subject code (hal. C223-C224), ipinapakita bilang "BSIT · C223-C224" */
     public record WeeklyStudent(
             Long id, String studentNumber, String firstname, String lastname,
-            String middleInitial, String subjectCode, Map<Long, ReviewCell> cells) {}
+            String middleInitial, String subjectCode, Map<Long, ReviewCell> cells, String ojtSubjectCode) {
+        public WeeklyStudent(Long id, String studentNumber, String firstname, String lastname,
+                             String middleInitial, String subjectCode, Map<Long, ReviewCell> cells) {
+            this(id, studentNumber, firstname, lastname, middleInitial, subjectCode, cells, null);
+        }
+    }
 
     public record DtrStudent(
             Long id, String studentNumber, String firstname, String lastname,
             String middleInitial, String subjectCode, String startDate,
-            BigDecimal trainingDuration, BigDecimal renderedHours, Map<Long, ReviewCell> cells) {}
+            BigDecimal trainingDuration, BigDecimal renderedHours, Map<Long, ReviewCell> cells, String ojtSubjectCode) {
+        public DtrStudent(Long id, String studentNumber, String firstname, String lastname,
+                          String middleInitial, String subjectCode, String startDate,
+                          BigDecimal trainingDuration, BigDecimal renderedHours, Map<Long, ReviewCell> cells) {
+            this(id, studentNumber, firstname, lastname, middleInitial, subjectCode, startDate, trainingDuration,
+                    renderedHours, cells, null);
+        }
+    }
 
     public record WeeklyReview(Long semesterId, List<WeeklyCol> columns, List<WeeklyStudent> students) {}
 

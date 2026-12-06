@@ -167,7 +167,7 @@ class MetricFixesTest {
         signedWeek(mar, late, "For Checking");
         em.flush();
 
-        Activity act = analytics.activity(c.getId(), sem.getId(), true, false);
+        Activity act = analytics.activity(c.getId(), sem.getId(), true);
         Stack first = act.weekly().getFirst();
         Stack second = act.weekly().get(1);
         assertEquals(1.0, first.values().get("checked"));

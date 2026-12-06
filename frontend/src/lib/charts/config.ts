@@ -42,12 +42,14 @@ const STATUS_TONE: Record<string, Tone> = {
   approved: "waiting",
   deployed: "series",
   completed: "good",
-  // Registrations
-  EMAIL_PENDING: "neutral",
-  PENDING: "waiting",
-  VERIFIED: "good",
-  REJECTED: "problem",
-  REVOKED: "problem",
+  // Batch 16: kalagayan ng account (kapalit ng Registrations)
+  REGISTERED: "good",
+  IMPORTED: "waiting",
+  TEMPORARY: "waiting",
+  EXPIRED: "problem",
+  NOT_REGISTERED: "neutral",
+  DISABLED: "problem",
+  ARCHIVED: "neutral",
   // Company requests at applications
   pending: "waiting",
   accepted: "good",

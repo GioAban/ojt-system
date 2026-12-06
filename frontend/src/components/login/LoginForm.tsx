@@ -1,9 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Eye, EyeOff, KeyRound, Loader2, MailCheck } from "lucide-react";
-import api from "@/lib/api";
+import { Eye, EyeOff, KeyRound, Loader2 } from "lucide-react";
 import { getErrorMessage } from "@/lib/errors";
-import { useCooldown } from "@/hooks/useCooldown";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RequiredMark } from "@/components/ui/label";
@@ -29,8 +27,6 @@ export function LoginForm({ onSubmit, notice, google }: Props) {
   const [show, setShow] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  // Galing sa server (RegistrationService.VERIFY_EMAIL_FIRST)
-  const needsVerification = error.startsWith("Please verify your email first");
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -148,7 +144,6 @@ export function LoginForm({ onSubmit, notice, google }: Props) {
           </p>
         )}
 
-        {needsVerification && <ResendVerification identifier={identifier.trim()} />}
 
         <Button type="submit" size="lg" className="h-11 w-full text-base" disabled={loading}>
           {loading ? (
@@ -162,57 +157,9 @@ export function LoginForm({ onSubmit, notice, google }: Props) {
       </form>
 
       <p className="mt-5 border-t pt-4 text-sm text-muted-foreground">
-        <span className="font-medium text-foreground">No account yet?</span> Ask your OJT coordinator for the
-        registration link or QR code.
+        <span className="font-medium text-foreground">First time?</span> Sign in with your Student ID and the
+        temporary password from your coordinator.
       </p>
-    </div>
-  );
-}
-
-/** Lumalabas kapag sinabi ng login na hindi pa na-verify ang email */
-function ResendVerification({ identifier }: { identifier: string }) {
-  const isEmail = identifier.includes("@");
-  const [email, setEmail] = useState(isEmail ? identifier : "");
-  const [sending, setSending] = useState(false);
-  const [done, setDone] = useState("");
-  const cooldown = useCooldown();
-
-  async function resend() {
-    const value = email.trim();
-    if (!value.includes("@")) {
-      setDone("Enter the email you registered with.");
-      return;
-    }
-    setSending(true);
-    try {
-      const res = await api.post<{ cooldown?: number }>("/enroll/resend", { email: value });
-      cooldown.start(res.data.cooldown ?? 60);
-      setDone("We sent a new link if your registration is still waiting. Check your inbox and Spam folder.");
-    } catch (err) {
-      setDone(getErrorMessage(err, "Couldn't send the link. Try again."));
-    } finally {
-      setSending(false);
-    }
-  }
-
-  return (
-    <div className="flex flex-col gap-2 rounded-md border bg-muted/40 p-3 text-sm">
-      {!isEmail && (
-        <Input
-          type="email"
-          inputMode="email"
-          autoCapitalize="none"
-          placeholder="The email you registered with"
-          aria-label="Email for the verification link"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-      )}
-      <Button type="button" variant="outline" disabled={sending || cooldown.left > 0} onClick={() => void resend()}>
-        <MailCheck className="h-4 w-4" />
-        {sending ? "Sending..." : cooldown.left > 0 ? `Resend in ${cooldown.left}s` : "Resend verification email"}
-      </Button>
-      {done && <p className="text-xs text-muted-foreground">{done}</p>}
     </div>
   );
 }

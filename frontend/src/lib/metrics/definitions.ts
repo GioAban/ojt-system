@@ -31,7 +31,7 @@ export interface MetricDefinition {
 /** Karaniwang tuntunin: mga student mo lang, hindi naka-archive (ang revoked ay naka-archive) */
 const YOUR_STUDENTS = "Your students in this semester.";
 const NOT_ARCHIVED = "Archived students (including revoked accounts) and other coordinators' students.";
-const ANALYTICS_STUDENTS = "Your students in the chosen scope (all time, a school year or a semester) and filters (section, company).";
+const ANALYTICS_STUDENTS = "Your students in the chosen scope (all time, a school year or a semester) and filters (course code, subject code, company).";
 
 /** Batch 13: saan galing ang required hours (training duration) */
 const REQUIRED_FROM =
@@ -54,14 +54,15 @@ export const METRICS = {
     basis: "Live count from the current statuses.",
     scope: "semester",
   },
-  todoRegistrations: {
-    label: "Registrations to approve",
-    shows: "People who registered with your link and wait for your approval.",
-    formula: "Registrations with status Needs approval (and Awaiting verification when you verify registrations yourself).",
-    includes: "Registrations for this semester made with your link.",
-    basis: "Live count.",
+  todoNotSetUp: {
+    label: "Not set up yet",
+    shows: "Students who still sign in with a temporary password: imported, given a login, reset, or expired. Opens Students filtered to them.",
+    formula: "Students with the account state Imported, Temporary password or Password expired.",
+    includes: YOUR_STUDENTS,
+    excludes: `${NOT_ARCHIVED} Disabled students.`,
+    basis: "Live count, the same rule as the badge in Students.",
     scope: "semester",
-    alsoSee: { id: "registrationsByStatus", why: "the chart shows every registration status, this tile only the ones waiting for you" },
+    alsoSee: { id: "accountStatus", why: "the chart shows every account state" },
   },
   todoCompanyRequests: {
     label: "Company requests",
@@ -216,7 +217,7 @@ export const METRICS = {
     excludes: NOT_ARCHIVED,
     basis: "Live count.",
     scope: "semester",
-    alsoSee: { id: "placementBySection", why: "Analytics shows the same split for all semesters, by section" },
+    alsoSee: { id: "placementBySection", why: "Analytics shows the same split for all semesters, by subject code" },
   },
 
   // ------------------------------------------------------------------ Dashboard: activity this semester
@@ -292,22 +293,12 @@ export const METRICS = {
     basis: "Current application statuses.",
     scope: "semester",
   },
-  registrationsByStatus: {
-    label: "Registrations",
-    shows: "Everyone who used your registration link this semester, by status, and how many got as far as an account.",
-    formula:
-      "Count per status. Under the chart: registered (all), email verified (verified or has an account), account created (has an account), verified by you.",
-    includes: "Registrations for this semester made with your link.",
-    excludes: "Unverified registrations older than 7 days (they are deleted automatically when email verification is used).",
-    basis: "Current registration statuses.",
-    scope: "semester",
-  },
-  registrationsOverTime: {
-    label: "Registrations over time",
-    shows: "New registrations per week.",
-    formula: "Count of registrations by the week they were made (Monday to Sunday).",
-    includes: "Registrations for this semester made with your link.",
-    basis: "Registration time.",
+  accountStatus: {
+    label: "Account status",
+    shows: "How many of your students can sign in, still have to set up their account, or are disabled or archived.",
+    formula: "One count per account state, the same as the badge in Students. Archived students are counted only as Archived.",
+    includes: `${YOUR_STUDENTS} Archived students too, as their own bar.`,
+    basis: "Current account states.",
     scope: "semester",
   },
 
@@ -399,10 +390,10 @@ export const METRICS = {
     basis: "Saved evaluation scores.",
     scope: "analytics",
   },
-  trendCompaniesRegistrations: {
-    label: "Companies and registrations",
-    shows: "For each semester: companies that have students, registrations made, and accounts created from them.",
-    formula: "Companies = different companies of the students' current departments. Registrations = all with your link. Accounts = registrations that became a student account.",
+  trendCompanies: {
+    label: "Companies with students",
+    shows: "For each semester: how many different companies have your students.",
+    formula: "Different companies of the students' current departments.",
     includes: ANALYTICS_STUDENTS,
     excludes: NOT_ARCHIVED,
     basis: "Current records.",
@@ -411,9 +402,9 @@ export const METRICS = {
 
   // ------------------------------------------------------------------ Analytics: students
   placementBySection: {
-    label: "Placement status by section",
-    shows: "Where students are in the OJT process, for all sections together (first bar) and for each section.",
-    formula: "Count per status and section. The bar length is the number of students in the section.",
+    label: "Placement status by subject code",
+    shows: `Where students are in the OJT process, for all subject codes together (first bar) and for each subject code. Students with no subject code are one group, "No subject code".`,
+    formula: "Count per status and subject code. The bar length is the number of students with that subject code.",
     includes: `${ANALYTICS_STUDENTS} Any status.`,
     excludes: NOT_ARCHIVED,
     basis: "Current status.",
@@ -458,9 +449,9 @@ export const METRICS = {
     scope: "analytics",
   },
   avgHoursBySection: {
-    label: "Average hours by section",
-    shows: "Average rendered hours and average required hours in each section.",
-    formula: "Rendered = average of rendered hours of all students in the section. Required = average training duration of students who have one.",
+    label: "Average hours by subject code",
+    shows: "Average rendered hours and average required hours for each subject code.",
+    formula: "Rendered = average of rendered hours of all students with that subject code. Required = average training duration of students who have one.",
     includes: ANALYTICS_STUDENTS,
     excludes: `DTRs not checked yet. ${NOT_ARCHIVED}`,
     basis: `Checked DTRs only. Note: rendered includes students without a training duration, required doesn't. ${REQUIRED_FROM}`,

@@ -38,7 +38,6 @@ class RequiredHoursServiceTest {
     @Autowired private RequiredHoursService service;
     @Autowired private RequiredHoursController controller;
     @Autowired private ProgramController programs;
-    @Autowired private RegistrationService registrations;
     @Autowired private RequiredHoursChangeRepository changes;
     @Autowired private CoordinatorDashboardController dashboard;
     @Autowired private AnalyticsService analytics;
@@ -72,12 +71,13 @@ class RequiredHoursServiceTest {
     }
 
     @Test
-    void newStudentGetsTheProgramHoursFromRegistration() {
+    void newStudentGetsTheProgramHours() {
         TestData t = data();
-        Semester sem = t.semester("New " + t.tag);
         Coordinator c = t.coordinator("new");
-        StudentRegistration r = t.registration(c, sem, StudentRegistration.PENDING);
-        Student s = registrations.createAccount(r);
+        // Batch 16: wala nang registration; ang bagong record (Add student, import) ay gumagamit ng applyProgramDefault
+        Student s = new Student();
+        s.setCoordinator(c);
+        service.applyProgramDefault(s);
         same("300", s.getTrainingDuration());
         assertEquals("program", s.getTrainingDurationSource());
 

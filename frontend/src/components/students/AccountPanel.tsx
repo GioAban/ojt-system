@@ -54,7 +54,7 @@ export function AccountPanel({ student, onRowChange }: { student: StudentRow; on
   const state = accountStateOf(student);
   const name = `${student.firstname} ${student.lastname}`.trim();
   const left = daysLeft(student.passwordExpiresAt);
-  const noLogin = state === "NOT_REGISTERED" || state === "PENDING";
+  const noLogin = state === "NOT_REGISTERED";
 
   useEffect(() => {
     let cancelled = false;
@@ -153,7 +153,7 @@ export function AccountPanel({ student, onRowChange }: { student: StudentRow; on
       )}
       <div className="flex flex-wrap gap-2">
         {!student.archived && (noLogin ? (
-          <Button type="button" size="sm" disabled={saving || state === "PENDING"} onClick={() => setConfirm("give")}>
+          <Button type="button" size="sm" disabled={saving} onClick={() => setConfirm("give")}>
             <UserRoundPlus className="h-4 w-4" /> Give login
           </Button>
         ) : (

@@ -152,7 +152,7 @@ public class StudentProfileService {
     }
 
     public static final String SENSITIVE_NOT_REGISTERED =
-            "Birthday, address, parent and guardian are added by the student after they register.";
+            "Birthday, address, parent and guardian are added by the student when they set up their account.";
 
     /**
      * Batch 14 (Q11): kaunting datos lang para sa Not registered (pangalan, Student ID, section, email at contact).

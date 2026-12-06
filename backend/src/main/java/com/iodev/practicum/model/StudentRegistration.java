@@ -108,6 +108,13 @@ public class StudentRegistration {
     @Column(name = "manually_verified_at")
     private LocalDateTime manuallyVerifiedAt;
 
+    /**
+     * Batch 16: kailan ito isinara ng RegistrationRetirement (status = REJECTED). Bagong column lang, walang bagong
+     * status, kaya ligtas ang rollback sa lumang bersyon (REJECTED ang makikita nito). null = hindi na-retire.
+     */
+    @Column(name = "retired_at")
+    private LocalDateTime retiredAt;
+
     /** users.id ng coordinator na nag-verify nang mano-mano */
     @Column(name = "manually_verified_by")
     private Long manuallyVerifiedBy;
@@ -179,6 +186,8 @@ public class StudentRegistration {
     public void setDecidedAt(LocalDateTime decidedAt) { this.decidedAt = decidedAt; }
     public LocalDateTime getEmailVerifiedAt() { return emailVerifiedAt; }
     public void setEmailVerifiedAt(LocalDateTime emailVerifiedAt) { this.emailVerifiedAt = emailVerifiedAt; }
+    public LocalDateTime getRetiredAt() { return retiredAt; }
+    public void setRetiredAt(LocalDateTime retiredAt) { this.retiredAt = retiredAt; }
     public LocalDateTime getManuallyVerifiedAt() { return manuallyVerifiedAt; }
     public void setManuallyVerifiedAt(LocalDateTime manuallyVerifiedAt) { this.manuallyVerifiedAt = manuallyVerifiedAt; }
     public Long getManuallyVerifiedBy() { return manuallyVerifiedBy; }

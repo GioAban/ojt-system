@@ -8,7 +8,8 @@ import type { MetricId } from "@/lib/metrics/definitions";
 
 interface Todo {
   forChecking: number;
-  pendingRegistrations: number;
+  notSetUp: number;
+  notSetUpExpiringSoon: number;
   pendingApplications: number;
 }
 
@@ -35,9 +36,10 @@ export function TodoCard({ semesterId }: { semesterId: number }) {
     };
   }, [semesterId, tick]);
 
-  const items: { metric: MetricId; count: number | undefined; to: string; Icon: typeof ClipboardCheck }[] = [
+  const items: { metric: MetricId; count: number | undefined; to: string; Icon: typeof ClipboardCheck; detail?: string }[] = [
     { metric: "todoForChecking", count: todo?.forChecking, to: "/coordinator/tracking?need=checking", Icon: ClipboardCheck },
-    { metric: "todoRegistrations", count: todo?.pendingRegistrations, to: "/coordinator/students?tab=registrations", Icon: UserPlus },
+    { metric: "todoNotSetUp", count: todo?.notSetUp, to: "/coordinator/students?account=notsetup", Icon: UserPlus,
+      detail: todo && todo.notSetUpExpiringSoon > 0 ? `${todo.notSetUpExpiringSoon} expire within 7 days` : undefined },
     { metric: "todoCompanyRequests", count: requests ?? undefined, to: "/coordinator/host-training-establishments?tab=requests", Icon: Building2 },
     { metric: "todoApplications", count: todo?.pendingApplications, to: "/coordinator/host-training-establishments?tab=applicants", Icon: Send },
   ];
@@ -48,6 +50,7 @@ export function TodoCard({ semesterId }: { semesterId: number }) {
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
         {items.map((i) => (
           <KpiCard key={i.metric} metric={i.metric} icon={i.Icon} href={i.to} value={i.count === undefined ? "–" : String(i.count)}
+            detail={i.detail}
             attention={(i.count ?? 0) > 0} className="p-3" />
         ))}
       </div>

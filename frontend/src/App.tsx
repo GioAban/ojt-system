@@ -21,12 +21,11 @@ import RequirementSubmissions from "@/pages/coordinator/RequirementSubmissions";
 import HostTraining from "@/pages/coordinator/HostTraining";
 import Students from "@/pages/coordinator/Students";
 import StudentImport from "@/pages/coordinator/StudentImport";
-import Join from "@/pages/Join";
+import RegistrationMoved from "@/pages/RegistrationMoved";
 import CompanyRequestPublic from "@/pages/CompanyRequestPublic";
 import PrivacyNotice from "@/pages/PrivacyNotice";
 import ChangePassword from "@/pages/ChangePassword";
 import AccountSetup from "@/pages/AccountSetup";
-import VerifyEmail from "@/pages/VerifyEmail";
 import ConfirmEmail from "@/pages/ConfirmEmail";
 import ForgotPassword from "@/pages/ForgotPassword";
 import ResetPassword from "@/pages/ResetPassword";
@@ -340,8 +339,9 @@ const router = createBrowserRouter(
           }
         />
       </Route>
-      <Route path="/join" element={<Join />} />
-      <Route path="/verify-email" element={<VerifyEmail />} />
+      {/* Batch 16: lumang link ng pagpaparehistro */}
+      <Route path="/join" element={<RegistrationMoved />} />
+      <Route path="/verify-email" element={<RegistrationMoved />} />
       <Route path="/confirm-email" element={<ConfirmEmail />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />

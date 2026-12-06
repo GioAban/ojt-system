@@ -107,8 +107,7 @@ public class AnalyticsController {
     /** Para sa Dashboard: gawain ngayong semester (walang filter) */
     @GetMapping("/activity")
     public ResponseEntity<?> activity(@RequestParam Long semesterId, Authentication auth) {
-        return with(auth, c -> analytics.activity(c.getId(), semesterId, c.getAcceptingCompanyRequests(),
-                c.isManualVerification()));
+        return with(auth, c -> analytics.activity(c.getId(), semesterId, c.getAcceptingCompanyRequests()));
     }
 
     private ResponseEntity<?> scoped(Authentication auth, String scope, String schoolYear, Long semesterId, String section,

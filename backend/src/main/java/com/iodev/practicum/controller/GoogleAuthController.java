@@ -1,7 +1,7 @@
 package com.iodev.practicum.controller;
 
 import com.iodev.practicum.dto.AuthResponse;
-import com.iodev.practicum.dto.RegistrationDtos.GoogleSignInRequest;
+import com.iodev.practicum.dto.StudentAccountDtos.GoogleSignInRequest;
 import com.iodev.practicum.model.Student;
 import com.iodev.practicum.security.JwtUtil;
 import com.iodev.practicum.service.RateLimiter;

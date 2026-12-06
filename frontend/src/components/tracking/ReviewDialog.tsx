@@ -33,6 +33,8 @@ interface Props {
   studentId: number;
   itemId: number;
   studentName: string;
+  /** Batch 16: "BSIT · C223-C224" (Course code · Subject code) sa ilalim ng pangalan */
+  studentCourse?: string;
   itemLabel: string;
   initialStatus: TrackingStatus;
   /** Mensahe sa itaas, hal. kulang ang hours */
@@ -68,6 +70,7 @@ export function ReviewDialog({
   studentId,
   itemId,
   studentName,
+  studentCourse,
   itemLabel,
   initialStatus,
   hint,
@@ -192,7 +195,10 @@ export function ReviewDialog({
       >
         <DialogHeader>
           <DialogTitle>{KIND_TITLE[kind]}: {itemLabel}</DialogTitle>
-          <DialogDescription>{studentName}</DialogDescription>
+          <DialogDescription>
+            {studentName}
+            {studentCourse && <span className="text-muted-foreground"> · {studentCourse}</span>}
+          </DialogDescription>
           {nav && (
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <Button type="button" variant="outline" size="sm" disabled={!nav.onPrev} onClick={nav.onPrev}

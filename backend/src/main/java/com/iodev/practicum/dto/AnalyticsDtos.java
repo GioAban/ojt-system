@@ -91,8 +91,8 @@ public final class AnalyticsDtos {
 
     public record TrendRow(Long semesterId, String semester, String schoolYear, long students, long placed,
                            long completed, Double placementPct, Double completionPct, Double hoursAvgPct,
-                           Double reqDonePct, Double midtermAvg, Double finalAvg, long companies, long registrations,
-                           long accountsCreated, long approvedOrHigher) {}
+                           Double reqDonePct, Double midtermAvg, Double finalAvg, long companies,
+                           long approvedOrHigher) {}
 
     public record Trends(List<TrendRow> rows) {}
 
@@ -106,12 +106,9 @@ public final class AnalyticsDtos {
 
     public record WeekCount(String week, long count) {}
 
-    public record Funnel(long registered, long emailVerified, long accountCreated, long manual) {}
-
-    public record Registrations(List<Slice> byStatus, List<WeekCount> perWeek, Funnel funnel) {}
-
     public record Activity(List<Stack> perRequirement, Heatmap heatmap, List<MonthHours> perMonth, List<Stack> dtrStatus,
                            List<Stack> weekly, List<Slice> weeklyOverall, List<Stack> evaluationStatus,
                            List<Slice> requests, boolean accepting, List<Slice> applications,
-                           Registrations registrations, boolean manualVerification) {}
+                           /* Batch 16: kapalit ng Registrations: bilang bawat kalagayan ng account */
+                           List<Slice> accountStatus) {}
 }

@@ -2,8 +2,12 @@ package com.iodev.practicum.service;
 
 import com.iodev.practicum.model.EmailToken;
 import com.iodev.practicum.repository.EmailTokenRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -30,6 +34,11 @@ public class EmailTokenService {
     public static final int MAX_PER_DAY = 5;
 
     private static final SecureRandom RANDOM = new SecureRandom();
+
+    private static final Logger log = LoggerFactory.getLogger(EmailTokenService.class);
+
+    /** Batch 16: gaano katagal itinatago ang lumang link (dating nasa RegistrationEmailService) */
+    static final Duration TOKENS_KEPT_FOR = Duration.ofDays(30);
 
     @Autowired private EmailTokenRepository tokens;
 
@@ -91,5 +100,13 @@ public class EmailTokenService {
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /** Bawat oras: binubura ang email link na lampas 30 araw (password reset, email change, lumang registration) */
+    @Scheduled(initialDelay = 5 * 60_000, fixedDelay = 60 * 60_000)
+    @Transactional
+    public void cleanup() {
+        int old = tokens.deleteCreatedBefore(LocalDateTime.now().minus(TOKENS_KEPT_FOR));
+        if (old > 0) log.info("Cleanup: removed {} old email link(s)", old);
     }
 }

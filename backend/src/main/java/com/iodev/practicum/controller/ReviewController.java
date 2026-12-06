@@ -103,7 +103,7 @@ public class ReviewController {
                 cells.put(r.getId(), byKey.getOrDefault(s.getId() + "-" + r.getId(), EMPTY));
             }
             rows.add(new WeeklyStudent(s.getId(), s.getStudentNumber(), s.getFirstname(), s.getLastname(),
-                    s.getMiddleInitial(), s.getSubjectCode(), cells));
+                    s.getMiddleInitial(), s.getSubjectCode(), cells, s.getOjtSubjectCode()));
         }
         return ResponseEntity.ok(new WeeklyReview(semesterId, columns, rows));
     }
@@ -142,7 +142,7 @@ public class ReviewController {
             String started = s.getStartTrainingDate() != null ? s.getStartTrainingDate() : s.getDeployedDate();
             rows.add(new DtrStudent(s.getId(), s.getStudentNumber(), s.getFirstname(), s.getLastname(),
                     s.getMiddleInitial(), s.getSubjectCode(), started,
-                    requiredHours(s, coordinator), s.getRenderedHours(), cells));
+                    requiredHours(s, coordinator), s.getRenderedHours(), cells, s.getOjtSubjectCode()));
         }
         return ResponseEntity.ok(new DtrReview(semesterId, columns, rows));
     }

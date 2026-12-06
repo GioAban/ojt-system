@@ -26,9 +26,10 @@ describe("company skills (Batch 14)", () => {
 
 describe("account state badge (Batch 14)", () => {
   it("maps rows, including older rows without accountState", () => {
-    expect(accountStateOf({ accountState: "PENDING", registered: false })).toBe("PENDING");
+    expect(accountStateOf({ accountState: "IMPORTED", registered: false })).toBe("IMPORTED");
     expect(accountStateOf({ registered: true })).toBe("REGISTERED");
     expect(accountStateOf({ registered: false })).toBe("NOT_REGISTERED");
-    expect(ACCOUNT_STATE_LABEL.PENDING).toBe("Registration pending");
+    // Batch 16: wala nang "Registration pending"
+    expect(Object.keys(ACCOUNT_STATE_LABEL)).not.toContain("PENDING");
   });
 });

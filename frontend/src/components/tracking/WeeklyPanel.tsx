@@ -38,6 +38,7 @@ import {
   StudentHeadCells,
   formatStudentName,
 } from "@/components/tracking/StudentColumns";
+import { courseLine } from "@/lib/courseLine";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -542,6 +543,7 @@ export function WeeklyPanel({
           studentId={review.student.id}
           itemId={review.column.id}
           studentName={formatStudentName(review.student)}
+          studentCourse={courseLine(review.student)}
           itemLabel={formatPeriod(review.column.dateFrom, review.column.dateTo)}
           hint={review.hint}
           initialStatus={

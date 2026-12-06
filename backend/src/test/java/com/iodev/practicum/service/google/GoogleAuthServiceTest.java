@@ -1,14 +1,12 @@
 package com.iodev.practicum.service.google;
 
-import com.iodev.practicum.model.GoogleRegistrationTicket;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Switch, nonce (isang beses lang), email_verified, at ang registration ticket (expiry, isang beses, link) */
+/** Switch, nonce (isang beses lang) at email_verified (Batch 16: wala na ang registration ticket) */
 class GoogleAuthServiceTest {
 
     private FakeGoogle google;
@@ -34,7 +32,6 @@ class GoogleAuthServiceTest {
         assertFalse(off.isEnabled());
         fails(404, GoogleAuthException.OFF, off::issueNonce);
         fails(404, GoogleAuthException.OFF, () -> off.verify("juan", "n"));
-        fails(404, GoogleAuthException.OFF, () -> off.openTicket("t", 1L));
         assertNull(new GoogleSettings("", true, 15).publicClientId());
         assertNull(new GoogleSettings("id", false, 15).publicClientId(), "kill switch");
         assertEquals("id", new GoogleSettings(" id ", true, 15).publicClientId());
@@ -79,42 +76,5 @@ class GoogleAuthServiceTest {
     @Test
     void unverifiedEmailIsRefused() {
         fails(403, GoogleAuthException.EMAIL_NOT_VERIFIED, () -> service.verify("unverified", google.nonce()));
-    }
-
-    @Test
-    void ticketWorksOnceForItsLink() {
-        GoogleIdentity id = service.verify("juan", google.nonce());
-        GoogleAuthService.Issued issued = service.issueTicket(7L, id);
-        GoogleRegistrationTicket t = service.openTicket(issued.ticket(), 7L);
-        assertEquals("juan.cruz@gmail.com", t.getEmail());
-        assertNotEquals(issued.ticket(), t.getTokenHash(), "hash lang ang naka-save");
-        assertEquals(64, t.getTokenHash().length());
-
-        service.consumeTicket(t);
-        fails(400, GoogleAuthException.TICKET_USED, () -> service.openTicket(issued.ticket(), 7L));
-        fails(400, GoogleAuthException.TICKET_USED, () -> service.consumeTicket(t));
-    }
-
-    @Test
-    void ticketForAnotherLinkIsRejected() {
-        GoogleAuthService.Issued issued = service.issueTicket(7L, service.verify("juan", google.nonce()));
-        fails(400, GoogleAuthException.INVALID, () -> service.openTicket(issued.ticket(), 8L));
-    }
-
-    @Test
-    void expiredOrUnknownTicketAsksToTapAgain() {
-        GoogleAuthService.Issued issued = service.issueTicket(7L, service.verify("juan", google.nonce()));
-        google.only().orElseThrow().setExpiresAt(LocalDateTime.now().minusSeconds(1));
-        GoogleAuthException e = fails(400, GoogleAuthException.TICKET_EXPIRED, () -> service.openTicket(issued.ticket(), 7L));
-        assertEquals(GoogleAuthException.TAP_AGAIN, e.getMessage());
-        fails(400, GoogleAuthException.TICKET_EXPIRED, () -> service.openTicket("nope", 7L));
-        fails(400, GoogleAuthException.TICKET_EXPIRED, () -> service.openTicket(null, 7L));
-    }
-
-    @Test
-    void ticketExpiresAfterFifteenMinutes() {
-        GoogleAuthService.Issued issued = service.issueTicket(7L, service.verify("juan", google.nonce()));
-        LocalDateTime expected = LocalDateTime.now().plusMinutes(15);
-        assertTrue(Math.abs(java.time.Duration.between(expected, issued.expiresAt()).getSeconds()) < 5);
     }
 }

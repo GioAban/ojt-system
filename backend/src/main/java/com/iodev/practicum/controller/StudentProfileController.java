@@ -12,7 +12,7 @@ import com.iodev.practicum.service.PrivacySettings;
 import com.iodev.practicum.service.StudentWorkService;
 import com.iodev.practicum.dto.StudentProfileDtos.Profile;
 import com.iodev.practicum.dto.StudentProfileDtos.ProfileDetails;
-import com.iodev.practicum.dto.RegistrationDtos.CompleteProfileRequest;
+import com.iodev.practicum.dto.StudentAccountDtos.CompleteProfileRequest;
 import com.iodev.practicum.service.ActionException;
 import com.iodev.practicum.service.FieldErrors;
 import com.iodev.practicum.service.StudentProfileService;

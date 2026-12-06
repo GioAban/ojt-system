@@ -81,7 +81,7 @@ public class PasswordResetService {
         if (account == null) throw new ActionException(410, "This link isn't valid. Request a new one.");
 
         String studentNumber = account instanceof Student s ? s.getStudentNumber() : null;
-        String problem = RegistrationService.passwordProblemFor(password, confirm, studentNumber);
+        String problem = com.iodev.practicum.util.PasswordRules.problem(password, confirm, studentNumber);
         if (problem != null) throw ActionException.bad(problem);
 
         LocalDateTime now = LocalDateTime.now();
@@ -99,7 +99,7 @@ public class PasswordResetService {
             students.save(s);
             to = s.getEmail();
             first = s.getFirstname();
-            college = RegistrationService.collegeOf(s.getCoordinator());
+            college = com.iodev.practicum.util.CollegeNames.of(s.getCoordinator());
             contact = "your coordinator";
         } else {
             User u = (User) account;
@@ -136,7 +136,7 @@ public class PasswordResetService {
         // ang may pansamantalang password o naka-disable ay coordinator ang nagre-reset
         if (s.getEmailVerifiedAt() == null || s.hasTemporaryPassword() || s.isDisabled()) return null;
         return new Account(EmailToken.STUDENT, s.getId(), s.getEmail(), s.getFirstname(),
-                RegistrationService.collegeOf(s.getCoordinator()));
+                com.iodev.practicum.util.CollegeNames.of(s.getCoordinator()));
     }
 
     /** Ang Student o User ng token; null kapag wala na o naka-archive */
@@ -155,7 +155,7 @@ public class PasswordResetService {
 
     private String collegeOfUser(User u) {
         Coordinator c = coordinators.findByUserId(u.getId()).orElse(null);
-        return RegistrationService.collegeOf(c);
+        return com.iodev.practicum.util.CollegeNames.of(c);
     }
 
     private static String firstWord(String fullname) {

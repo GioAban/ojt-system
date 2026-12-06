@@ -1,7 +1,9 @@
 package com.iodev.practicum.controller;
 
 import com.iodev.practicum.model.Coordinator;
+import com.iodev.practicum.model.Student;
 import com.iodev.practicum.repository.CoordinatorRepository;
+import com.iodev.practicum.repository.StudentManagementRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -12,16 +14,20 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * "To do" ng Dashboard: mga bilang na may direktang link (naghihintay ng checking, registration,
+ * "To do" ng Dashboard: mga bilang na may direktang link (naghihintay ng checking, hindi pa naka-set up na account,
  * application). Maliliit na COUNT query lang; walang binabago.
+ * Batch 16: ang "Registrations to approve" ay napalitan ng "Not set up yet" (Imported, Temporary password, Expired;
+ * hindi naka-archive o naka-disable), gamit ang parehong tuntunin ng badge (Student.accountDisplay).
  */
 @RestController
 public class CoordinatorTodoController {
 
-    public record Todo(long forChecking, long pendingRegistrations, long pendingApplications) {}
+    /** notSetUpExpiringSoon: sa mga hindi pa naka-set up, ilan ang mag-e-expire sa loob ng 7 araw */
+    public record Todo(long forChecking, long notSetUp, long notSetUpExpiringSoon, long pendingApplications) {}
 
     @Autowired private CoordinatorRepository coordinatorRepository;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private StudentManagementRepository students;
 
     @GetMapping("/api/coordinator/dashboard/todo")
     @Transactional(readOnly = true)
@@ -41,13 +47,20 @@ public class CoordinatorTodoController {
         long dtr = count("select count(*) from signed_dtrs d join monthly_dtrs m on m.id = d.monthly_dtr_id"
                 + " where d.status = 'For Checking' and m.is_archived = 0"
                 + " and d.student_id in (select s.id" + mine + ")", cid, semesterId);
-        // Sa mano-manong pag-verify, kasama ang naghihintay na i-verify ng coordinator mismo
-        String waiting = c.isManualVerification() ? "r.status in ('PENDING', 'EMAIL_PENDING')" : "r.status = 'PENDING'";
-        long registrations = count("select count(*) from student_registrations r where " + waiting
-                + " and r.coordinator_id = ? and r.semester_id = ?", cid, semesterId);
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+        long notSetUp = 0;
+        long expiringSoon = 0;
+        for (Student s : students.findForManagement(cid, semesterId)) {
+            if (Boolean.TRUE.equals(s.getIsArchived())) continue;
+            String state = s.accountDisplay(now);
+            if (!Student.IMPORTED.equals(state) && !Student.TEMPORARY.equals(state) && !Student.EXPIRED.equals(state)) continue;
+            notSetUp++;
+            java.time.LocalDateTime exp = s.getDefaultPasswordExpiresAt();
+            if (exp != null && exp.isAfter(now) && exp.isBefore(now.plusDays(7))) expiringSoon++;
+        }
         long applications = count("select count(*) from company_applications a where a.status = 'PENDING'"
                 + " and a.student_id in (select s.id" + mine + ")", cid, semesterId);
-        return ResponseEntity.ok(new Todo(requirements + weekly + dtr, registrations, applications));
+        return ResponseEntity.ok(new Todo(requirements + weekly + dtr, notSetUp, expiringSoon, applications));
     }
 
     private long count(String sql, Object... args) {

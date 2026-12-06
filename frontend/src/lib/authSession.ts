@@ -3,7 +3,7 @@ import { deleteCachedForOwner } from "@/offline/db";
 import { setSharedDevice } from "@/offline/session";
 import { refreshSyncSummary } from "@/offline/syncSummary";
 
-/** Ang sagot ng login (password o Google) at ng Google registration na nakagawa agad ng account */
+/** Ang sagot ng login (password o Google) */
 export interface AuthData {
   token: string;
   email: string;

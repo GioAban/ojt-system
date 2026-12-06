@@ -5,7 +5,6 @@ import com.iodev.practicum.model.Role;
 import com.iodev.practicum.model.Student;
 import com.iodev.practicum.model.User;
 import com.iodev.practicum.repository.CoordinatorRepository;
-import com.iodev.practicum.repository.StudentRegistrationRepository;
 import com.iodev.practicum.repository.UserRepository;
 import com.iodev.practicum.security.JwtUtil;
 import com.iodev.practicum.security.LoginIdentifierResolver;
@@ -40,8 +39,6 @@ class StudentLoginRateLimitTest {
         encoder = mock(PasswordEncoder.class);
         when(encoder.matches(anyString(), anyString())).thenAnswer(inv -> inv.getArgument(0).equals(inv.getArgument(1)));
 
-        StudentRegistrationRepository registrations = mock(StudentRegistrationRepository.class);
-        when(registrations.findForLogin(anyString())).thenReturn(List.of());
         LoginIdentifierResolver resolver = mock(LoginIdentifierResolver.class);
         when(resolver.resolveEmail(anyString())).thenAnswer(inv -> inv.getArgument(0));
         // Bawat email ay isang Registered na student na "right-password" ang password
@@ -59,7 +56,6 @@ class StudentLoginRateLimitTest {
         when(jwt.generateToken(anyString())).thenReturn("jwt");
 
         controller = new StudentAuthController();
-        ReflectionTestUtils.setField(controller, "registrations", registrations);
         ReflectionTestUtils.setField(controller, "loginIdentifierResolver", resolver);
         ReflectionTestUtils.setField(controller, "passwordEncoder", encoder);
         ReflectionTestUtils.setField(controller, "jwtUtil", jwt);

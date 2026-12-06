@@ -170,7 +170,7 @@ export const isPending = (spec: FieldSpec, pending: PendingMap) => spec.key in p
 
 /** Itinatabi o inaalis (kapag bumalik sa nasa system) ang isang pagbabago */
 /** Batch 14: ang sensitibong datos ng Not registered ay ang student mismo ang maglalagay */
-const NOT_REGISTERED_PERSONAL = "Added by the student after they register (Not registered students have no birthday, address, parent or guardian yet).";
+const NOT_REGISTERED_PERSONAL = "Added by the student when they set up their account (until then there is no birthday, address, parent or guardian).";
 
 export function withPending(pending: PendingMap, spec: FieldSpec, value: string | null): PendingMap {
   const next = { ...pending };

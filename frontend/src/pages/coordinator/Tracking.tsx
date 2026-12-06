@@ -63,6 +63,7 @@ import {
   StudentHeadCells,
   formatStudentName,
 } from "@/components/tracking/StudentColumns";
+import { courseLine } from "@/lib/courseLine";
 import { ColumnsMenu, useHiddenColumns } from "@/components/tracking/ColumnsMenu";
 import { TrackingCards } from "@/components/tracking/TrackingCards";
 import { ScrollShadow, SummaryStrip } from "@/components/tracking/TrackingLayout";
@@ -1795,6 +1796,7 @@ export default function Tracking() {
           studentId={reviewTarget.student.id}
           itemId={reviewTarget.requirement.id}
           studentName={formatStudentName(reviewTarget.student)}
+          studentCourse={courseLine(reviewTarget.student)}
           itemLabel={reviewTarget.requirement.title}
           initialStatus={
             reviewTarget.student.statuses[String(reviewTarget.requirement.id)] ??

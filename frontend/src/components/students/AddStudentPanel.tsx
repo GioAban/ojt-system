@@ -28,7 +28,7 @@ interface AddForm extends StudentForm {
   /** Batch 16: hanggang 5 numero, ang una ang pangunahin */
   contacts: string[];
   requiredHours: string;
-  /** record = datos lang (Not registered); login = may default password na (Registered) */
+  /** record = datos lang (Not registered); login = may default password na (Imported, setup sa unang login) */
   account: "record" | "login";
   attested: boolean;
   /** Batch 16: Subject code ng OJT class (opsyonal dito) */
@@ -62,8 +62,8 @@ function Field({ label, required = false, error, hint, children, className }: {
 
 /**
  * Batch 14: "+ Add student" na buong form, inline sa taas ng table. Kaunting datos lang (pangalan, Student ID,
- * section, at opsyonal na email at contact): ang birthday, address at magulang/guardian ay ang student mismo
- * ang maglalagay pagkatapos mag-register. Karaniwan: datos lang (Not registered) na iuugnay kapag nag-register.
+ * Course code, opsyonal na Subject code, email at mga contact number): ang birthday, address at magulang/guardian ay ang student mismo
+ * ang maglalagay sa setup ng account. Batch 16: walang sariling pagpaparehistro; Give login kapag kailangan na.
  */
 export function AddStudentPanel({ semesterId, defaultCourse, onClose, onCreated }: Props) {
   const [form, setForm] = useState<AddForm>(EMPTY);
@@ -247,7 +247,7 @@ export function AddStudentPanel({ semesterId, defaultCourse, onClose, onCreated 
         <p id="add-student-privacy" className="flex items-start gap-2 text-xs text-muted-foreground">
           <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
           Only what's needed for the practicum is collected here. Birthday, address and parent or guardian are added by the
-          student after they register, when they accept the privacy notice. Your name and the date are saved with this record.
+          student when they set up their account and accept the privacy notice. Your name and the date are saved with this record.
         </p>
       </div>
 

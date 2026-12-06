@@ -4,7 +4,6 @@ import com.iodev.practicum.dto.StudentManagementDtos.ChangePasswordRequest;
 import com.iodev.practicum.model.Student;
 import com.iodev.practicum.repository.StudentManagementRepository;
 import com.iodev.practicum.service.RateLimiter;
-import com.iodev.practicum.service.RegistrationService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -89,7 +88,7 @@ public class StudentPasswordController {
         if (!limiter.allow("student:set-password:" + s.getId(), 5, HOUR)) {
             return ResponseEntity.status(429).body("Too many attempts. Please try again later.");
         }
-        String problem = RegistrationService.passwordProblemFor(r == null ? null : r.password(),
+        String problem = com.iodev.practicum.util.PasswordRules.problem(r == null ? null : r.password(),
                 r == null ? null : r.confirmPassword(), s.getStudentNumber());
         if (problem != null) return ResponseEntity.badRequest().body(problem);
 

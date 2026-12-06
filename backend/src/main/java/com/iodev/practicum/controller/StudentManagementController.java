@@ -45,7 +45,6 @@ public class StudentManagementController {
     @Autowired private CoordinatorRepository coordinatorRepository;
     @Autowired private StudentManagementRepository repository;
     @Autowired private com.iodev.practicum.service.RequiredHoursService requiredHours;
-    @Autowired private com.iodev.practicum.repository.StudentRegistrationRepository registrations;
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private StudentProfileService studentProfileService;
     @Autowired private AccountEmailService accountEmails;
@@ -70,9 +69,8 @@ public class StudentManagementController {
         if (coordinator == null) return noProfile();
 
         List<StudentRow> rows = new ArrayList<>();
-        java.util.Set<Long> pending = new java.util.HashSet<>(registrations.findPendingLinkStudentIds(coordinator.getId()));
         for (Student s : repository.findForManagement(coordinator.getId(), semesterId)) {
-            rows.add(toRow(s, pending.contains(s.getId())));
+            rows.add(toRow(s));
         }
         Program p = coordinator.getProgram();
         return ResponseEntity.ok(new StudentListResponse(
@@ -117,10 +115,6 @@ public class StudentManagementController {
             if (repository.numberExists(number, r.semesterId())) {
                 return ResponseEntity.status(409).body("That student number already exists in this semester.");
             }
-            if (registrations.numberTaken(number, r.semesterId(), null)) {
-                return ResponseEntity.status(409).body(
-                        "A registration with this Student ID is waiting in Registrations. Verify or reject it first.");
-            }
             if (email != null && accountEmails.inUse(email, AccountEmailService.Exclude.NONE)) {
                 return ResponseEntity.status(409).body(AccountEmailService.IN_USE);
             }
@@ -154,7 +148,7 @@ public class StudentManagementController {
                         s.accountDisplay(now), expires.toLocalDate().toString(), DefaultPassword.RULE,
                         StudentAccountService.example(s));
             }
-            return ResponseEntity.ok(new StudentCreated(toRow(s, false), credentials));
+            return ResponseEntity.ok(new StudentCreated(toRow(s), credentials));
         } catch (Invalid e) {
             return bad(e.getMessage());
         } catch (ActionException e) {
@@ -398,7 +392,7 @@ public class StudentManagementController {
             by = em.find(com.iodev.practicum.model.User.class, s.getRecordEncodedBy()) instanceof com.iodev.practicum.model.User u
                     ? u.getFullname() : null;
         }
-        String state = accountStateOf(s, !s.isRegistered() && !registrations.findPendingLinks(s.getId()).isEmpty());
+        String state = accountStateOf(s);
         return new RecordInfo(state, s.getRecordSource(), by, str(s.getRecordEncodedAt()), str(s.getRecordAttestedAt()),
                 str(s.getRegisteredAt()), str(s.getPrivacyAckAt()), s.getPrivacyAckVersion());
     }
@@ -480,11 +474,6 @@ public class StudentManagementController {
     }
 
     private StudentRow toRow(Student s) {
-        return toRow(s, Student.NOT_REGISTERED.equals(s.effectiveAccountState())
-                && !registrations.findPendingLinks(s.getId()).isEmpty());
-    }
-
-    private StudentRow toRow(Student s, boolean pendingLink) {
         Department d = s.getDepartment();
         Company c = d == null ? null : d.getCompany();
         return new StudentRow(
@@ -493,15 +482,14 @@ public class StudentManagementController {
                 s.getSubjectCode(), s.getStatus(), Boolean.TRUE.equals(s.getIsArchived()),
                 c == null ? null : c.getName(), d == null ? null : SupervisorResolver.departmentLabel(d.getName()),
                 hasAccount(s),
-                accountStateOf(s, pendingLink),
+                accountStateOf(s),
                 s.getOjtSubjectCode(), str(s.getDefaultPasswordExpiresAt()), str(s.getSetupCompletedAt()),
                 s.getDisabledReason(), s.getEmailVerifiedAt() != null, ContactNumbers.of(s));
     }
 
-    /** Batch 16: ang badge; PENDING lang kapag Not registered at may naghihintay na registration */
-    private static String accountStateOf(Student s, boolean pendingLink) {
-        String state = s.accountDisplay(java.time.LocalDateTime.now());
-        return Student.NOT_REGISTERED.equals(state) && pendingLink ? "PENDING" : state;
+    /** Batch 16: ang badge (wala nang PENDING: wala nang sariling pagpaparehistro) */
+    private static String accountStateOf(Student s) {
+        return s.accountDisplay(java.time.LocalDateTime.now());
     }
 
     private boolean owns(Coordinator coordinator, Student s) {

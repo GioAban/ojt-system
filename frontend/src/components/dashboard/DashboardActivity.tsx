@@ -9,7 +9,7 @@ import { ActivitySections, GlanceSection } from "@/components/analytics/sections
 
 /**
  * Lahat ng chart ng Dashboard: ang buod ng semester (status, progress, on time vs late) at ang "Activity this semester"
- * (requirements, DTR, weekly reports, evaluations, company requests, applications, registrations). Hiwalay na chunk
+ * (requirements, DTR, weekly reports, evaluations, company requests, applications, account status). Hiwalay na chunk
  * (lazy, kasama ang Recharts) para mabilis ang unang labas ng Dashboard; parehong chart component ng Analytics.
  */
 export default function DashboardActivity({ semesterId, data }: { semesterId: number; data: CoordinatorDashboard }) {

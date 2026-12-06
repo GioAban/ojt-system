@@ -180,7 +180,7 @@ export default function AnalyticsPage() {
         </p>
       )}
       <p className="mt-3 text-xs text-muted-foreground">
-        Day-to-day work for the current semester (status per requirement, DTR, weekly reports, registrations) is on the Dashboard.
+        Day-to-day work for the current semester (status per requirement, DTR, weekly reports, account status) is on the Dashboard.
       </p>
 
       <TrendsSection state={trends} />

@@ -272,7 +272,7 @@ export function StudentDrawer({ studentId, onClose, onRowChange }: Props) {
                   // Batch 14: sensitibong datos: ang student ang maglalagay pagkatapos mag-register (at pumayag sa privacy notice)
                   <EditItem label="Birthday, address, parent and guardian" wide>
                     <span className="block px-2 py-1 text-xs text-muted-foreground">
-                      Added by the student after they register and accept the privacy notice.
+                      Added by the student when they set up their account and accept the privacy notice.
                     </span>
                   </EditItem>
                 )}
@@ -309,7 +309,7 @@ export function StudentDrawer({ studentId, onClose, onRowChange }: Props) {
               <details className="rounded-lg border p-3 text-sm">
                 <summary className="cursor-pointer font-medium">More account options</summary>
                 <div className="mt-3 flex flex-col gap-3">
-                  {!(d.student.accountState === "NOT_REGISTERED" || d.student.accountState === "PENDING") && (
+                  {d.student.accountState !== "NOT_REGISTERED" && (
                     <>
                       <p className="text-xs text-muted-foreground">
                         Type a password for them instead of the temporary one. They still choose their own when they sign in.

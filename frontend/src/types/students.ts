@@ -29,10 +29,10 @@ export interface StudentRow {
 }
 
 /**
- * Batch 14 + 16: REGISTERED, PENDING (may naghihintay na registration), NOT_REGISTERED, IMPORTED (first login
+ * Batch 14 + 16: REGISTERED, NOT_REGISTERED, IMPORTED (first login
  * pending), TEMPORARY (temporary password), EXPIRED (temporary password expired), DISABLED.
  */
-export type AccountState = "REGISTERED" | "PENDING" | "NOT_REGISTERED" | "IMPORTED" | "TEMPORARY" | "EXPIRED" | "DISABLED";
+export type AccountState = "REGISTERED" | "NOT_REGISTERED" | "IMPORTED" | "TEMPORARY" | "EXPIRED" | "DISABLED";
 
 /** Batch 16: sagot ng Reset password / Give login: ang tuntunin, hindi ang password */
 export interface AccountResult {
@@ -104,83 +104,6 @@ export interface StudentForm {
   gender: string;
   year: string;
   course: string;
-}
-
-/** Bilang ng registration bawat status */
-export interface EnrollmentLinkState {
-  exists: boolean;
-  token: string | null;
-  open: boolean;
-  dueDate: string | null;
-  active: boolean;
-  pending: number;
-  verified: number;
-  rejected: number;
-  total: number;
-  /** "Also require my approval" */
-  requireApproval: boolean;
-  /** Hindi pa na-verify ang email */
-  awaitingEmail: number;
-  revoked: number;
-}
-
-/**
- * EMAIL_PENDING = hinihintay ang link sa email; PENDING = hinihintay ang approval ng coordinator;
- * VERIFIED = may account na; REJECTED; REVOKED = inalis ang account
- */
-export type RegistrationStatus = "EMAIL_PENDING" | "PENDING" | "VERIFIED" | "REJECTED" | "REVOKED";
-
-/** Isang row sa Pending registrations tab */
-export interface RegistrationRow {
-  id: number;
-  studentNumber: string;
-  lastname: string;
-  firstname: string;
-  middleInitial: string | null;
-  year: string | null;
-  gender: string;
-  course: string;
-  email: string;
-  status: RegistrationStatus;
-  rejectReason: string | null;
-  createdAt: string | null;
-  decidedAt: string | null;
-  /** Na-verify ng student ang email (false sa mga registration bago nagkaroon ng email) */
-  emailVerified: boolean;
-  /** Kailan huling naipadala ang verification link */
-  linkSentAt: string | null;
-  /** Ang account na nagawa (para sa Revoke) */
-  studentId: number | null;
-  provider?: string | null;
-  /** Batch 14: ang record (Not registered) na iuugnay; null = bagong student */
-  linkStudentId?: number | null;
-  /** strong | weak | null (hindi pa napatunayan ang email) */
-  linkMatch?: "strong" | "weak" | null;
-}
-
-/** Batch 14: paghahambing bago ang "Verify and link" */
-export interface LinkCompare {
-  registrationId: number;
-  studentId: number;
-  recordAddedAt: string | null;
-  registeredAt: string | null;
-  match: "strong" | "weak";
-  emailVerified: boolean;
-  fields: { label: string; record: string | null; registration: string | null; differs: boolean }[];
-}
-
-export interface BulkResult {
-  done: number;
-  skipped: number;
-  problems: string[];
-}
-
-/** Ang lumang sagot ng approve ng registration (dating may password); para sa Registrations lang */
-export interface ApprovalResult {
-  studentId: number;
-  name: string;
-  email: string;
-  temporaryPassword: string;
 }
 
 /** Batch 16: resulta ng isang id sa bulk (pareho ang hugis sa server) */

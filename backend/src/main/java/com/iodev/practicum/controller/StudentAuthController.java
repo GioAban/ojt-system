@@ -4,13 +4,10 @@ import com.iodev.practicum.dto.AuthResponse;
 import com.iodev.practicum.dto.LoginRequest;
 import com.iodev.practicum.model.Student;
 import com.iodev.practicum.model.StudentAccountEvent;
-import com.iodev.practicum.model.StudentRegistration;
-import com.iodev.practicum.repository.StudentRegistrationRepository;
 import com.iodev.practicum.security.JwtUtil;
 import com.iodev.practicum.security.LoginIdentifierResolver;
 import com.iodev.practicum.service.AccountEvents;
 import com.iodev.practicum.service.RateLimiter;
-import com.iodev.practicum.service.RegistrationService;
 import com.iodev.practicum.util.DefaultPassword;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -53,9 +50,6 @@ public class StudentAuthController {
 
     @Autowired
     private RateLimiter limiter;
-
-    @Autowired
-    private StudentRegistrationRepository registrations;
 
     @Autowired
     private LoginIdentifierResolver loginIdentifierResolver;
@@ -102,15 +96,7 @@ public class StudentAuthController {
             }
         }
 
-        if (candidates.isEmpty() && !input.isEmpty()) {
-            // Nag-register pero hindi pa verified (o na-reject): ipaalam lang kapag tama ang password,
-            // para walang malaman ang ibang tao tungkol sa registration
-            for (StudentRegistration r : registrations.findForLogin(input).stream().limit(5).toList()) {
-                if (passwordEncoder.matches(password, r.getPasswordHash())) {
-                    return ResponseEntity.status(403).body(RegistrationService.loginMessage(r));
-                }
-            }
-        }
+        // Batch 16: wala nang sariling pagpaparehistro, kaya wala nang "hindi pa verified" na sagot dito
         return ResponseEntity.status(401).body(INVALID);
     }
 

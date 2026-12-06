@@ -20,6 +20,8 @@ interface ReviewStudentBase {
   lastname: string;
   middleInitial: string | null;
   subjectCode: string;
+  /** Batch 16: Subject code (hal. C223-C224) */
+  ojtSubjectCode?: string | null;
 }
 
 export interface WeeklyReviewStudent extends ReviewStudentBase {

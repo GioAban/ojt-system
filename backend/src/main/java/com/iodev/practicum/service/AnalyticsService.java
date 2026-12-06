@@ -178,8 +178,7 @@ public class AnalyticsService {
         return em.createNativeQuery("SELECT se.id, se.semester FROM semesters se WHERE se.id IN ("
                         + "SELECT s.semester_id FROM students s WHERE s.coordinator_id = :c "
                         + "UNION SELECT c.semester_id FROM companies c WHERE c.coordinator_id = :c "
-                        + "UNION SELECT r.semester_id FROM document_requirements r WHERE r.coordinator_id = :c AND r.system_key IS NULL "
-                        + "UNION SELECT g.semester_id FROM student_registrations g WHERE g.coordinator_id = :c) "
+                        + "UNION SELECT r.semester_id FROM document_requirements r WHERE r.coordinator_id = :c AND r.system_key IS NULL) "
                         + "ORDER BY se.id DESC")
                 .setParameter("c", coordinatorId).getResultList();
     }
@@ -482,11 +481,6 @@ public class AnalyticsService {
                 + " AND d.company_id IS NOT NULL GROUP BY 1", sc)) {
             companies.put(num(r[0]), num(r[1]));
         }
-        Map<Long, long[]> regs = new HashMap<>();
-        for (Object[] r : rows("SELECT g.semester_id, COUNT(*), SUM(CASE WHEN g.student_id IS NOT NULL THEN 1 ELSE 0 END) "
-                + "FROM student_registrations g WHERE g.coordinator_id = :c AND g.semester_id IN (:sems) GROUP BY 1", sc)) {
-            regs.put(num(r[0]), new long[]{num(r[1]), num(r[2])});
-        }
 
         List<TrendRow> out = new ArrayList<>();
         names.forEach((id, name) -> {
@@ -498,10 +492,9 @@ public class AnalyticsService {
             long eligible = s == null ? 0 : num(s[5]);
             long[] q = req.getOrDefault(id, new long[2]);
             Double[] e = evals.getOrDefault(id, new Double[2]);
-            long[] g = regs.getOrDefault(id, new long[2]);
             // Placement rate: deployed o completed ÷ Approved o higit pa (Batch 12)
             out.add(new TrendRow(id, name, SchoolYears.key(name), n, placed, completed, pct(placed, eligible), pct(completed, n),
-                    hours, pct(q[0], q[1]), e[0], e[1], companies.getOrDefault(id, 0L), g[0], g[1], eligible));
+                    hours, pct(q[0], q[1]), e[0], e[1], companies.getOrDefault(id, 0L), eligible));
         });
         return new Trends(out);
     }
@@ -514,7 +507,7 @@ public class AnalyticsService {
     // Dashboard: gawain ngayong semester (isang semester, walang filter)
     // ---------------------------------------------------------------------
 
-    public Activity activity(Long coordinatorId, Long semesterId, boolean accepting, boolean manualVerification) {
+    public Activity activity(Long coordinatorId, Long semesterId, boolean accepting) {
         Scope sc = Scope.semester(coordinatorId, semesterId);
         List<Stack> perRequirement = new ArrayList<>();
         for (ReqRow r : requirementCounts(sc)) {
@@ -611,8 +604,7 @@ public class AnalyticsService {
                 + "WHERE " + where(sc) + " GROUP BY 1 ORDER BY 2 DESC", sc);
 
         return new Activity(perRequirement, heatmap(sc), perMonth, dtrStatus, weekly, toSlices(weeklyOverall, STATUS_LABELS),
-                evaluationStatus, requests, accepting, applications, registrations(sc, manualVerification),
-                manualVerification);
+                evaluationStatus, requests, accepting, applications, accountStatus(sc));
     }
 
     private Heatmap heatmap(Scope sc) {
@@ -655,30 +647,22 @@ public class AnalyticsService {
         return new Heatmap(new ArrayList<>(rowLabels.values()), weeks, grid);
     }
 
-    /** Registrations ng saklaw (walang section/company: wala pang student) */
-    Registrations registrations(Scope sc, boolean manualVerification) {
-        Map<String, String> labels = new LinkedHashMap<>(REG_LABELS);
-        if (manualVerification) labels.put("EMAIL_PENDING", "Awaiting verification");
-        Map<String, Double> byStatus = new LinkedHashMap<>();
-        for (String k : labels.keySet()) byStatus.put(k, 0d);
-        for (Object[] r : rows("SELECT r.status, COUNT(*) FROM student_registrations r WHERE r.coordinator_id = :c "
-                + "AND r.semester_id IN (:sems) GROUP BY 1", sc)) {
-            byStatus.merge(str(r[0]), (double) num(r[1]), Double::sum);
+    /**
+     * Batch 16: Account status ng saklaw: isang bilang bawat kalagayan, gamit ang parehong tuntunin ng badge
+     * (Student.accountDisplay). Ang Archived ay hiwalay (hindi kasama sa iba). Ang kabuuan ay ang lahat ng student.
+     */
+    public List<Slice> accountStatus(Scope sc) {
+        Map<String, Double> counts = new LinkedHashMap<>();
+        for (String k : ACCOUNT_LABELS.keySet()) counts.put(k, 0d);
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+        List<Student> all = em.createQuery("select s from Student s where s.coordinator.id = :c and s.semester.id in :sems",
+                        Student.class)
+                .setParameter("c", sc.coordinatorId()).setParameter("sems", sc.semesterIds()).getResultList();
+        for (Student s : all) {
+            String key = Boolean.TRUE.equals(s.getIsArchived()) ? "ARCHIVED" : s.accountDisplay(now);
+            counts.merge(key, 1d, Double::sum);
         }
-        List<WeekCount> perWeek = new ArrayList<>();
-        String week = WEEK.formatted("r.created_at");
-        for (Object[] r : rows("SELECT " + week + ", COUNT(*) FROM student_registrations r WHERE r.coordinator_id = :c "
-                + "AND r.semester_id IN (:sems) GROUP BY 1 ORDER BY 1", sc)) {
-            LocalDate d = date(r[0]);
-            perWeek.add(new WeekCount(d == null ? "" : d.toString(), num(r[1])));
-        }
-        Object[] f = one("SELECT COUNT(*), "
-                + "SUM(CASE WHEN r.email_verified_at IS NOT NULL OR r.student_id IS NOT NULL THEN 1 ELSE 0 END), "
-                + "SUM(CASE WHEN r.student_id IS NOT NULL THEN 1 ELSE 0 END), "
-                + "SUM(CASE WHEN r.manually_verified_at IS NOT NULL THEN 1 ELSE 0 END) "
-                + "FROM student_registrations r WHERE r.coordinator_id = :c AND r.semester_id IN (:sems)", sc);
-        return new Registrations(toSlices(byStatus, labels), perWeek,
-                new Funnel(num(f[0]), num(f[1]), num(f[2]), num(f[3])));
+        return toSlices(counts, ACCOUNT_LABELS);
     }
 
     // ---------------------------------------------------------------------
@@ -783,13 +767,16 @@ public class AnalyticsService {
     static final Map<String, String> BUCKET_LABELS = Map.of(
             "b0", "0-24%", "b25", "25-49%", "b50", "50-74%", "b75", "75-99%", "b100", "100%", "none", "No required hours");
     static final List<String> SCORE_BUCKETS = List.of("Below 75", "75-79", "80-84", "85-89", "90-94", "95-100");
-    static final Map<String, String> REG_LABELS = new LinkedHashMap<>();
+    /** Batch 16: mga label ng Account status (pareho sa badge sa Students) */
+    static final Map<String, String> ACCOUNT_LABELS = new LinkedHashMap<>();
     static {
-        REG_LABELS.put("EMAIL_PENDING", "Awaiting email");
-        REG_LABELS.put("PENDING", "Needs approval");
-        REG_LABELS.put("VERIFIED", "Account created");
-        REG_LABELS.put("REJECTED", "Rejected");
-        REG_LABELS.put("REVOKED", "Revoked");
+        ACCOUNT_LABELS.put(Student.NOT_REGISTERED, "Not registered");
+        ACCOUNT_LABELS.put(Student.IMPORTED, "Imported, first login pending");
+        ACCOUNT_LABELS.put(Student.TEMPORARY, "Temporary password");
+        ACCOUNT_LABELS.put(Student.EXPIRED, "Password expired");
+        ACCOUNT_LABELS.put(Student.REGISTERED, "Registered");
+        ACCOUNT_LABELS.put(Student.DISABLED, "Disabled");
+        ACCOUNT_LABELS.put("ARCHIVED", "Archived");
     }
 
     private static List<Slice> toSlices(Map<String, Double> values, Map<String, String> labels) {

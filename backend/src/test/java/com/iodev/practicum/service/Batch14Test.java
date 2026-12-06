@@ -5,14 +5,10 @@ import com.iodev.practicum.controller.CompanyListingControllerAccess;
 import com.iodev.practicum.controller.CompanyRequestController;
 import com.iodev.practicum.controller.CoordinatorDashboardController;
 import com.iodev.practicum.controller.CoordinatorSettingsController;
-import com.iodev.practicum.controller.EnrollmentController;
-import com.iodev.practicum.controller.RegistrationController;
 import com.iodev.practicum.controller.StudentAuthController;
 import com.iodev.practicum.controller.StudentManagementController;
 import com.iodev.practicum.dto.DashboardDtos.Dashboard;
 import com.iodev.practicum.dto.LoginRequest;
-import com.iodev.practicum.dto.RegistrationDtos.LinkCompare;
-import com.iodev.practicum.dto.RegistrationDtos.RegisterRequest;
 import com.iodev.practicum.dto.StudentManagementDtos.StudentCreateRequest;
 import com.iodev.practicum.dto.StudentManagementDtos.StudentCreated;
 import com.iodev.practicum.dto.StudentManagementDtos.StudentEdit;
@@ -53,10 +49,6 @@ class Batch14Test {
 
     @PersistenceContext private EntityManager em;
     @Autowired private StudentManagementController management;
-    @Autowired private EnrollmentController enrollment;
-    @Autowired private RegistrationController registrationController;
-    @Autowired private RegistrationService registrationService;
-    @Autowired private RegistrationEmailService registrationEmails;
     @Autowired private CustomUserDetailsService userDetails;
     @Autowired private StudentAuthController studentAuth;
     @Autowired private PasswordResetService passwordReset;
@@ -111,11 +103,6 @@ class Batch14Test {
         MockHttpServletRequest h = new MockHttpServletRequest();
         h.setRemoteAddr("10.14." + (int) (Math.random() * 250) + "." + (int) (Math.random() * 250));
         return h;
-    }
-
-    private ResponseEntity<?> register(Setup s, String number, String email) {
-        return enrollment.register(new RegisterRequest(s.link().getToken(), number, "Signup", "Person", null,
-                "4th Year", "Female", email, PASSWORD, PASSWORD, true, null, null), http());
     }
 
     private StudentRegistration latestRegistration(String number) {
@@ -274,11 +261,10 @@ class Batch14Test {
         assertNull(r.getBirthday());
         assertNull(r.getAddress());
 
-        // Email ng coordinator (users), ng ibang student (kahit iba ang laki ng titik), o ng naghihintay na registration
+        // Email ng coordinator (users) o ng ibang student (kahit iba ang laki ng titik)
         String[] used = {
                 s.c().getUser().getEmail().toUpperCase(),
-                " rec-" + s.t().tag + "@test.local",
-                s.t().registration(s.c(), s.sem(), StudentRegistration.PENDING).getEmail()};
+                " rec-" + s.t().tag + "@test.local"};
         int i = 0;
         for (String email : used) {
             ResponseEntity<?> res = management.create(new StudentCreateRequest(s.sem().getId(), "AE" + (i++) + "-" + s.t().tag,
@@ -292,11 +278,11 @@ class Batch14Test {
                 "Last", "First", null, "Female", null, null, null, null, null, "record", false), auth(s.c()));
         assertEquals(400, noAttest.getStatusCode().value());
 
-        // Naghihintay na registration na may parehong Student ID
+        // Batch 16: ang lumang registration (email o Student ID) ay hindi na humaharang: kasaysayan na lang ito
         StudentRegistration waiting = s.t().registration(s.c(), s.sem(), StudentRegistration.PENDING);
         ResponseEntity<?> pending = management.create(new StudentCreateRequest(s.sem().getId(), waiting.getStudentNumber(),
-                "Last", "First", null, "Female", null, null, null, null, null, "record", true), auth(s.c()));
-        assertEquals(409, pending.getStatusCode().value());
+                "Last", "First", null, "Female", null, null, waiting.getEmail(), null, null, "record", true), auth(s.c()));
+        assertEquals(200, pending.getStatusCode().value(), String.valueOf(pending.getBody()));
 
         // Hindi maidadagdag ang sensitibong datos habang Not registered; ang email ay puwede (natatangi)
         for (String field : List.of("birthday", "address", "parent", "guardian")) {
@@ -338,165 +324,6 @@ class Batch14Test {
         assertNotNull(before);
         assertNotNull(after);
         assertEquals(before.totals().students() + 1, after.totals().students());
-    }
-
-    // ---------------------------------------------------------------------
-    // Pag-link kapag nag-register
-    // ---------------------------------------------------------------------
-
-    @Test
-    void registeringWithTheRecordsIdLinksInsteadOfFailingAndExposesNothing() {
-        Setup s = setup("lk");
-        String number = "LK-" + s.t().tag;
-        Student r = record(s, number, "secret-" + s.t().tag + "@test.local");
-
-        ResponseEntity<?> res = register(s, number, "someone-" + s.t().tag + "@test.local");
-        assertEquals(200, res.getStatusCode().value(), String.valueOf(res.getBody()));
-        // Ang sagot ay pareho sa karaniwang registration: walang datos ng record
-        String body = String.valueOf(res.getBody());
-        for (String secret : List.of("Recordlast", "Recordfirst", "secret-", "09170000001", "BSIT 4A")) {
-            assertFalse(body.contains(secret), "response leaks " + secret + ": " + body);
-        }
-        assertEquals(Map.of("state", "submitted", "verification", "email"), res.getBody());
-
-        StudentRegistration reg = latestRegistration(number);
-        assertEquals(r.getId(), reg.getLinkStudentId());
-        assertEquals(1, studentsWithNumber(s.sem(), number));
-    }
-
-    @Test
-    void strongMatchWithAVerifiedEmailLinksAutomaticallyKeepingTheRecord() {
-        Setup s = setup("st");
-        String number = "ST-" + s.t().tag;
-        String email = "strong-" + s.t().tag + "@test.local";
-        Student r = record(s, number, email);
-        assertEquals(200, register(s, number, email.toUpperCase()).getStatusCode().value());
-        StudentRegistration reg = latestRegistration(number);
-
-        RegistrationEmailService.VerifyResult v = registrationEmails.completeEmailVerification(reg, true, false);
-        assertEquals("created", v.result());
-        // Ang pangalan sa sagot ay galing sa registration, hindi sa record
-        assertEquals("Person", v.firstName());
-
-        fresh(r);
-        assertEquals(Student.REGISTERED, r.getAccountState());
-        assertEquals(email, r.getEmail());
-        assertEquals("Recordlast", r.getLastname(), "the coordinator's data is kept");
-        assertNotNull(r.getPrivacyAckAt());
-        assertNotNull(r.getRegisteredAt());
-        assertEquals(StudentRegistration.VERIFIED, reg.getStatus());
-        assertEquals(StudentRegistration.MATCH_STRONG, reg.getLinkMatch());
-        assertEquals(r.getId(), reg.getStudentId());
-        assertEquals(1, studentsWithNumber(s.sem(), number));
-        assertTrue(encoder.matches(PASSWORD, r.getPassword()));
-        assertNotNull(userDetails.loadUserByUsername(email));
-    }
-
-    @Test
-    void weakMatchWaitsForTheCoordinatorThenLinksOnVerify() {
-        Setup s = setup("wk");
-        String number = "WK-" + s.t().tag;
-        Student r = record(s, number, null);   // walang email sa record
-        assertEquals(200, register(s, number, "weak-" + s.t().tag + "@test.local").getStatusCode().value());
-        StudentRegistration reg = latestRegistration(number);
-
-        assertEquals("awaiting_approval", registrationEmails.completeEmailVerification(reg, true, false).result());
-        assertEquals(StudentRegistration.PENDING, reg.getStatus());
-        assertEquals(StudentRegistration.MATCH_WEAK, reg.getLinkMatch());
-        assertEquals(Student.NOT_REGISTERED, fresh(r).getAccountState());
-        assertEquals("PENDING", management.list(s.sem().getId(), auth(s.c())).getBody().toString()
-                .contains("accountState=PENDING") ? "PENDING" : "missing");
-
-        // Side-by-side (coordinator lang)
-        LinkCompare cmp = (LinkCompare) registrationController.linkCompare(reg.getId(), auth(s.c())).getBody();
-        assertNotNull(cmp);
-        assertEquals("weak", cmp.match());
-        assertTrue(cmp.fields().stream().anyMatch(f -> f.label().equals("Last name") && f.differs()));
-        Coordinator other = s.t().coordinator("other");
-        assertEquals(404, registrationController.linkCompare(reg.getId(), auth(other)).getStatusCode().value());
-
-        Student linked = registrationService.verify(reg);
-        assertEquals(r.getId(), linked.getId());
-        assertEquals(Student.REGISTERED, fresh(r).getAccountState());
-        assertEquals(1, studentsWithNumber(s.sem(), number));
-    }
-
-    @Test
-    void sameEmailVerifiedByTheCoordinatorOrWithApprovalOnStillWaits() {
-        Setup s = setup("mv");
-        String number = "MV-" + s.t().tag;
-        String email = "manual-" + s.t().tag + "@test.local";
-        record(s, number, email);
-        assertEquals(200, register(s, number, email).getStatusCode().value());
-        StudentRegistration reg = latestRegistration(number);
-        // skipApproval = true: ang coordinator ang nag-verify ng email (hindi ang student)
-        assertEquals("awaiting_approval", registrationEmails.completeEmailVerification(reg, false, true).result());
-
-        Setup s2 = setup("ap");
-        s2.link().setRequireApproval(true);
-        String number2 = "AP-" + s2.t().tag;
-        String email2 = "approval-" + s2.t().tag + "@test.local";
-        record(s2, number2, email2);
-        assertEquals(200, register(s2, number2, email2).getStatusCode().value());
-        assertEquals("awaiting_approval",
-                registrationEmails.completeEmailVerification(latestRegistration(number2), true, false).result());
-    }
-
-    @Test
-    void bulkApproveNeverLinksWithoutTheSideBySideCheck() {
-        Setup s = setup("bk");
-        String number = "BK-" + s.t().tag;
-        record(s, number, null);
-        register(s, number, "stu-bk-" + s.t().tag + "@test.local");
-        StudentRegistration linked = latestRegistration(number);
-        assertNotNull(RegistrationController.bulkVerifyProblem(linked));
-        assertTrue(RegistrationController.bulkVerifyProblem(linked).contains("Compare and link"));
-        assertNull(RegistrationController.bulkVerifyProblem(s.t().registration(s.c(), s.sem(), StudentRegistration.PENDING)));
-    }
-
-    @Test
-    void rejectingALinkedRegistrationLeavesTheRecordUnchanged() {
-        Setup s = setup("rj");
-        String number = "RJ-" + s.t().tag;
-        Student r = record(s, number, null);
-        register(s, number, "stu-rj-" + s.t().tag + "@test.local");
-        StudentRegistration reg = latestRegistration(number);
-        registrationEmails.completeEmailVerification(reg, true, false);
-        registrationService.reject(reg, "Not my student");
-        fresh(r);
-        assertEquals(Student.NOT_REGISTERED, r.getAccountState());
-        assertNull(r.getEmail());
-        assertEquals("Recordlast", r.getLastname());
-    }
-
-    @Test
-    void otherCoordinatorsArchivedOrRegisteredRecordsAreNotLinked() {
-        Setup s = setup("ox");
-        // Record ng ibang coordinator sa parehong semester
-        Coordinator other = s.t().coordinator("ox2");
-        Student foreign = s.t().student(other, s.sem(), "OX1-" + s.t().tag, "For Approval", null);
-        foreign.setEmail(null);
-        foreign.setAccountState(Student.NOT_REGISTERED);
-        // Naka-archive na record
-        Student archived = record(s, "OX2-" + s.t().tag, null);
-        archived.setIsArchived(true);
-        em.flush();
-        for (String number : List.of("OX1-" + s.t().tag, "OX2-" + s.t().tag)) {
-            ResponseEntity<?> res = register(s, number, "ox-" + UUID.randomUUID() + "@test.local");
-            assertEquals(409, res.getStatusCode().value(), number);
-        }
-
-        // Nagkaroon na ng account ang record bago ang pag-verify
-        String number = "OX3-" + s.t().tag;
-        Student r = record(s, number, null);
-        register(s, number, "ox3-" + s.t().tag + "@test.local");
-        StudentRegistration reg = latestRegistration(number);
-        registrationEmails.completeEmailVerification(reg, true, false);
-        r.setAccountState(Student.REGISTERED);
-        r.setEmail("taken-" + s.t().tag + "@test.local");
-        em.flush();
-        ActionException e = assertThrows(ActionException.class, () -> registrationService.verify(reg));
-        assertEquals(409, e.getStatus());
     }
 
     // ---------------------------------------------------------------------

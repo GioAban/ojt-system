@@ -28,6 +28,7 @@ import {
   StudentHeadCells,
   formatStudentName,
 } from "@/components/tracking/StudentColumns";
+import { courseLine } from "@/lib/courseLine";
 import { STATUS_CONFIG, STATUS_ORDER } from "@/components/tracking/statusConfig";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -465,6 +466,7 @@ export function EvaluationPanel({ semesterId, evaluationKey, search }: Evaluatio
           studentId={review.id}
           itemId={requirement.id}
           studentName={formatStudentName(review)}
+          studentCourse={courseLine(review)}
           itemLabel={requirement.title}
           evaluation
           initialStatus={review.status}

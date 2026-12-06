@@ -1,17 +1,7 @@
 package com.iodev.practicum.service.google;
 
-import com.iodev.practicum.model.GoogleRegistrationTicket;
-import com.iodev.practicum.repository.GoogleRegistrationTicketRepository;
-import org.springframework.test.util.ReflectionTestUtils;
-
-import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Optional;
-import java.util.concurrent.atomic.AtomicLong;
-
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
 
 /**
  * Pekeng Google para sa mga test: ang "credential" ay pangalan lang ng nakarehistrong identity o error.
@@ -23,29 +13,8 @@ public class FakeGoogle implements GoogleTokenVerifier {
 
     public final Map<String, GoogleIdentity> identities = new HashMap<>();
     public final Map<String, GoogleAuthException> failures = new HashMap<>();
-    public final Map<Long, GoogleRegistrationTicket> tickets = new HashMap<>();
     public final GoogleNonceStore nonces = new GoogleNonceStore();
-    public final GoogleRegistrationTicketRepository ticketRepository = mock(GoogleRegistrationTicketRepository.class);
     public String lastNonce;
-    private final AtomicLong ids = new AtomicLong(1);
-
-    public FakeGoogle() {
-        when(ticketRepository.save(any())).thenAnswer(inv -> {
-            GoogleRegistrationTicket t = inv.getArgument(0);
-            if (t.getId() == null) ReflectionTestUtils.setField(t, "id", ids.getAndIncrement());
-            tickets.put(t.getId(), t);
-            return t;
-        });
-        when(ticketRepository.findByTokenHash(anyString())).thenAnswer(inv -> tickets.values().stream()
-                .filter(t -> t.getTokenHash().equals(inv.getArgument(0))).findFirst());
-        when(ticketRepository.consume(anyLong(), any())).thenAnswer(inv -> {
-            GoogleRegistrationTicket t = tickets.get((Long) inv.getArgument(0));
-            LocalDateTime now = inv.getArgument(1);
-            if (t == null || t.getUsedAt() != null || !t.getExpiresAt().isAfter(now)) return 0;
-            t.setUsedAt(now);
-            return 1;
-        });
-    }
 
     /** Identity na ang nonce ay ang huling ibinigay (gaya ng totoong button) */
     public FakeGoogle person(String credential, String sub, String email, boolean verified) {
@@ -54,7 +23,7 @@ public class FakeGoogle implements GoogleTokenVerifier {
     }
 
     public GoogleAuthService service(boolean enabled) {
-        return new GoogleAuthService(new GoogleSettings(enabled ? CLIENT : "", true, 15), this, nonces, ticketRepository);
+        return new GoogleAuthService(new GoogleSettings(enabled ? CLIENT : "", true, 15), this, nonces);
     }
 
     /** Bagong nonce mula sa store (ang ibibigay ng /api/auth/google/nonce) */
@@ -81,7 +50,4 @@ public class FakeGoogle implements GoogleTokenVerifier {
                 id.familyName(), nonce));
     }
 
-    public Optional<GoogleRegistrationTicket> only() {
-        return tickets.values().stream().findFirst();
-    }
 }

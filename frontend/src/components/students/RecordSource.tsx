@@ -8,7 +8,7 @@ export function RecordSource({ record }: { record: RecordInfo }) {
     lines.push(`Added by ${record.encodedBy ?? "a coordinator"}${record.encodedAt ? ` on ${formatDateTime(record.encodedAt)}` : ""}`
       + (record.attestedAt ? ", confirmed from official school records" : ""));
   } else if (record.source === "REGISTRATION") {
-    lines.push("Created when the student registered with your link");
+    lines.push("Created from a registration with your old link");
   }
   if (record.registeredAt) lines.push(`Registered ${formatDateTime(record.registeredAt)}`);
   if (record.privacyAckAt) {

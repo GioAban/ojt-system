@@ -31,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class AnalyticsExportTest {
 
     static final List<String> SHEETS = List.of("Summary", "Students", "Requirements", "DTR", "Weekly reports",
-            "Evaluations", "Evaluation criteria", "Companies", "Company history", "Registrations", "Applications");
+            "Evaluations", "Evaluation criteria", "Companies", "Company history", "Applications");
 
     @PersistenceContext private EntityManager em;
     @Autowired private AnalyticsExportService export;
@@ -106,7 +106,9 @@ class AnalyticsExportTest {
             assertTrue(history.getLastRowNum() >= 1);
             assertEquals("First placement", text(history, "Reason"));
 
-            assertEquals(1, wb.getSheet("Registrations").getLastRowNum());
+            // Batch 16: wala na ang Registrations sheet; may Account status sa Summary at Subject code sa Students
+            assertTrue(dump(wb).contains("Account status"));
+            assertEquals("Subject code", students.getRow(0).getCell(7).getStringCellValue());
 
             String everything = dump(wb);
             assertFalse(everything.contains("B1-" + t.tag), "another coordinator's student must not appear");

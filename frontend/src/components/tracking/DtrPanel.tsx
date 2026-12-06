@@ -32,6 +32,7 @@ import {
   StudentHeadCells,
   formatStudentName,
 } from "@/components/tracking/StudentColumns";
+import { courseLine } from "@/lib/courseLine";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -803,6 +804,7 @@ export function DtrPanel({
           studentId={review.student.id}
           itemId={review.column.id}
           studentName={formatStudentName(review.student)}
+          studentCourse={courseLine(review.student)}
           itemLabel={review.column.month}
           hint={review.hint}
           initialStatus={

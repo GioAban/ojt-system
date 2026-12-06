@@ -2,12 +2,9 @@ package com.iodev.practicum.service.google;
 
 import com.iodev.practicum.model.Student;
 import com.iodev.practicum.model.StudentNotification;
-import com.iodev.practicum.model.StudentRegistration;
 import com.iodev.practicum.repository.StudentManagementRepository;
 import com.iodev.practicum.repository.StudentNotificationRepository;
-import com.iodev.practicum.repository.StudentRegistrationRepository;
 import com.iodev.practicum.service.CoordinatorNotifier;
-import com.iodev.practicum.service.RegistrationService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -24,7 +21,7 @@ import java.util.List;
  * 1) Student na naka-link sa sub na ito. 2) Kung wala: student na may parehong email (verified ng Google) at
  * wala pang naka-link na Google: iuugnay (ang Google ang nagpatunay na kanya ang email; kapareho ng epekto
  * ng "Forgot password"). Ang may ibang naka-link na Google ay hindi kailanman papalitan.
- * 3) Kung wala pa ring student: ang mensahe ng Google registration (naghihintay / na-reject), o "Register first".
+ * 3) Kung wala pa ring student: "No account" (Batch 16: ang coordinator ang gumagawa ng account).
  * Coordinator, staff at director: hindi kasama (password lang sila).
  */
 @Service
@@ -34,23 +31,21 @@ public class GoogleSignInService {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     public static final String NO_ACCOUNT_MESSAGE =
-            "No account yet. Register first using the link from your coordinator.";
+            "No account uses this Google email. Sign in with your Student ID and the temporary password from your coordinator.";
     public static final String MISMATCH_MESSAGE =
             "This Google account isn't linked to your OJT account. Sign in with your email and password.";
     public static final String INACTIVE_MESSAGE =
             "Your account is no longer active. If you think this is a mistake, contact your coordinator.";
 
     private final StudentManagementRepository students;
-    private final StudentRegistrationRepository registrations;
     private final StudentNotificationRepository studentNotifications;
     private final CoordinatorNotifier notifier;
     private final PasswordEncoder passwordEncoder;
 
-    public GoogleSignInService(StudentManagementRepository students, StudentRegistrationRepository registrations,
+    public GoogleSignInService(StudentManagementRepository students,
                                StudentNotificationRepository studentNotifications, CoordinatorNotifier notifier,
                                PasswordEncoder passwordEncoder) {
         this.students = students;
-        this.registrations = registrations;
         this.studentNotifications = studentNotifications;
         this.notifier = notifier;
         this.passwordEncoder = passwordEncoder;
@@ -91,12 +86,7 @@ public class GoogleSignInService {
             return match;
         }
 
-        // Walang account: baka may Google registration na naghihintay o na-reject
-        StudentRegistration r = registrations.findFirstByGoogleSubOrderByIdDesc(id.sub()).orElse(null);
-        if (r != null && (StudentRegistration.PENDING.equals(r.getStatus())
-                || StudentRegistration.REJECTED.equals(r.getStatus()))) {
-            throw new GoogleAuthException(403, GoogleAuthException.BLOCKED, RegistrationService.loginMessage(r));
-        }
+        // Batch 16: wala nang Google registration; walang account = walang account
         throw new GoogleAuthException(404, GoogleAuthException.NO_ACCOUNT, NO_ACCOUNT_MESSAGE);
     }
 

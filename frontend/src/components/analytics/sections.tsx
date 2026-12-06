@@ -20,8 +20,8 @@ import { Button } from "@/components/ui/button";
  * Mga chart ng Analytics (buod ng maraming semester) at ng Dashboard (ngayong semester). Iisang ChartCard at iisang
  * hanay ng chart (components/charts) para pareho ang itsura; ang pamagat at "!" ay galing sa lib/metrics/definitions.
  * Batch 12: inalis ang mga umuulit (Weekly report status donut, Semester comparison bilang hiwalay na table,
- * Placement status donut at Students by section na nasa Placement status by section na, Verification funnel na nasa
- * Registrations na).
+ * Placement status donut at Students by section na nasa Placement status by section na). Batch 16: Account status
+ * ang pumalit sa Registrations.
  */
 
 // ---------------------------------------------------------------------------
@@ -117,14 +117,10 @@ export function TrendsSection({ state }: { state: SectionState<TrendsData> }) {
             {d && <BarsV data={data} xKey="label" series={["midtermAvg", "finalAvg"]} formatX={shortSemester} longLabels
               config={{ midtermAvg: { label: "Midterm", color: TONE.neutral }, finalAvg: { label: "Final", color: TONE.series } }} />}
           </ChartCard>
-          <ChartCard metric="trendCompaniesRegistrations" icon={Building2} state={common}
-            table={table(["Companies", "Registrations", "Accounts created"], (r) => [r.companies, r.registrations, r.accountsCreated])}>
-            {d && <BarsV data={data} xKey="label" series={["companies", "registrations", "accountsCreated"]} formatX={shortSemester} longLabels
-              config={{
-                companies: { label: "Companies", color: TONE.series },
-                registrations: { label: "Registrations", color: TONE.neutral },
-                accountsCreated: { label: "Accounts created", color: TONE.good },
-              }} />}
+          <ChartCard metric="trendCompanies" icon={Building2} state={common}
+            table={table(["Companies"], (r) => [r.companies])}>
+            {d && <BarsV data={data} xKey="label" series={["companies"]} formatX={shortSemester} longLabels
+              config={{ companies: { label: "Companies", color: TONE.series } }} />}
           </ChartCard>
         </div>
       )}
@@ -135,7 +131,7 @@ export function TrendsSection({ state }: { state: SectionState<TrendsData> }) {
 /** Lahat ng bilang ng Trends bilang isang table, isang row bawat semester */
 function SemesterTable({ rows }: { rows: TrendRow[] }) {
   const head = ["Semester", "Students", "Placed", "Completed", "Placement", "Completion", "Hours", "Req. done", "Midterm", "Final",
-    "Companies", "Registrations", "Accounts"];
+    "Companies"];
   return (
     <div className="rounded-xl border bg-card">
       <div className="overflow-x-auto">
@@ -151,7 +147,7 @@ function SemesterTable({ rows }: { rows: TrendRow[] }) {
               <tr key={r.semesterId} className="border-b last:border-0">
                 <th scope="row" className="px-4 py-2 text-left font-medium">{r.semester}</th>
                 {[r.students, r.placed, r.completed, formatPercent(r.placementPct), formatPercent(r.completionPct), formatPercent(r.hoursAvgPct),
-                  formatPercent(r.reqDonePct), r.midtermAvg ?? "–", r.finalAvg ?? "–", r.companies, r.registrations, r.accountsCreated].map((v, i) => (
+                  formatPercent(r.reqDonePct), r.midtermAvg ?? "–", r.finalAvg ?? "–", r.companies].map((v, i) => (
                   <td key={i} className="px-3 py-2 text-right">{v}</td>
                 ))}
               </tr>
@@ -372,12 +368,11 @@ export function GlanceSection({ data }: { data: CoordinatorDashboard }) {
 /** Lahat ng chart ng "Activity this semester" sa Dashboard (isang request: /analytics/activity) */
 export function ActivitySections({ state }: { state: SectionState<ActivityData> }) {
   const d = state.data;
-  const reg = d?.registrations;
+  const accounts = d?.accountStatus ?? [];
   const weeklyTotal = d ? d.weekly.reduce<Record<string, number>>((acc, w) => {
     for (const k of SUBMISSION_KEYS) acc[k] = (acc[k] ?? 0) + (w.values[k] ?? 0);
     return acc;
   }, {}) : null;
-  const regRows = reg ? reg.byStatus.map((s) => ({ ...s })) : [];
   return (
     <>
       <SectionTitle title="Requirements this semester" />
@@ -416,7 +411,7 @@ export function ActivitySections({ state }: { state: SectionState<ActivityData> 
         </ChartCard>
       </div>
 
-      <SectionTitle title="Companies and registrations this semester" />
+      <SectionTitle title="Companies and accounts this semester" />
       <div className={CHART_GRID}>
         <ChartCard metric="companyRequests" icon={ChartPie} state={cardState(state, !!d && total(d.requests) === 0)}
           footer={d ? `Accepting new requests: ${d.accepting ? "Yes" : "No"}.` : undefined}
@@ -427,26 +422,10 @@ export function ActivitySections({ state }: { state: SectionState<ActivityData> 
           table={d ? sliceTable(d.applications, "Status", "Applications") : undefined} summary={d ? sliceSummary(d.applications) : undefined}>
           {d && <Donut data={d.applications} config={statusConfig(d.applications, "Applications")} centerLabel="Applications" />}
         </ChartCard>
-        <ChartCard metric="registrationsByStatus" icon={UserPlus} state={cardState(state, !!reg && total(reg.byStatus) === 0)}
-          footer={reg ? (
-            <>
-              From {reg.funnel.registered} registration{reg.funnel.registered === 1 ? "" : "s"}: {reg.funnel.emailVerified}{" "}
-              {d?.manualVerification ? "verified" : "verified their email"}, {reg.funnel.accountCreated} have an account
-              {reg.funnel.manual > 0 ? `, ${reg.funnel.manual} verified by you` : ""}.
-            </>
-          ) : undefined}
-          table={reg ? {
-            columns: ["Status", "Registrations"],
-            rows: [...regRows.map((s) => [s.label, s.value] as (string | number)[]),
-              ["Registered (all)", reg.funnel.registered], ["Email verified", reg.funnel.emailVerified], ["Account created", reg.funnel.accountCreated]],
-          } : undefined}
-          summary={reg ? sliceSummary(reg.byStatus) : undefined}>
-          {reg && <BarsH data={asRows(regRows)} config={single("value", "Registrations")} labelWidth={130}
-            tones={regRows.map((s) => toneOf(s.key))} />}
-        </ChartCard>
-        <ChartCard metric="registrationsOverTime" icon={TrendingUp} state={cardState(state, !!reg && reg.perWeek.length === 0)}
-          table={reg ? { columns: ["Week of", "Registrations"], rows: reg.perWeek.map((w) => [weekLabel(w.week), w.count]) } : undefined}>
-          {reg && <AreaTrend data={reg.perWeek} xKey="week" yKey="count" formatX={weekLabel} config={single("count", "Registrations")} />}
+        <ChartCard metric="accountStatus" icon={UserPlus} state={cardState(state, !!d && total(accounts) === 0)}
+          table={d ? sliceTable(accounts, "Account", "Students") : undefined} summary={d ? sliceSummary(accounts) : undefined}>
+          {d && <BarsH data={asRows(accounts)} config={single("value", "Students")} labelWidth={170}
+            tones={accounts.map((s) => toneOf(s.key))} />}
         </ChartCard>
       </div>
     </>

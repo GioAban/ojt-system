@@ -124,30 +124,6 @@ public class StudentManagementDtos {
             /* Batch 14 */
             RecordInfo record) {}
 
-    // ---------------------------------------------------------------------
-    // Registration link
-    // ---------------------------------------------------------------------
-
-    /** dueDate = yyyy-MM-dd (huling araw na bukas ang link). Bilang ng registration bawat status. */
-    public record EnrollmentLinkState(
-            boolean exists,
-            String token,
-            boolean open,
-            String dueDate,
-            boolean active,
-            long pending,
-            long verified,
-            long rejected,
-            long total,
-            /* "Also require my approval" */
-            boolean requireApproval,
-            /* Hindi pa na-verify ang email */
-            long awaitingEmail,
-            long revoked) {}
-
-    /** requireApproval: null = huwag baguhin */
-    public record EnrollmentLinkRequest(Long semesterId, String dueDate, Boolean open, Boolean requireApproval) {}
-
     /** Resulta ng pag-accept/reset; ang temporaryPassword ay ang default password (ID + initials) */
     public record ApprovalResult(
             Long studentId,

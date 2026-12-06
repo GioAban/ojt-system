@@ -29,7 +29,7 @@ interface Props {
 
 /**
  * Buod ng isang student, read-only: progreso, company, training, personal at kasaysayan ng company.
- * Iisa para sa Applicants (Companies), Registrations, Deployed students, Company information at Tracking.
+ * Iisa para sa Applicants (Companies), Deployed students, Company information at Tracking.
  */
 export function StudentSummarySheet({ studentId, onClose, showTrackingLink = true, context, actions }: Props) {
   const [detail, setDetail] = useState<{ id: number; data: StudentDetail | null; error: string } | null>(null);

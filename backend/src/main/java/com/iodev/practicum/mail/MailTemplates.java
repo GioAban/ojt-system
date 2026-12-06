@@ -32,45 +32,6 @@ public class MailTemplates {
     // Ang mga email
     // ---------------------------------------------------------------------
 
-    public static MailContent verifyEmail(String college, String firstName, String url) {
-        String c = college(college);
-        return new MailContent(c, "Verify your email for the OJT System", "Verify your email",
-                List.of(greeting(firstName),
-                        "Please confirm your email to finish registering for the " + c + " OJT System."),
-                "Verify my email", url,
-                "This link expires in 24 hours and works once. If you didn't register, you can ignore this email.");
-    }
-
-    public static MailContent accountReady(String college, String firstName, String loginUrl) {
-        String c = college(college);
-        return new MailContent(c, "Your OJT System account is ready", "Your account is ready",
-                List.of(greeting(firstName),
-                        "Your coordinator approved your registration. You can now log in to the " + c + " OJT System."),
-                "Log in", loginUrl,
-                "Use the email and password you registered with.");
-    }
-
-    public static MailContent registrationNotApproved(String college, String firstName, String loginUrl) {
-        String c = college(college);
-        return new MailContent(c, "Your OJT System registration wasn't approved", "Registration not approved",
-                List.of(greeting(firstName),
-                        "Your coordinator didn't approve your registration for the " + c + " OJT System.",
-                        "To see the reason, try logging in with the email and password you registered with. "
-                                + "You can register again with the correct details, or contact your coordinator."),
-                "Open the OJT System", loginUrl,
-                "If you didn't register, you can ignore this email.");
-    }
-
-    public static MailContent accessRevoked(String college, String firstName) {
-        String c = college(college);
-        return new MailContent(c, "Your OJT System access was removed", "Your access was removed",
-                List.of(greeting(firstName),
-                        "Your coordinator removed your access to the " + c + " OJT System. You can't log in anymore.",
-                        "If you think this is a mistake, please contact your coordinator."),
-                null, null,
-                "You're receiving this because an account was created with this email.");
-    }
-
     public static MailContent passwordReset(String college, String firstName, String url) {
         String c = college(college);
         return new MailContent(c, "Reset your OJT System password", "Reset your password",

@@ -3,9 +3,7 @@ package com.iodev.practicum.service;
 import com.iodev.practicum.model.Coordinator;
 import com.iodev.practicum.model.Student;
 import com.iodev.practicum.model.StudentAccountEvent;
-import com.iodev.practicum.model.StudentRegistration;
 import com.iodev.practicum.repository.StudentManagementRepository;
-import com.iodev.practicum.repository.StudentRegistrationRepository;
 import com.iodev.practicum.util.DefaultPassword;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -31,15 +29,12 @@ public class StudentAccountService {
     public record Result(Long studentId, String name, String state, String expiresAt, String rule, String example) {}
 
     private final StudentManagementRepository students;
-    private final StudentRegistrationRepository registrations;
     private final PasswordEncoder encoder;
     private final AccountEmailService accountEmails;
     private final AccountEvents events;
 
-    public StudentAccountService(StudentManagementRepository students, StudentRegistrationRepository registrations,
-                                 PasswordEncoder encoder, AccountEmailService accountEmails, AccountEvents events) {
+    public StudentAccountService(StudentManagementRepository students, PasswordEncoder encoder, AccountEmailService accountEmails, AccountEvents events) {
         this.students = students;
-        this.registrations = registrations;
         this.encoder = encoder;
         this.accountEmails = accountEmails;
         this.events = events;
@@ -120,13 +115,6 @@ public class StudentAccountService {
         s.setAccountState(Student.IMPORTED);
         s.setIsVerified(false);
         students.save(s);
-        // Ang naghihintay na registration na iuugnay sana rito ay hindi na kailangan
-        for (StudentRegistration pendingLink : registrations.findPendingLinks(s.getId())) {
-            pendingLink.setStatus(StudentRegistration.REJECTED);
-            pendingLink.setRejectReason("Your coordinator created your account. Sign in with the details they gave you.");
-            pendingLink.setDecidedAt(now);
-            registrations.save(pendingLink);
-        }
         events.byCoordinator(s, StudentAccountEvent.LOGIN_GIVEN, coordinator, null, null);
         return result(s, expires);
     }
@@ -159,7 +147,8 @@ public class StudentAccountService {
     }
 
     /**
-     * Archive o restore. Ang pagbalik sa student na na-revoke (dating Registrations) ay nag-aalis din ng revoke.
+     * Archive o restore. Ang pagbalik sa student na na-revoke (dating Registrations) ay nag-aalis din ng revoke
+     * (ang lumang registration row ay hindi na ginagalaw: kasaysayan na lang ito).
      * Ibinabalik kung may nagbago.
      */
     public boolean archive(Coordinator coordinator, Long id, boolean archived, String bulkId) {
@@ -172,13 +161,6 @@ public class StudentAccountService {
         } else if (s.getAccessRevokedAt() != null) {
             s.setAccessRevokedAt(null);
             s.setAccessRevokeReason(null);
-            registrations.findFirstByStudentIdOrderByIdDesc(s.getId())
-                    .filter(r -> StudentRegistration.REVOKED.equals(r.getStatus()))
-                    .ifPresent(r -> {
-                        r.setStatus(StudentRegistration.VERIFIED);
-                        r.setRejectReason(null);
-                        registrations.save(r);
-                    });
         }
         students.save(s);
         events.byCoordinator(s, archived ? StudentAccountEvent.ARCHIVED : StudentAccountEvent.UNARCHIVED,

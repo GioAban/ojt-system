@@ -5,12 +5,11 @@ import {
   ArchiveRestore,
   Building2,
   Eye,
-  QrCode,
+  KeyRound,
   SlidersHorizontal,
   Plus,
   Search,
   Upload,
-  UserPlus,
   UserCheck,
   Users,
 } from "lucide-react";
@@ -41,7 +40,6 @@ import { AccountStateBadge } from "@/components/students/AccountStateBadge";
 import { accountStateOf, notSetUp } from "@/lib/accountState";
 import { contactsLineError, contactsOf, joinContacts } from "@/lib/contactNumbers";
 import { StudentBulkBar } from "@/components/students/StudentBulkBar";
-import { PendingRegistrationsTab } from "@/components/students/PendingRegistrationsTab";
 import { CompanyInformationTable } from "@/components/company-info/CompanyInformationTable";
 import { SelectCell } from "@/components/students/SelectCell";
 import { StudentDrawer } from "@/components/students/StudentDrawer";
@@ -73,7 +71,7 @@ const BASE = "/coordinator/student-management";
 type StatusFilter = "active" | "archived" | "all";
 type PlacementFilter = "all" | "placed" | "unplaced";
 /** Batch 16: mga kalagayan ng account (ang Archived ay ang Status na Archived) */
-type AccountFilter = "all" | "registered" | "imported" | "temporary" | "notsetup" | "expired" | "notregistered" | "disabled" | "pending";
+type AccountFilter = "all" | "registered" | "imported" | "temporary" | "notsetup" | "expired" | "notregistered" | "disabled";
 
 const ACCOUNT_FILTERS: { value: AccountFilter; label: string }[] = [
   { value: "all", label: "Any account" },
@@ -84,7 +82,6 @@ const ACCOUNT_FILTERS: { value: AccountFilter; label: string }[] = [
   { value: "expired", label: "Password expired" },
   { value: "notregistered", label: "Not registered" },
   { value: "disabled", label: "Disabled" },
-  { value: "pending", label: "Registration pending" },
 ];
 
 function accountFrom(v: string | null): AccountFilter {
@@ -207,10 +204,9 @@ export default function Students() {
   const [showContact, setShowContact] = useState(false);
   // ?student=ID (hal. galing sa Dashboard) ay agad nagbubukas ng detalye ng student
   const [searchParams, setSearchParams] = useSearchParams();
-  // ?tab=registrations (hal. galing sa notification) ay agad nagbubukas ng Pending registrations
-  type StudentsTab = "students" | "registrations" | "company-info";
-  const tabFrom = (v: string | null): StudentsTab =>
-    v === "registrations" ? "registrations" : v === "company-info" ? "company-info" : "students";
+  // Batch 16: wala na ang Registrations tab; ang lumang ?tab=registrations ay bumabalik sa Students
+  type StudentsTab = "students" | "company-info";
+  const tabFrom = (v: string | null): StudentsTab => (v === "company-info" ? "company-info" : "students");
   const [tab, setTabState] = useState<StudentsTab>(() => tabFrom(searchParams.get("tab")));
   /** Ang tab ay nasa URL din (Back/Forward, reload, link galing sa ibang page) */
   function setTab(next: StudentsTab) {
@@ -229,9 +225,8 @@ export default function Students() {
   const [seenTabParam, setSeenTabParam] = useState(tabParam);
   if (tabParam !== seenTabParam) {
     setSeenTabParam(tabParam);
-    if (tabParam === "registrations" || tabParam === "company-info") setTabState(tabFrom(tabParam));
+    setTabState(tabFrom(tabParam));
   }
-  const [pendingCount, setPendingCount] = useState(0);
   const [adding, setAdding] = useState(false);
   const [viewId, setViewId] = useState<number | null>(() => {
     const fromLink = Number(searchParams.get("student"));
@@ -260,7 +255,10 @@ export default function Students() {
   const active = students.filter((s) => !s.archived);
   const placed = active.filter((s) => s.companyName).length;
   const archivedCount = students.length - active.length;
-  const registered = active.filter((s) => s.registered).length;
+  // Batch 16: "set up" = Registered (sariling password na); ang Imported ay may login pero hindi pa naka-set up
+  const registered = active.filter((s) => accountStateOf(s) === "REGISTERED").length;
+  // kapareho ng filter na "Not set up yet" at ng To do sa Dashboard
+  const waitingSetup = active.filter((s) => notSetUp(accountStateOf(s))).length;
   const minWidth = Object.entries(COL).reduce(
     (sum, [k, w]) =>
       (k === "email" && !showEmail) || (k === "contact" && !showContact)
@@ -276,11 +274,11 @@ export default function Students() {
       if (year && s.year !== year) return false;
       if (placement === "placed" && !s.companyName) return false;
       if (placement === "unplaced" && s.companyName) return false;
+      // Batch 16: ayon sa badge (Student.accountDisplay)
       if (courseFilter && (s.subjectCode ?? "").trim().toLowerCase() !== courseFilter.toLowerCase()) return false;
       if (subjectFilter === NO_SUBJECT && (s.ojtSubjectCode ?? "").trim()) return false;
       if (subjectFilter && subjectFilter !== NO_SUBJECT
         && (s.ojtSubjectCode ?? "").trim().toLowerCase() !== subjectFilter.toLowerCase()) return false;
-      // Batch 14: Registered / Registration pending / Not registered
       const state = accountStateOf(s);
       if (account === "registered" && state !== "REGISTERED") return false;
       if (account === "imported" && state !== "IMPORTED") return false;
@@ -289,7 +287,6 @@ export default function Students() {
       if (account === "expired" && state !== "EXPIRED") return false;
       if (account === "notregistered" && state !== "NOT_REGISTERED") return false;
       if (account === "disabled" && state !== "DISABLED") return false;
-      if (account === "pending" && state !== "PENDING") return false;
       if (!q) return true;
       return [
         s.studentNumber,
@@ -400,14 +397,6 @@ export default function Students() {
               type="button"
               variant="outline"
               disabled={semesterId === null}
-              onClick={() => setTab("registrations")}
-            >
-              <QrCode className="h-4 w-4" /> Registration link
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={semesterId === null}
               onClick={() => navigate("/coordinator/students/import")}
             >
               <Upload className="h-4 w-4" /> Import
@@ -454,20 +443,6 @@ export default function Students() {
               <Users className="h-4 w-4" /> Students
             </TabButton>
             <TabButton
-              active={tab === "registrations"}
-              onClick={() => setTab("registrations")}
-            >
-              <UserPlus className="h-4 w-4" /> Pending registrations
-              {pendingCount > 0 && (
-                <span
-                  className="rounded-full bg-amber-500 px-1.5 text-xs font-medium text-white"
-                  aria-label={`${pendingCount} waiting`}
-                >
-                  {pendingCount}
-                </span>
-              )}
-            </TabButton>
-            <TabButton
               active={tab === "company-info"}
               onClick={() => setTab("company-info")}
             >
@@ -489,10 +464,10 @@ export default function Students() {
                 hint={`${active.length - placed} not placed yet`}
               />
               <StatCard
-                icon={QrCode}
-                label="Accounts"
+                icon={KeyRound}
+                label="Accounts set up"
                 value={`${registered}/${active.length}`}
-                hint={`${active.length - registered} not registered yet`}
+                hint={`${waitingSetup} not set up yet`}
               />
               <StatCard
                 icon={Archive}
@@ -665,7 +640,7 @@ export default function Students() {
                 {filtered.length === 0 ? (
                   <p className="rounded-xl border bg-card py-16 text-center text-sm text-muted-foreground">
                     {students.length === 0
-                      ? "No students yet. Share your registration link, or add a student."
+                      ? "No students yet. Import your class list, or add a student."
                       : "No students match your filters."}
                   </p>
                 ) : (
@@ -983,15 +958,6 @@ export default function Students() {
             <CompanyInformationTable key={semesterId} semesterId={semesterId} placement="students" onChanged={() => void refresh()} />
           )}
 
-          <div className={tab === "registrations" ? undefined : "hidden"}>
-            <PendingRegistrationsTab
-              key={semesterId}
-              semesterId={semesterId}
-              visible={tab === "registrations"}
-              onPendingChange={setPendingCount}
-              onVerified={() => void refresh()}
-            />
-          </div>
         </>
       )}
 

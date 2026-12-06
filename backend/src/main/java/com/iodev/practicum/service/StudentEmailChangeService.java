@@ -81,7 +81,7 @@ public class StudentEmailChangeService {
         }
         // Isinasara ng issue() ang mga lumang link ng student na ito
         String raw = tokens.issue(EmailToken.CHANGE_EMAIL, EmailToken.STUDENT, s.getId(), email, LINK_VALID_FOR);
-        mail.send(email, MailTemplates.confirmNewEmail(RegistrationService.collegeOf(s.getCoordinator()),
+        mail.send(email, MailTemplates.confirmNewEmail(com.iodev.practicum.util.CollegeNames.of(s.getCoordinator()),
                 s.getFirstname(), mail.webUrl("/confirm-email?token=" + raw)));
         return email;
     }
@@ -100,7 +100,7 @@ public class StudentEmailChangeService {
             throw new ActionException(429, "We just sent a link. Please wait a minute, or try again tomorrow.");
         }
         String raw = tokens.issue(EmailToken.CHANGE_EMAIL, EmailToken.STUDENT, s.getId(), email, LINK_VALID_FOR);
-        mail.send(email, MailTemplates.confirmNewEmail(RegistrationService.collegeOf(s.getCoordinator()),
+        mail.send(email, MailTemplates.confirmNewEmail(com.iodev.practicum.util.CollegeNames.of(s.getCoordinator()),
                 s.getFirstname(), mail.webUrl("/confirm-email?token=" + raw)));
         return email;
     }
@@ -161,7 +161,7 @@ public class StudentEmailChangeService {
 
         // Batch 16: abiso sa lumang address kapag napatunayan iyon (hindi kailanman sa hindi napatunayang email)
         if (old != null && !old.isBlank() && oldConfirmed) {
-            mail.send(old, MailTemplates.emailChanged(RegistrationService.collegeOf(s.getCoordinator()),
+            mail.send(old, MailTemplates.emailChanged(com.iodev.practicum.util.CollegeNames.of(s.getCoordinator()),
                     s.getFirstname(), MailService.mask(next), "your coordinator"));
         }
         log.info("Student {} changed their email", s.getId());
