@@ -7,7 +7,18 @@ import { LogoTile } from "@/components/brand/Logo";
  * Pampublikong page na walang login (verify email, forgot/reset password): logo ng system, isang card, mobile first.
  * Kapareho ng login page: CITE lang ang pagkakakilanlan.
  */
-export function AuthShell({ label, children, footer }: { label: string; children: ReactNode; footer?: ReactNode }) {
+export function AuthShell({
+  label,
+  children,
+  footer,
+  onPrivacy,
+}: {
+  label: string;
+  children: ReactNode;
+  footer?: ReactNode;
+  /** Batch 16: buksan ang Privacy Notice sa parehong page (walang nawawalang na-type) sa halip na lumipat */
+  onPrivacy?: () => void;
+}) {
   return (
     <main className="flex min-h-dvh flex-col bg-muted/40">
       <div className="mx-auto w-full max-w-md flex-1 px-4 pb-6 pt-6 sm:pt-16">
@@ -19,9 +30,15 @@ export function AuthShell({ label, children, footer }: { label: string; children
         {footer && <div className="mt-4 text-center text-sm text-muted-foreground">{footer}</div>}
       </div>
       <p className="flex flex-wrap justify-center gap-x-3 gap-y-1 px-4 pb-6 text-xs text-muted-foreground">
-        <a href="/privacy" className="underline underline-offset-2 hover:text-foreground">
-          Privacy Notice
-        </a>
+        {onPrivacy ? (
+          <button type="button" onClick={onPrivacy} className="underline underline-offset-2 hover:text-foreground">
+            Privacy Notice
+          </button>
+        ) : (
+          <a href="/privacy" className="underline underline-offset-2 hover:text-foreground">
+            Privacy Notice
+          </a>
+        )}
         <span>© {new Date().getFullYear()} CITE OJT System</span>
       </p>
     </main>

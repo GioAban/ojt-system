@@ -6,6 +6,19 @@ import { LoginLayout } from "@/components/login/LoginLayout";
 import { GoogleButton } from "@/components/auth/GoogleButton";
 import { getErrorMessage } from "@/lib/errors";
 import { homeFor, startSession, type AuthData } from "@/lib/authSession";
+import { saveSetupSession } from "@/lib/setupSession";
+
+/** Batch 16: pansamantalang password = setup token lang, walang session */
+interface SetupRequired {
+  setup: true;
+  setupToken: string;
+  firstName: string;
+}
+
+function isSetup(data: unknown): data is SetupRequired {
+  return typeof data === "object" && data !== null && (data as SetupRequired).setup === true
+    && typeof (data as SetupRequired).setupToken === "string";
+}
 
 const LOGIN_ENDPOINTS = [
   "/auth/login",
@@ -16,7 +29,9 @@ const LOGIN_ENDPOINTS = [
 export default function Login() {
   const navigate = useNavigate();
   // Galing sa "Log in again" (nag-expire ang login): ang datos sa device ay naghihintay pa
-  const relogin = Boolean((useLocation().state as { relogin?: boolean } | null)?.relogin);
+  const state = useLocation().state as { relogin?: boolean; setupAgain?: boolean } | null;
+  const relogin = Boolean(state?.relogin);
+  const setupAgain = Boolean(state?.setupAgain);
 
   if (localStorage.getItem("token")) {
     return <Navigate to={homeFor(localStorage.getItem("role"))} replace />;
@@ -29,15 +44,15 @@ export default function Login() {
 
     for (const endpoint of LOGIN_ENDPOINTS) {
       try {
-        const response = await api.post<AuthData>(endpoint, { email: identifier, password });
+        const response = await api.post<AuthData | SetupRequired>(endpoint, { email: identifier, password });
+        if (isSetup(response.data)) {
+          saveSetupSession({ token: response.data.setupToken, firstName: response.data.firstName ?? "", shared });
+          navigate("/setup", { replace: true });
+          return;
+        }
         // Offline mode: "This is a shared computer" = walang itatabi sa device sa session na ito
         startSession(response.data, shared);
-        // Kapag default password pa ang gamit ng student, ipapalit muna
-        if (response.data.mustChangePassword) {
-          navigate("/change-password", { replace: true });
-        } else {
-          navigate(homeFor(response.data.role), { replace: true });
-        }
+        navigate(homeFor(response.data.role), { replace: true });
         return;
       } catch (err) {
         if (axios.isAxiosError(err)) {
@@ -80,7 +95,13 @@ export default function Login() {
             onCredential={(credential, nonce) => handleGoogle(credential, nonce, shared)}
           />
         )}
-        notice={relogin ? "Your session expired. Log in again with the same account to send the changes saved on this device." : undefined}
+        notice={
+          relogin
+            ? "Your session expired. Log in again with the same account to send the changes saved on this device."
+            : setupAgain
+              ? "Please sign in again with your Student ID and temporary password to finish setting up your account."
+              : undefined
+        }
       />
     </LoginLayout>
   );

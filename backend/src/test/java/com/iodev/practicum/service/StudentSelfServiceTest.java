@@ -210,4 +210,41 @@ class StudentSelfServiceTest {
                 .getStatusCode().value());
         storage.delete(key);
     }
+
+    /** Batch 16: sariling Course code (nasa Account history), mga contact number, at ang paalala sa Home */
+    @Test
+    void studentEditsCourseCodeAndContactNumbers() {
+        TestData t = new TestData(em);
+        Semester sem = t.semester("Self16 " + t.tag);
+        Coordinator c = t.coordinator("slf16");
+        Student s = t.student(c, sem, "S16-" + t.tag, "Approved", null);
+        s.setContact(null);
+        s.setOtherContacts(null);
+        em.flush();
+        Authentication a = auth(s.getEmail());
+
+        HomeResponse before = (HomeResponse) profile.requirements(a).getBody();
+        assertEquals("contact", before.profileMissing().get(0), "a missing contact number is in the Home reminder");
+
+        assertEquals(400, profile.updateProfile(body("course", "BS*IT"), a).getStatusCode().value());
+        String old = s.getSubjectCode();
+        ResponseEntity<?> ok = profile.updateProfile(body("course", " bscs ",
+                "contacts", java.util.List.of("0928 765 4321", "0917 123 4567")), a);
+        assertEquals(200, ok.getStatusCode().value(), String.valueOf(ok.getBody()));
+        em.flush();
+        em.refresh(s);
+        assertEquals("BSCS", s.getSubjectCode());
+        assertEquals("0928 765 4321", s.getContact(), "the first one is the primary number");
+        assertEquals("0917 123 4567", s.getOtherContacts());
+        Object detail = em.createQuery("select e.detail from StudentAccountEvent e where e.studentId = :id and e.type = :t")
+                .setParameter("id", s.getId()).setParameter("t", StudentAccountEvent.COURSE_CODE_CHANGED).getSingleResult();
+        assertEquals(old + " → BSCS", detail);
+
+        HomeResponse after = (HomeResponse) profile.requirements(a).getBody();
+        assertFalse(after.profileMissing().contains("contact"));
+        assertEquals(400, profile.updateProfile(body("contacts", java.util.List.of("1", "2", "3", "4", "5", "6")), a)
+                .getStatusCode().value(), "at most 5 numbers");
+        // Opsyonal: puwedeng alisin lahat
+        assertEquals(200, profile.updateProfile(body("contacts", java.util.List.of()), a).getStatusCode().value());
+    }
 }

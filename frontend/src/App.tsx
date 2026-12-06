@@ -24,6 +24,7 @@ import Join from "@/pages/Join";
 import CompanyRequestPublic from "@/pages/CompanyRequestPublic";
 import PrivacyNotice from "@/pages/PrivacyNotice";
 import ChangePassword from "@/pages/ChangePassword";
+import AccountSetup from "@/pages/AccountSetup";
 import VerifyEmail from "@/pages/VerifyEmail";
 import ConfirmEmail from "@/pages/ConfirmEmail";
 import ForgotPassword from "@/pages/ForgotPassword";
@@ -336,6 +337,7 @@ const router = createBrowserRouter(
       <Route path="/hte-request" element={<CompanyRequestPublic />} />
       <Route path="/privacy" element={<PrivacyNotice />} />
       <Route path="/change-password" element={<ChangePassword />} />
+      <Route path="/setup" element={<AccountSetup />} />
       <Route path="*" element={<Navigate to="/login" replace />} />
     </>,
   ),

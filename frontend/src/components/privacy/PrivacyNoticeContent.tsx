@@ -12,7 +12,13 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** Ang buong teksto ng Privacy Notice (RA 10173). Ginagamit sa /privacy page. */
+/**
+ * Ang buong teksto ng Privacy Notice (RA 10173). Ginagamit sa /privacy page at sa PrivacySheet.
+ *
+ * DRAFT: needs review by the university privacy officer before deploy.
+ * Batch 16 (notice version 2026-12): idinagdag ang listahan mula sa coordinator, ang pansamantalang password,
+ * ang pagkumpirma ng email at ang talaan ng account. Ang bagong bersyon ay ipapakita isang beses sa bawat student.
+ */
 export function PrivacyNoticeContent() {
   const info = usePrivacyInfo();
 
@@ -43,6 +49,16 @@ export function PrivacyNoticeContent() {
           address, and a Google account ID. We use them only to create your account and to sign you in. We don't receive
           your Google password, contacts, photos or any other Google data, and we don't post anything to your Google
           account.
+        </p>
+        <p>
+          Your coordinator adds your account from the class list (your Student ID, name, course code, subject code and,
+          if given, your email and contact numbers). When you first sign in, you choose your own password, give or
+          check your email, and may add your contact numbers.
+        </p>
+        <p>
+          We keep a short history of your account: when it was added, set up, reset, disabled, enabled, archived or
+          edited, and who did it. For actions you take yourself, we store a scrambled code made from your internet
+          (IP) address, not the address itself, to help spot misuse.
         </p>
         <p className="font-medium text-foreground">About company supervisors</p>
         <ul className="list-disc space-y-1 pl-5">
@@ -88,6 +104,14 @@ export function PrivacyNoticeContent() {
         <ul className="list-disc space-y-1 pl-5">
           <li>Access needs a login, and each role sees only what it needs</li>
           <li>Passwords are stored hashed, never as plain text</li>
+          <li>
+            Your first password is temporary. It works only to set up your account, stops working once you choose your
+            own, and expires after 30 days. Your coordinator can reset it but can never see your own password.
+          </li>
+          <li>
+            Password reset links are sent only to an email you have confirmed. Sign in with Google works only with a
+            confirmed email.
+          </li>
           <li>Connections to the system use HTTPS</li>
           <li>Uploaded requirement files open only through private, time-limited links</li>
           <li>If you sign in with Google, we keep only your Google account ID to recognise your account. We don't keep any Google sign-in tokens.</li>

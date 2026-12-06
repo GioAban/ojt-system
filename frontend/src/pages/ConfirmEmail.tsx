@@ -8,7 +8,7 @@ import { logoutAndClear } from "@/offline/logout";
 import { AuthShell, StatusBlock } from "@/components/auth/AuthShell";
 import { Button } from "@/components/ui/button";
 
-type Result = "changed" | "expired" | "used" | "taken" | "invalid";
+type Result = "changed" | "confirmed" | "expired" | "used" | "taken" | "invalid";
 type Phase = "confirming" | "error" | Result;
 
 /**
@@ -76,6 +76,17 @@ export default function ConfirmEmail() {
             your new email or your Student ID.
           </p>
           {login}
+        </StatusBlock>
+      )}
+      {phase === "confirmed" && (
+        <StatusBlock icon={<CheckCircle2 className="h-7 w-7" />} tone="success" title="Your email is confirmed">
+          <p>
+            <span className="break-all font-medium text-foreground">{email}</span> is confirmed. You can now use Forgot
+            password with it.
+          </p>
+          <Button size="lg" className="w-full" onClick={() => navigate(localStorage.getItem("token") ? "/profile" : "/login", { replace: true })}>
+            Continue
+          </Button>
         </StatusBlock>
       )}
       {phase === "taken" && (

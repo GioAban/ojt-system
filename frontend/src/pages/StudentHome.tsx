@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import type { StudentHomeData, WorkCard } from "@/types/studentProfile";
 import { STATE_PILL, formatDue, normType, pendingCount, workState, type WorkState } from "@/lib/requirementUi";
 import { DashboardLayout } from "@/components/DashboardLayout";
+import { ProfileReminder } from "@/components/student/ProfileReminder";
 import { TabBar, type TabDef } from "@/components/TabBar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useOnRefresh } from "@/lib/refresh";
@@ -295,6 +296,8 @@ export default function StudentHome() {
         ))}
       </div>
       <p className="mb-4 mt-1 text-sm text-muted-foreground">Your requirements for the practicum.</p>
+
+      <ProfileReminder missing={data?.profileMissing} />
 
       {data && note && (
         <div className="mb-5 flex items-start gap-2 rounded-xl border bg-muted/40 p-3 text-sm text-muted-foreground">

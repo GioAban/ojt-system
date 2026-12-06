@@ -9,7 +9,8 @@ import { Input } from "@/components/ui/input";
 import { RequiredMark } from "@/components/ui/label";
 
 /**
- * Ipinipilit sa student pagkatapos mag-login gamit ang temporary password.
+ * Pagpapalit ng password ng student na naka-sign in (mula sa Profile). Batch 16: ang pansamantalang password ay sa
+ * /setup na pinapalitan (walang session), kaya dito ay ang kasalukuyang password ang hinihingi.
  * Google account na walang sariling password (Batch 10): "Set a password", walang hinihinging luma.
  */
 export default function ChangePassword() {
@@ -57,14 +58,14 @@ export default function ChangePassword() {
     setError("");
     if (next.length < 8) return setError("New password must be at least 8 characters.");
     if (next !== confirm) return setError("The new passwords don't match.");
-    if (next === current) return setError("Choose a password different from the temporary one.");
+    if (next === current) return setError("Choose a password different from your current one.");
 
     setSaving(true);
     try {
       await api.post("/student/change-password", { currentPassword: current, newPassword: next });
       notify.success("Password changed.");
       markPasswordOk();
-      navigate("/student/home", { replace: true });
+      navigate("/profile", { replace: true });
     } catch (err) {
       setError(getErrorMessage(err, "Couldn't change the password."));
     } finally {
@@ -111,13 +112,11 @@ export default function ChangePassword() {
     <main className="flex min-h-dvh items-start justify-center bg-muted/30 px-4 py-8 sm:items-center sm:p-4">
       <form onSubmit={submit} noValidate className="flex w-full max-w-sm flex-col gap-4 rounded-xl border bg-card p-5 shadow-sm sm:p-6">
         <div>
-          <h1 className="text-lg font-semibold">Set your own password</h1>
-          <p className="text-sm text-muted-foreground">
-            You logged in with a temporary password. Choose a new one before you continue.
-          </p>
+          <h1 className="text-lg font-semibold">Change password</h1>
+          <p className="text-sm text-muted-foreground">Enter your current password, then choose a new one.</p>
         </div>
         <label className="flex flex-col gap-1 text-sm">
-          <span className="font-medium">Temporary password<RequiredMark /></span>
+          <span className="font-medium">Current password<RequiredMark /></span>
           <Input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} autoFocus />
         </label>
         <label className="flex flex-col gap-1 text-sm">
@@ -132,6 +131,9 @@ export default function ChangePassword() {
         {error && <p className="text-sm text-destructive">{error}</p>}
         <Button type="submit" disabled={saving || !current || !next || !confirm}>
           {saving ? "Saving..." : "Change password"}
+        </Button>
+        <Button type="button" variant="ghost" onClick={() => navigate("/profile")}>
+          Cancel
         </Button>
       </form>
     </main>

@@ -302,7 +302,22 @@ public class StudentProfileController {
                     StudentWorkService.statusLabel(r.statusKey()), hasWork, r.closed(), r.locked(), r.systemKey()));
         }
         return ResponseEntity.ok(new HomeResponse(status, cards,
-                s.getSemester() == null ? null : s.getSemester().getSemester(), coordinatorName(s)));
+                s.getSemester() == null ? null : s.getSemester().getSemester(), coordinatorName(s), profileMissing(s)));
+    }
+
+    /** Batch 16: ang kulang sa profile (paalala lang sa Home, hindi harang) */
+    private List<String> profileMissing(Student s) {
+        List<String> missing = new ArrayList<>();
+        if (ContactNumbers.of(s).isEmpty()) missing.add("contact");
+        if (blank(s.getAddress())) missing.add("address");
+        if (blank(s.getBirthday())) missing.add("birthday");
+        if (blank(s.getParent()) && blank(s.getGuardian())) missing.add("family");
+        if (skillService.studentSkills(s.getId()).isEmpty()) missing.add("skills");
+        return missing;
+    }
+
+    private static boolean blank(String v) {
+        return v == null || v.isBlank();
     }
 
     @GetMapping("/companies")

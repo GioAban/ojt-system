@@ -1,12 +1,12 @@
+import { courseLine } from "@/lib/courseLine";
 import { useEffect, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
-import { KeyRound, Lock, Mail } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
+import { KeyRound, Lock, Mail, MailWarning } from "lucide-react";
 import api from "@/lib/api";
 import { buttonVariants, Button } from "@/components/ui/button";
 import { getErrorMessage } from "@/lib/errors";
 import { notify } from "@/lib/notify";
 import { GENDERS, YEARS } from "@/lib/students";
-import { CONTACT_HINT, CONTACT_MAX } from "@/lib/company";
 import { cn } from "@/lib/utils";
 import type { StudentProfile } from "@/types/studentProfile";
 import { rememberProfile } from "@/lib/studentSession";
@@ -31,11 +31,13 @@ const PERSONAL: ProfileField[] = [
   { key: "gender", label: "Sex", kind: "select", options: GENDERS, required: true },
   { key: "birthday", label: "Birthday", kind: "date", required: true, autoComplete: "bday" },
   { key: "year", label: "Year level", kind: "select", options: YEARS },
+  // Batch 16: puwedeng baguhin ng student ang Course code (nasa Account history ang bawat pagbabago)
+  { key: "course", label: "Course code", required: true, maxLength: 50, hint: "Use your program code, like BSIT" },
 ];
 
 const CONTACT: ProfileField[] = [
-  { key: "contact", label: "Contact number", required: true, maxLength: CONTACT_MAX, autoComplete: "tel",
-    hint: `Example: 0917 123 4567. ${CONTACT_HINT}` },
+  { key: "contacts", label: "Contact numbers", kind: "contacts", wide: true,
+    hint: "Example: 0917 123 4567. You can add up to 5 numbers. The first one is your primary number." },
   { key: "address", label: "Address", kind: "textarea", required: true, maxLength: 255, wide: true,
     autoComplete: "street-address", hint: "House no., street, barangay, town/city, province" },
 ];
@@ -70,6 +72,9 @@ function StudentProfileView() {
   const [error, setError] = useState("");
   const [emailOpen, setEmailOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [confirmSent, setConfirmSent] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const { hash } = useLocation();
 
   // Google account na wala pang sariling password (Batch 10): may "Set a password"
   const [googleOnly, setGoogleOnly] = useState(false);
@@ -88,6 +93,29 @@ function StudentProfileView() {
       })
       .catch((err) => setError(getErrorMessage(err, "Failed to load your profile.")));
   }, [refreshKey]);
+
+  // Batch 16: galing sa paalala sa Home (hal. /profile#skills): mag-scroll sa section kapag naka-load na
+  const loaded = profile !== null;
+  useEffect(() => {
+    if (!loaded || !hash) return;
+    const el = document.getElementById(decodeURIComponent(hash.slice(1)));
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    el.querySelector<HTMLElement>("input, button, textarea")?.focus({ preventScroll: true });
+  }, [loaded, hash]);
+
+  /** Batch 16: ipadala ang link sa kasalukuyang email para mapatunayan ito (kailangan ng Forgot password) */
+  async function confirmEmail() {
+    setConfirming(true);
+    try {
+      const res = await api.post<{ sentTo: string }>("/student/profile/email/confirm");
+      setConfirmSent(res.data.sentTo);
+    } catch (err) {
+      notify.error(getErrorMessage(err, "Couldn't send the link. Please try again."));
+    } finally {
+      setConfirming(false);
+    }
+  }
 
   function saved(next: StudentProfile) {
     setProfile(next);
@@ -147,7 +175,8 @@ function StudentProfileView() {
                 {profile.status}
               </span>
               <p className="w-full text-sm text-muted-foreground">
-                {[profile.studentNumber, profile.details?.course, profile.semester].filter(Boolean).join(" · ")}
+                {[profile.studentNumber, courseLine({ subjectCode: profile.details?.course, ojtSubjectCode: profile.details?.ojtSubjectCode }),
+                  profile.semester].filter(Boolean).join(" · ")}
               </p>
             </CardContent>
           </Card>
@@ -194,6 +223,24 @@ function StudentProfileView() {
                   <div className="min-w-0">
                     <p className="text-xs text-muted-foreground">Email</p>
                     <p className="break-all text-sm font-medium">{profile.email}</p>
+                    {profile.emailConfirmed === false && !profile.pendingEmail && (
+                      <div className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
+                        <p className="flex items-start gap-1.5">
+                          <MailWarning className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+                          <span>
+                            {confirmSent
+                              ? <>We sent a link to <span className="break-all font-medium">{confirmSent}</span>. Open it to confirm.</>
+                              : "Not confirmed yet. Confirm it so you can use Forgot password."}
+                          </span>
+                        </p>
+                        {!confirmSent && (
+                          <Button type="button" size="sm" variant="outline" className="mt-2" disabled={confirming}
+                            onClick={() => void confirmEmail()}>
+                            {confirming ? "Sending..." : "Confirm it"}
+                          </Button>
+                        )}
+                      </div>
+                    )}
                     {profile.pendingEmail ? (
                       <div className="mt-2 rounded-lg border bg-muted/40 p-2 text-xs">
                         <p className="flex items-start gap-1.5">
@@ -220,7 +267,7 @@ function StudentProfileView() {
                   </div>
                   <dl className="grid grid-cols-2 gap-3">
                     <Fixed label="Student ID" value={profile.studentNumber} note="Set by your coordinator" />
-                    <Fixed label="Course / Section" value={profile.details?.course} note="Set by your coordinator" />
+                    <Fixed label="Subject code" value={profile.details?.ojtSubjectCode || "—"} note="Set by your coordinator" />
                   </dl>
                   {googleOnly ? (
                     <div className="flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-center">
@@ -243,11 +290,13 @@ function StudentProfileView() {
             </div>
           </div>
 
+          <div id="skills" className="scroll-mt-20">
           <StudentSkillsEditor
             endpoint="/student/skills"
             searchUrl="/student/skills/search"
             description="Add what you can do, like Excel, Photoshop or Customer service. These help match you with companies."
           />
+          </div>
 
           <EmailChangeDialog
             open={emailOpen}

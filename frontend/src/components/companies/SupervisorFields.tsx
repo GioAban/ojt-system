@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import { SUPERVISOR_PRIVACY_NOTE } from "@/lib/privacy";
 import { CONTACT_HINT, CONTACT_MAX, type SupervisorErrors, type SupervisorValue } from "@/lib/company";
 import { Field } from "@/components/companies/parts";
 import { Input } from "@/components/ui/input";
+import { PrivacySheet } from "@/components/privacy/PrivacySheet";
 
 interface SupervisorFieldsProps {
   /** Para sa id ng mga input, hal. "co-sup" */
@@ -32,6 +34,8 @@ export function SupervisorFields({
   required = false,
   bare = false,
 }: SupervisorFieldsProps) {
+  // Batch 16: sheet sa parehong page (ang bagong tab ay hindi gumagana sa in-app browser at sa naka-install na app)
+  const [privacyOpen, setPrivacyOpen] = useState(false);
   return (
     <section className={bare ? "flex flex-col gap-4" : "flex flex-col gap-4 border-t pt-5"}>
       <div className="flex flex-col gap-1">
@@ -41,14 +45,13 @@ export function SupervisorFields({
           <ShieldCheck className="mt-px h-3.5 w-3.5 shrink-0" />
           <span>
             {SUPERVISOR_PRIVACY_NOTE}{" "}
-            <a
-              href="/privacy"
-              target="_blank"
-              rel="noreferrer"
+            <button
+              type="button"
+              onClick={() => setPrivacyOpen(true)}
               className="underline underline-offset-2 hover:text-foreground"
             >
               Privacy Notice
-            </a>
+            </button>
           </span>
         </p>
       </div>
@@ -101,6 +104,7 @@ export function SupervisorFields({
           />
         </Field>
       </div>
+      <PrivacySheet open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
     </section>
   );
 }

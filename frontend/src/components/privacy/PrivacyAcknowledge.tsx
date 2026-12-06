@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import { ShieldCheck } from "lucide-react";
 import api from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { usePrivacyInfo } from "@/lib/privacy";
 import { Button } from "@/components/ui/button";
+import { PrivacySheet } from "@/components/privacy/PrivacySheet";
 
 /**
  * Isang beses na pagkilala ng student sa Privacy Notice (inuulit kapag nagbago ang bersyon).
@@ -14,6 +14,8 @@ export function PrivacyAcknowledge({ onDone }: { onDone: () => void }) {
   const info = usePrivacyInfo();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  // Batch 16: binubuksan sa parehong page (sheet) para hindi mawala ang harang na ito
+  const [open, setOpen] = useState(false);
 
   async function accept() {
     setSaving(true);
@@ -55,9 +57,9 @@ export function PrivacyAcknowledge({ onDone }: { onDone: () => void }) {
             <span className="break-all font-medium text-foreground">{info.dpoEmail}</span>.
           </p>
           <p>
-            <Link to="/privacy" className="text-primary underline underline-offset-2">
+            <button type="button" onClick={() => setOpen(true)} className="text-primary underline underline-offset-2">
               Read the full Privacy Notice
-            </Link>
+            </button>
           </p>
         </div>
 
@@ -67,6 +69,7 @@ export function PrivacyAcknowledge({ onDone }: { onDone: () => void }) {
           {saving ? "Saving..." : "I have read and understand"}
         </Button>
       </div>
+      <PrivacySheet open={open} onClose={() => setOpen(false)} onAgree={() => { setOpen(false); void accept(); }} />
     </div>
   );
 }

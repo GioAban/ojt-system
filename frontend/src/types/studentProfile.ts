@@ -23,6 +23,8 @@ export interface StudentProfile {
   pendingEmail?: string | null;
   /** May sariling password ang account (ang Google-only ay magse-set muna ng password) */
   emailChangeAllowed?: boolean;
+  /** Batch 16: napatunayan na ang email (kailangan ng Forgot password) */
+  emailConfirmed?: boolean;
 }
 
 export interface StudentProfileDetails {
@@ -35,6 +37,10 @@ export interface StudentProfileDetails {
   address: string | null;
   parent: string | null;
   guardian: string | null;
+  /** Batch 16: Subject code (itinatakda ng coordinator; read-only dito) */
+  ojtSubjectCode?: string | null;
+  /** Batch 16: lahat ng contact number, ang pangunahin muna */
+  contacts?: string[];
 }
 
 export interface StudentCompanyDepartment {
@@ -89,6 +95,8 @@ export interface StudentHomeData {
   semester?: string | null;
   /** Pangalan ng coordinator (Batch 15: katabi ng semester sa Home); null kapag wala */
   coordinatorName?: string | null;
+  /** Batch 16: ang kulang sa profile (address, birthday, family, skills); wala sa lumang naka-cache */
+  profileMissing?: string[];
 }
 
 export interface SubmissionItem {

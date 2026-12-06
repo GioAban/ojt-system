@@ -64,8 +64,10 @@ public final class StudentProfileDtos {
     /**
      * semester: pangalan ng semester ng student (Batch 11: ipinapakita sa Home).
      * coordinatorName: pangalan ng coordinator (Batch 15: katabi ng semester sa Home); null kapag wala.
+     * profileMissing (Batch 16): ang kulang pa sa profile, para sa paalala sa Home (contact, address, birthday, family, skills).
      */
-    public record HomeResponse(String studentStatus, List<WorkCard> items, String semester, String coordinatorName) {}
+    public record HomeResponse(String studentStatus, List<WorkCard> items, String semester, String coordinatorName,
+                               List<String> profileMissing) {}
 
     /** Isang file o link sa loob ng isang gawain */
     public record SubmissionItem(Long id, String kind, String name, String url, Long sizeBytes) {}

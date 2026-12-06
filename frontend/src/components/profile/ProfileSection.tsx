@@ -3,7 +3,8 @@ import { Pencil } from "lucide-react";
 import api from "@/lib/api";
 import { getErrorMessage, getFieldErrors } from "@/lib/errors";
 import { notify } from "@/lib/notify";
-import { validOptionalPhone } from "@/lib/students";
+import { CONTACT_SEPARATOR, checkContacts, contactsOf, joinContacts } from "@/lib/contactNumbers";
+import { ContactNumbersEditor } from "@/components/students/ContactNumbersEditor";
 import { cn } from "@/lib/utils";
 import { FEATURE_DBS, createDraftStore } from "@/offline/draftStore";
 import { useFormDraft } from "@/offline/useFormDraft";
@@ -17,12 +18,13 @@ import { Textarea } from "@/components/ui/textarea";
 
 export type ProfileFieldKey =
   | "firstname" | "lastname" | "middleInitial" | "gender" | "birthday" | "year"
-  | "contact" | "address" | "parent" | "guardian";
+  | "course" | "contact" | "contacts" | "address" | "parent" | "guardian";
 
 export interface ProfileField {
   key: ProfileFieldKey;
   label: string;
-  kind?: "text" | "select" | "date" | "textarea";
+  /** contacts: Batch 16, hanggang 5 numero (ang una ang pangunahin) */
+  kind?: "text" | "select" | "date" | "textarea" | "contacts";
   options?: readonly string[];
   required?: boolean;
   maxLength?: number;
@@ -31,7 +33,12 @@ export interface ProfileField {
   wide?: boolean;
 }
 
+/** Ang contacts ay iisang linya rito ("a / b"); listahan ang ipinapadala sa server */
 type Values = Partial<Record<ProfileFieldKey, string>>;
+
+function boxes(line: string) {
+  return line ? line.split(CONTACT_SEPARATOR) : [];
+}
 
 const drafts = createDraftStore<Values>(FEATURE_DBS.profile);
 
@@ -50,9 +57,10 @@ function validate(fields: ProfileField[], v: Values) {
       continue;
     }
     if (f.maxLength && value.length > f.maxLength) e[f.key] = `${f.label} is too long (max ${f.maxLength} characters).`;
-    if (f.key === "contact" && value) {
-      const problem = validOptionalPhone(value);
-      if (problem) e.contact = problem;
+    if (f.kind === "contacts") {
+      const c = checkContacts(boxes(v[f.key] ?? ""));
+      const problem = c.tooMany ?? Object.values(c.errors)[0];
+      if (problem) e[f.key] = problem;
     }
     if (f.key === "birthday" && value && (value < "1950-01-01" || value > todayIso())) e.birthday = "Birthday is out of range.";
   }
@@ -66,6 +74,7 @@ function profileValue(p: StudentProfile, key: ProfileFieldKey): string {
     case "firstname": return p.firstname ?? "";
     case "lastname": return p.lastname ?? "";
     case "birthday": return d?.birthday ? d.birthday.slice(0, 10) : "";
+    case "contacts": return d ? joinContacts(contactsOf(d)) ?? "" : "";
     default: return (d?.[key] as string | null | undefined) ?? "";
   }
 }
@@ -128,11 +137,14 @@ export function ProfileSection({ id, title, description, fields, profile, onSave
       setFormError("You're offline. Your changes are kept on this device; save when you're back online.");
       return;
     }
-    // Ang binago lang ang ipinapadala
-    const body: Values = {};
+    // Ang binago lang ang ipinapadala (ang mga contact number ay listahan, sa ayos)
+    const body: Record<string, string | string[]> = {};
     for (const f of fields) {
       const value = form[f.key] ?? "";
-      if (value.trim() !== profileValue(profile, f.key).trim()) body[f.key] = value;
+      if (f.kind === "contacts") {
+        const list = checkContacts(boxes(value)).values;
+        if ((joinContacts(list) ?? "") !== profileValue(profile, f.key)) body[f.key] = list;
+      } else if (value.trim() !== profileValue(profile, f.key).trim()) body[f.key] = value;
     }
     if (Object.keys(body).length === 0) {
       await cancel();
@@ -147,6 +159,8 @@ export function ProfileSection({ id, title, description, fields, profile, onSave
       onSaved(res.data);
     } catch (err) {
       const fieldErrors = getFieldErrors(err) as Values;
+      // Ang mali ng "contact" (iisang numero) ay ipinapakita sa kahon ng mga numero
+      if (fieldErrors.contact && fields.some((f) => f.key === "contacts")) fieldErrors.contacts = fieldErrors.contact;
       setErrors(fieldErrors);
       if (Object.keys(fieldErrors).length === 0) setFormError(getErrorMessage(err, "Couldn't save. Please try again."));
     } finally {
@@ -155,7 +169,7 @@ export function ProfileSection({ id, title, description, fields, profile, onSave
   }
 
   return (
-    <Card>
+    <Card id={id} className="scroll-mt-20">
       <CardHeader className="flex flex-row items-start justify-between gap-2">
         <div className="min-w-0">
           <CardTitle className="text-base">{title}</CardTitle>
@@ -175,7 +189,15 @@ export function ProfileSection({ id, title, description, fields, profile, onSave
               return (
                 <div key={f.key} className={cn("min-w-0", f.wide && "sm:col-span-2")}>
                   <dt className="text-xs text-muted-foreground">{f.label}</dt>
-                  <dd className="break-words text-sm font-medium">{v || <span className="font-normal text-muted-foreground">—</span>}</dd>
+                  <dd className="break-words text-sm font-medium">
+                    {!v ? <span className="font-normal text-muted-foreground">—</span>
+                      : f.kind === "contacts" ? boxes(v).map((n, i, all) => (
+                        <span key={i} className="block">
+                          {n}
+                          {i === 0 && all.length > 1 && <span className="font-normal text-muted-foreground"> (primary)</span>}
+                        </span>
+                      )) : v}
+                  </dd>
                 </div>
               );
             })}
@@ -207,6 +229,9 @@ export function ProfileSection({ id, title, description, fields, profile, onSave
                           <NativeSelectOption key={o} value={o}>{o}</NativeSelectOption>
                         ))}
                       </NativeSelect>
+                    ) : f.kind === "contacts" ? (
+                      <ContactNumbersEditor id={fid} value={boxes(value)} error={err}
+                        onChange={(next) => set(f.key, next.join(CONTACT_SEPARATOR))} />
                     ) : f.kind === "textarea" ? (
                       <Textarea id={fid} rows={2} maxLength={f.maxLength} autoComplete={f.autoComplete} value={value}
                         onChange={(e) => set(f.key, e.target.value)} {...aria} />
@@ -215,7 +240,7 @@ export function ProfileSection({ id, title, description, fields, profile, onSave
                         min={f.kind === "date" ? "1950-01-01" : undefined} max={f.kind === "date" ? todayIso() : undefined}
                         autoComplete={f.autoComplete} value={value} onChange={(e) => set(f.key, e.target.value)} {...aria} />
                     )}
-                    {err ? (
+                    {err && f.kind === "contacts" ? null : err ? (
                       <p id={`${fid}-error`} className="text-xs text-destructive">{err}</p>
                     ) : (
                       f.hint && <p className="text-xs text-muted-foreground">{f.hint}</p>

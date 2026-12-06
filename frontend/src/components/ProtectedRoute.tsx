@@ -3,23 +3,26 @@ import { useEffect, useState, type ReactNode } from "react";
 import axios from "axios";
 import api from "@/lib/api";
 import type { StudentProfile } from "@/types/studentProfile";
-import { isPasswordOk, isProfileOk, markPasswordOk, markProfileOk, rememberProfile } from "@/lib/studentSession";
+import { isPasswordOk, markPasswordOk, rememberProfile } from "@/lib/studentSession";
 import { isPrivacyOk, markPrivacyOk } from "@/lib/privacy";
 import { PrivacyAcknowledge } from "@/components/privacy/PrivacyAcknowledge";
-import { CompleteProfile } from "@/components/profile/CompleteProfile";
 
-type Gate = "checking" | "ok" | "change" | "privacy" | "profile";
+type Gate = "checking" | "ok" | "signin" | "privacy";
+
+/** Batch 16: lumang session ng pansamantalang password; dapat mag-sign in ulit para sa setup */
+function endTemporarySession() {
+  for (const k of ["token", "email", "fullname", "role", "coordinatorType"]) localStorage.removeItem(k);
+}
 
 export default function ProtectedRoute({ children }: { children: ReactNode }) {
   const token = localStorage.getItem("token");
   const isStudent = localStorage.getItem("role") === "STUDENT";
 
-  // Ang student na default password pa ang gamit ay ipapalit muna bago makapasok kahit saan
-  // Pagkatapos nito, ipinapakilala ang Privacy Notice (isang beses, o kapag nagbago ang bersyon), at saka
-  // ang "Complete your profile" ng mga nag-register sa link (isang beses). Student lang; hindi sa staff.
-  const needsCheck = Boolean(token) && isStudent && (!isPasswordOk() || !isPrivacyOk() || !isProfileOk());
+  // Batch 16: ang pansamantalang password ay hindi na nagbibigay ng session (setup page ang dinadaanan), kaya ang
+  // natitirang lumang session na ganoon ay ibinabalik sa sign in. Pagkatapos, ang Privacy Notice (isang beses, o
+  // kapag nagbago ang bersyon). Wala nang "Complete your profile" na harang: paalala na lang sa Home. Student lang.
+  const needsCheck = Boolean(token) && isStudent && (!isPasswordOk() || !isPrivacyOk());
   const [gate, setGate] = useState<Gate>(needsCheck ? "checking" : "ok");
-  const [profile, setProfile] = useState<StudentProfile | null>(null);
 
   useEffect(() => {
     if (!needsCheck) return;
@@ -30,20 +33,14 @@ export default function ProtectedRoute({ children }: { children: ReactNode }) {
       .then((res) => {
         if (cancelled) return;
         rememberProfile(res.data);
-        setProfile(res.data);
         if (res.data.mustChangePassword) {
-          setGate("change");
+          setGate("signin");
         } else if (!res.data.privacyAcknowledged) {
           markPasswordOk();
           setGate("privacy");
-        } else if (res.data.profileRequired) {
-          markPasswordOk();
-          markPrivacyOk();
-          setGate("profile");
         } else {
           markPasswordOk();
           markPrivacyOk();
-          markProfileOk();
           setGate("ok");
         }
       })
@@ -53,7 +50,7 @@ export default function ProtectedRoute({ children }: { children: ReactNode }) {
           axios.isAxiosError(err) &&
           err.response?.status === 403 &&
           err.response.data === "PASSWORD_CHANGE_REQUIRED";
-        setGate(blocked ? "change" : "ok");
+        setGate(blocked ? "signin" : "ok");
       });
 
     return () => {
@@ -91,8 +88,9 @@ export default function ProtectedRoute({ children }: { children: ReactNode }) {
     return <Navigate to="/login" replace />;
   }
 
-  if (gate === "change") {
-    return <Navigate to="/change-password" replace />;
+  if (gate === "signin") {
+    endTemporarySession();
+    return <Navigate to="/login" replace state={{ setupAgain: true }} />;
   }
 
   if (gate === "checking") {
@@ -104,23 +102,6 @@ export default function ProtectedRoute({ children }: { children: ReactNode }) {
       <PrivacyAcknowledge
         onDone={() => {
           markPrivacyOk();
-          if (profile?.profileRequired) {
-            setGate("profile");
-          } else {
-            markProfileOk();
-            setGate("ok");
-          }
-        }}
-      />
-    );
-  }
-
-  if (gate === "profile" && profile) {
-    return (
-      <CompleteProfile
-        profile={profile}
-        onDone={() => {
-          markProfileOk();
           setGate("ok");
         }}
       />
