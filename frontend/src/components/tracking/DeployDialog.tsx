@@ -11,6 +11,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { nowLocalInput } from "@/lib/dates";
+import { PlacementProblem } from "@/components/companies/PlacementProblem";
 
 interface Props {
   open: boolean;
@@ -31,13 +32,15 @@ interface Props {
   /** Pangalan ng Confirm (default: "Confirm") */
   confirmLabel?: string;
   title?: string;
+  /** Batch 17: para sa link sa Edit company kapag walang bakanteng slot */
+  companyId?: number | null;
 }
 
 /**
  * Petsa at oras ng pag-deploy. Opsyonal sa pag-deploy (Skip = ngayon), puwedeng baguhin pagkatapos.
  * Ang value ay oras ng device ng coordinator (Manila), walang time zone.
  */
-export function DeployDialog({ open, onOpenChange, who, mode, initial, onConfirm, note, confirmLabel, title }: Props) {
+export function DeployDialog({ open, onOpenChange, who, mode, initial, onConfirm, note, confirmLabel, title, companyId }: Props) {
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -99,7 +102,7 @@ export function DeployDialog({ open, onOpenChange, who, mode, initial, onConfirm
             />
           </div>
 
-          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          {error && <PlacementProblem message={error} companyId={companyId} />}
 
           <DialogFooter>
             {mode === "deploy" ? (

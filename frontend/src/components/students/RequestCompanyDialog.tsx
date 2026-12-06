@@ -276,7 +276,7 @@ export function RequestCompanyDialog({ open, onOpenChange, presetCompany, onSent
               </Field>
             ) : (
               <p className="inline-flex items-start gap-2 text-sm text-muted-foreground">
-                <Info className="mt-0.5 h-4 w-4 shrink-0" /> You'll be placed under N/A.
+                <Info className="mt-0.5 h-4 w-4 shrink-0" /> You'll be placed in the company (no department).
               </p>
             )}
           </section>

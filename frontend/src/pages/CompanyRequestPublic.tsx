@@ -383,7 +383,7 @@ export default function CompanyRequestPublic() {
 
                 {!hasDepartments ? (
                   <>
-                    <p className="text-xs text-muted-foreground">Trainees will be listed under N/A.</p>
+                    <p className="text-xs text-muted-foreground">Trainees will be listed under the company.</p>
                     <LinkDepartmentFields index={0} na value={naDept} errors={errors}
                       onChange={(patch) => { setNaDept((d) => ({ ...d, ...patch })); clearDepartmentErrors(); }} />
                   </>

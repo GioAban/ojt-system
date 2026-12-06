@@ -46,6 +46,9 @@ import java.util.Set;
 @Service
 public class ReportWriteBackService {
 
+    /** Batch 17: halaga ng assignment para sa company na walang department ("company:<id>") */
+    public static final String COMPANY_ONLY = "company:";
+
     @Autowired private TrainingDatesService trainingDates;
 
     private static final String STUDENT = "student";
@@ -64,6 +67,7 @@ public class ReportWriteBackService {
     @Autowired private DocumentRequirementRepository requirements;
     @Autowired private CoordinatorReportAuditRepository audits;
     @Autowired private PlacementService placementService;
+    @Autowired private CompanyDepartments companyDepartments;
     @Autowired private CompanyInfoService companyInfoService;
     @Autowired private StudentStatusService studentStatusService;
     @Autowired private RequirementReviewService requirementReviewService;
@@ -234,12 +238,29 @@ public class ReportWriteBackService {
         String oldId = current == null ? "" : String.valueOf(current.getId());
         if (stale(c, oldId)) return changed(c, who, label, old, "", 1);
 
-        Long departmentId;
+        Long parsed;
+        String value = clean(c.value());
         try {
-            departmentId = Long.valueOf(clean(c.value()));
+            if (value.startsWith(COMPANY_ONLY)) {
+                // Batch 17: company na walang department → ang N/A nito (hindi gagawa ng bago dito)
+                Long companyId = Long.valueOf(value.substring(COMPANY_ONLY.length()));
+                com.iodev.practicum.model.Company company = companies.findById(companyId).orElse(null);
+                if (company == null || company.isHiddenRequest()
+                        || !company.getCoordinator().getId().equals(coordinator.getId())) {
+                    return new Checked(c, new ApplyPreviewRow(c.key(), who, label, old, "", 1, "Choose a company."), null);
+                }
+                try {
+                    parsed = companyDepartments.resolve(company, null, null).getId();
+                } catch (ActionException e) {
+                    return new Checked(c, new ApplyPreviewRow(c.key(), who, label, old, "", 1, e.getMessage()), null);
+                }
+            } else {
+                parsed = Long.valueOf(value);
+            }
         } catch (NumberFormatException e) {
             return new Checked(c, new ApplyPreviewRow(c.key(), who, label, old, "", 1, "Choose a company."), null);
         }
+        final Long departmentId = parsed;
         // Dagdag sa report: hindi inililipat ang tapos na
         if ("Completed".equalsIgnoreCase(s.getStatus())) {
             return new Checked(c, new ApplyPreviewRow(c.key(), who, label, old, "", 1,
@@ -446,7 +467,8 @@ public class ReportWriteBackService {
 
     private static String placement(Department d) {
         String dept = SupervisorResolver.clean(d.getName());
-        return nz(d.getCompany().getName()) + (dept.isEmpty() ? "" : " – " + dept);
+        // Batch 17: company lang kapag N/A
+        return nz(d.getCompany().getName()) + (dept.isEmpty() || CompanyDepartments.isPlaceholder(d) ? "" : " – " + dept);
     }
 
     private static String clean(String v) {

@@ -28,12 +28,22 @@ public class DeploymentService {
     @Autowired private DepartmentRepository departmentRepository;
     @Autowired private StudentRepository studentRepository;
     @Autowired private CompanyApplicationRepository applicationRepository;
+    @Autowired private CompanyDepartments companyDepartments;
+    @Autowired private com.iodev.practicum.repository.CompanyRepository companyRepository;
+
+    /** Para sa lumang tawag (walang slots) */
+    public void deploy(Coordinator coordinator, Student student, Long companyId, Long departmentId,
+                       String deployedAt, String startDate, String reason) {
+        deploy(coordinator, student, companyId, departmentId, null, deployedAt, startDate, reason);
+    }
 
     /**
      * I-deploy ang student sa department (lipat kapag may company na). Approved o Deployed lang.
      * @param companyId kapag hindi null, dapat sa company na ito ang department
+     * @param departmentId Batch 17: puwedeng null kapag walang department ang company (company lang)
+     * @param slots Batch 17: kapag gagawin pa ang N/A ng company na walang department
      */
-    public void deploy(Coordinator coordinator, Student student, Long companyId, Long departmentId,
+    public void deploy(Coordinator coordinator, Student student, Long companyId, Long departmentId, Integer slots,
                        String deployedAt, String startDate, String reason) {
         requireOwner(coordinator, student);
         String st = status(student);
@@ -43,21 +53,22 @@ public class DeploymentService {
         if (!st.equals("approved") && !st.equals("deployed")) {
             throw ActionException.conflict("Approve this student first (Tracking → Initial).");
         }
-        if (departmentId == null) throw ActionException.bad("Please select a department.");
+        // Petsa muna (para walang maisulat kapag mali, kasama ang N/A na gagawin pa)
+        LocalDateTime at = DeployDates.entersDeployed(student.getStatus())
+                ? DeployDates.resolve(deployedAt, LocalDateTime.now()) : null;
+
         if (companyId != null) {
-            Department d = departmentRepository.findById(departmentId).orElse(null);
-            if (d == null || !d.getCompany().getId().equals(companyId)) {
-                throw ActionException.bad("That department isn't part of this company.");
-            }
+            com.iodev.practicum.model.Company company = companyRepository.findById(companyId).orElse(null);
+            if (company == null) throw ActionException.bad("That company wasn't found.");
+            // Batch 17: walang department ang company → company lang (N/A); may department → kailangan pumili
+            departmentId = companyDepartments.resolve(company, departmentId, slots).getId();
+        } else if (departmentId == null) {
+            throw ActionException.bad(CompanyDepartments.CHOOSE);
         }
         if (student.getDepartment() != null && student.getDepartment().getId().equals(departmentId)
                 && st.equals("deployed")) {
             throw ActionException.conflict("This student is already deployed there.");
         }
-
-        // Petsa muna (para walang maisulat kapag mali)
-        LocalDateTime at = DeployDates.entersDeployed(student.getStatus())
-                ? DeployDates.resolve(deployedAt, LocalDateTime.now()) : null;
 
         // Sinusuri ang slots, semester, archive at approval; isinusulat ang kasaysayan (isinasara ang luma)
         placementService.assign(coordinator, student, departmentId, PlacementHistory.COMPANY, reason);

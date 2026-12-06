@@ -17,6 +17,7 @@ import com.iodev.practicum.repository.DepartmentRepository;
 import com.iodev.practicum.repository.DeploymentQueries;
 import com.iodev.practicum.repository.StudentRepository;
 import com.iodev.practicum.service.ActionException;
+import com.iodev.practicum.service.CompanyDepartments;
 import com.iodev.practicum.service.DeployDates;
 import com.iodev.practicum.service.DeploymentService;
 import com.iodev.practicum.service.SupervisorResolver;
@@ -43,6 +44,7 @@ public class CompanyDeploymentsController {
 
     private static final int DEPLOYABLE_LIMIT = 50;
 
+    @Autowired private CompanyDepartments companyDepartments;
     @Autowired private CoordinatorRepository coordinatorRepository;
     @Autowired private CompanyRepository companyRepository;
     @Autowired private DepartmentRepository departmentRepository;
@@ -59,24 +61,28 @@ public class CompanyDeploymentsController {
         if (company == null) return ResponseEntity.notFound().build();
 
         Long semesterId = company.getSemester().getId();
+        // Batch 17: kapag may totoong department, hindi na inaalok ang N/A (company lang)
+        boolean hasDepartments = companyDepartments.hasDepartments(companyId);
         List<DeploymentRow> deployed = new ArrayList<>();
         List<DeploymentRow> assigned = new ArrayList<>();
         Map<Long, Long> filled = new HashMap<>();
         for (Student s : deploymentQueries.placed(coordinator.getId(), semesterId)) {
             if (!s.getDepartment().getCompany().getId().equals(companyId)) continue;
             filled.merge(s.getDepartment().getId(), 1L, Long::sum);
-            (DeploymentQueries.isDeployed(s) ? deployed : assigned).add(row(s));
+            (DeploymentQueries.isDeployed(s) ? deployed : assigned).add(row(s, hasDepartments));
         }
 
         List<DeploymentDepartment> departments = departmentRepository.findAllByCompanyIds(List.of(companyId)).stream()
                 .filter(d -> !Boolean.TRUE.equals(d.getIsArchived()))
+                .filter(d -> !hasDepartments || !CompanyDepartments.isPlaceholder(d))
                 .filter(d -> d.getStatus() == null || "approved".equalsIgnoreCase(d.getStatus().trim()))
                 .sorted(Comparator.comparing(d -> label(d.getName()), String.CASE_INSENSITIVE_ORDER))
                 .map(d -> new DeploymentDepartment(d.getId(), label(d.getName()),
                         d.getSlots() == null ? 0 : d.getSlots(), filled.getOrDefault(d.getId(), 0L)))
                 .toList();
 
-        return ResponseEntity.ok(new CompanyDeployments(companyId, company.getName(), departments, deployed, assigned));
+        return ResponseEntity.ok(new CompanyDeployments(companyId, company.getName(), departments, deployed, assigned,
+                hasDepartments, companyDepartments.companySlots(companyId)));
     }
 
     /** Puwedeng i-deploy dito: Approved na walang company; transfer=true = kasama ang Deployed sa ibang company */
@@ -120,12 +126,14 @@ public class CompanyDeploymentsController {
         Student student = studentRepository.findById(request.studentId()).orElse(null);
         if (student == null) return ResponseEntity.notFound().build();
         try {
-            deploymentService.deploy(coordinator, student, companyId, request.departmentId(), request.deployedAt(),
-                    request.startDate(), request.reason());
+            deploymentService.deploy(coordinator, student, companyId, request.departmentId(), request.slots(),
+                    request.deployedAt(), request.startDate(), request.reason());
         } catch (ActionException e) {
+            // Batch 17: walang maiiwan (hal. ang N/A na kagagawa lang) kapag hindi natuloy
+            org.springframework.transaction.interceptor.TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
             return e.toResponse();
         }
-        return ResponseEntity.ok(row(student));
+        return ResponseEntity.ok(row(student, companyDepartments.hasDepartments(companyId)));
     }
 
     /** POST (hindi DELETE) dahil may opsyonal na dahilan sa body */
@@ -150,10 +158,11 @@ public class CompanyDeploymentsController {
 
     // ---------------------------------------------------------------------
 
-    static DeploymentRow row(Student s) {
+    /** hasDepartments: kung may totoong department ang company (Batch 17: "—" o "No department yet" para sa N/A) */
+    static DeploymentRow row(Student s, boolean hasDepartments) {
         Department d = s.getDepartment();
         return new DeploymentRow(s.getId(), s.getStudentNumber(), name(s), s.getSubjectCode(),
-                d == null ? null : d.getId(), d == null ? null : label(d.getName()), s.getStatus(),
+                d == null ? null : d.getId(), CompanyDepartments.screenLabel(d, hasDepartments), s.getStatus(),
                 DeployDates.display(s), TrainingPeriod.from(s), TrainingPeriod.to(s));
     }
 

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { isPlaceholderDepartment } from "@/lib/companyDepartments";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Building2, Clock, Layers, Plus, Search, Sparkles, Users } from "lucide-react";
 import api from "@/lib/api";
@@ -146,7 +147,7 @@ export default function HostTraining() {
   // Batch 13: ang tab ay nasa link (?tab=listing); ang "cl_" na filter ng listahan ay inaalis kapag umalis sa tab
   const [redirecting] = useState(() => new URLSearchParams(window.location.search).get("tab") === "company-info");
   useUrlState(redirecting ? {} : { tab }, { tab: "companies" });
-  const [, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   useEffect(() => {
     if (tab === "listing" || redirecting) return;
     setSearchParams((prev) => {
@@ -176,6 +177,30 @@ export default function HostTraining() {
   const [confirming, setConfirming] = useState(false);
   /** Companies → "N deployed" (Batch 11) */
   const [deployedOf, setDeployedOf] = useState<{ id: number; name: string } | null>(null);
+  // Batch 17: ?edit=<companyId> (hal. ang link na "Edit company" sa "no free slots") ay nagbubukas ng Edit company,
+  // kahit nasa page na ito (isinasara ang ibang bukas na dialog)
+  const editParam = searchParams.get("edit");
+  const [editHandled, setEditHandled] = useState<string | null>(null);
+  const editTarget = editParam && data ? data.companies.find((c) => String(c.id) === editParam) ?? null : null;
+  if (editParam && editTarget && editHandled !== editParam) {
+    setEditHandled(editParam);
+    setDeployedOf(null);
+    setTab("companies");
+    setCompanyForm({ company: editTarget });
+  } else if (!editParam && editHandled !== null) {
+    setEditHandled(null);
+  }
+  useEffect(() => {
+    if (!editParam || !data) return;
+    if (!data.companies.some((c) => String(c.id) === editParam)) {
+      notify.error("That company isn't in this semester. Choose its semester first.");
+    }
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete("edit");
+      return next;
+    }, { replace: true });
+  }, [editParam, data, setSearchParams]);
   const [moaTarget, setMoaTarget] = useState<{
     companyId: number;
     departmentId: number;
@@ -221,6 +246,8 @@ export default function HostTraining() {
     c.departments.filter((d) => !d.archived),
   );
   const totalSlots = activeDepartments.reduce((sum, d) => sum + d.slots, 0);
+  // Batch 17: ang nakatagong N/A (company lang) ay hindi department; kasama pa rin ang slots nito sa itaas
+  const realDepartmentCount = activeDepartments.filter((d) => !isPlaceholderDepartment(d.name)).length;
   const placed = activeDepartments.reduce((sum, d) => sum + d.filled, 0);
   const pendingCount = requestsPending;
 
@@ -391,7 +418,7 @@ export default function HostTraining() {
             <StatCard
               icon={Layers}
               label="Departments"
-              value={String(activeDepartments.length)}
+              value={String(realDepartmentCount)}
             />
             <StatCard
               icon={Users}

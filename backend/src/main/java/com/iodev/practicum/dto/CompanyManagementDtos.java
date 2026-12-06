@@ -85,14 +85,26 @@ public final class CompanyManagementDtos {
     public record DeploymentDepartment(Long id, String name, int slots, long filled) {}
 
     /** deployed = Deployed + Completed; assigned = may company pero hindi pa deployed (Approved) */
+    /**
+     * Batch 17: hasDepartments = may totoong department (kailangan pumili); companySlots = slots ng company na
+     * walang department (null kapag may department; exists = false kapag itatanong pa ang slots)
+     */
     public record CompanyDeployments(Long companyId, String companyName, List<DeploymentDepartment> departments,
-                                     List<DeploymentRow> deployed, List<DeploymentRow> assigned) {}
+                                     List<DeploymentRow> deployed, List<DeploymentRow> assigned,
+                                     boolean hasDepartments,
+                                     com.iodev.practicum.service.CompanyDepartments.CompanySlots companySlots) {}
 
     /** Puwedeng i-deploy: Approved na walang company, o (transfer) Deployed sa ibang company */
     public record DeployableStudent(Long studentId, String studentNumber, String name, String section,
                                     String status, String currentCompany) {}
 
-    public record DeployRequest(Long studentId, Long departmentId, String deployedAt, String startDate, String reason) {}
+    /** Batch 17: departmentId puwedeng null (company lang); slots kapag gagawin pa ang N/A */
+    public record DeployRequest(Long studentId, Long departmentId, String deployedAt, String startDate, String reason,
+                                Integer slots) {
+        public DeployRequest(Long studentId, Long departmentId, String deployedAt, String startDate, String reason) {
+            this(studentId, departmentId, deployedAt, startDate, reason, null);
+        }
+    }
 
     public record RemoveRequest(String reason) {}
 

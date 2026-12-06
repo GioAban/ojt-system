@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { DepartmentLabel } from "@/components/companies/DepartmentLabel";
 import { useLocation, useSearchParams } from "react-router-dom";
 import {
   CircleCheck,
@@ -1427,11 +1428,7 @@ export default function Tracking() {
                                   className="truncate px-2 py-0"
                                   title={s.departmentName ?? ""}
                                 >
-                                  {s.departmentName ?? (
-                                    <span className="text-muted-foreground">
-                                      —
-                                    </span>
-                                  )}
+                                  <DepartmentLabel name={s.departmentName} />
                                 </TableCell>
                               )}
                               {showDeployedOn && (
@@ -1583,7 +1580,7 @@ export default function Tracking() {
                               )}
                               {showPreDepartment && (
                                 <TableCell className="truncate px-2 py-0" title={s.departmentName ?? ""}>
-                                  {s.departmentName ?? <span className="text-muted-foreground">—</span>}
+                                  <DepartmentLabel name={s.departmentName} />
                                 </TableCell>
                               )}
                               <TableCell className="p-0" />

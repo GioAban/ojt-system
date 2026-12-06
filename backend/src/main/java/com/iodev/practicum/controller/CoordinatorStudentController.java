@@ -12,6 +12,7 @@ import com.iodev.practicum.service.SupervisorResolver;
 import com.iodev.practicum.dto.AssignmentResultResponse;
 import com.iodev.practicum.dto.CompanyOptionResponse;
 import com.iodev.practicum.dto.DepartmentAssignRequest;
+import com.iodev.practicum.service.CompanyDepartments;
 import com.iodev.practicum.dto.MoaRequest;
 import com.iodev.practicum.model.Company;
 import com.iodev.practicum.model.Coordinator;
@@ -46,6 +47,7 @@ public class CoordinatorStudentController {
 
     @Autowired
     private CoordinatorRepository coordinatorRepository;
+    @Autowired private CompanyDepartments companyDepartments;
 
     @Autowired
     private StudentRepository studentRepository;
@@ -147,9 +149,12 @@ public class CoordinatorStudentController {
         }
 
         Long currentDepartmentId = student.getDepartment() == null ? null : student.getDepartment().getId();
+        // Batch 17: kapag may totoong department, hindi inaalok ang N/A
+        java.util.Set<Long> withDepartments = companyDepartments.withDepartments(companyIds);
 
         Map<Long, List<CompanyOptionResponse.DepartmentOption>> byCompany = new HashMap<>();
         for (Department d : departments) {
+            if (CompanyDepartments.isPlaceholder(d) && withDepartments.contains(d.getCompany().getId())) continue;
             int slots = d.getSlots() == null ? 0 : d.getSlots();
             boolean current = currentDepartmentId != null && currentDepartmentId.equals(d.getId());
 
@@ -169,7 +174,9 @@ public class CoordinatorStudentController {
                         CompanyNatures.label(c),
                         c.getDescription(), SupervisorResolver.cleanOrNull(c.getImsupFullname()),
                         SupervisorResolver.cleanOrNull(c.getImsupPosition()),
-                        byCompany.getOrDefault(c.getId(), List.of())))
+                        byCompany.getOrDefault(c.getId(), List.of()),
+                        withDepartments.contains(c.getId()),
+                        withDepartments.contains(c.getId()) ? null : companyDepartments.companySlots(c.getId())))
                 .toList();
 
         return ResponseEntity.ok(result);
@@ -180,8 +187,8 @@ public class CoordinatorStudentController {
     public ResponseEntity<?> assignDepartment(@PathVariable Long studentId,
                                               @RequestBody DepartmentAssignRequest request,
                                               Authentication authentication) {
-        if (request == null || request.getDepartmentId() == null) {
-            return ResponseEntity.badRequest().body("Please select a department.");
+        if (request == null || (request.getDepartmentId() == null && request.getCompanyId() == null)) {
+            return ResponseEntity.badRequest().body(CompanyDepartments.CHOOSE);
         }
 
         Coordinator coordinator = currentCoordinator(authentication);
@@ -199,9 +206,21 @@ public class CoordinatorStudentController {
 
         // Nasa PlacementService ang mga tuntunin (iisa para sa Students page at sa mga report)
         try {
-            return ResponseEntity.ok(placementService.assign(coordinator, student, request.getDepartmentId(),
+            Long departmentId = request.getDepartmentId();
+            if (request.getCompanyId() != null) {
+                // Batch 17: iisang tuntunin (may department → pumili; wala → company lang)
+                Company company = companyRepository.findById(request.getCompanyId()).orElse(null);
+                if (company == null || company.isHiddenRequest()
+                        || !company.getCoordinator().getId().equals(coordinator.getId())) {
+                    return ResponseEntity.badRequest().body("That company wasn't found.");
+                }
+                departmentId = companyDepartments.resolve(company, departmentId, request.getSlots()).getId();
+            }
+            return ResponseEntity.ok(placementService.assign(coordinator, student, departmentId,
                     PlacementHistory.ASSIGN, request.getReason()));
         } catch (ActionException e) {
+            // Batch 17: walang maiiwan (hal. ang N/A na kagagawa lang) kapag hindi natuloy
+            org.springframework.transaction.interceptor.TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
             return e.toResponse();
         }
     }

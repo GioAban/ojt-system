@@ -29,6 +29,7 @@ import {
   BulkRequiredHoursDialog,
   BulkStatusDialog,
 } from "@/components/tracking/BulkDialogs";
+import type { PlacementTarget } from "@/types/assignment";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -86,7 +87,7 @@ export function RequirementsBulkActions({
 }: RequirementsBulkActionsProps) {
   const [dialog, setDialog] = useState<RequirementsDialog>(null);
   /** Napiling department sa bulk assign: susunod ang tanong sa petsa at oras ng pag-deploy */
-  const [deployDept, setDeployDept] = useState<number | null>(null);
+  const [deployDept, setDeployDept] = useState<PlacementTarget | null>(null);
   const [busy, setBusy] = useState(false);
 
   const ids = selection.selectedIds;
@@ -265,9 +266,9 @@ export function RequirementsBulkActions({
           currentLabel={null}
           bulk={{
             count,
-            onSubmit: async (departmentId) => {
+            onSubmit: async (target) => {
               // Itatanong muna ang petsa at oras (iisa para sa lahat ng bagong ma-deploy)
-              setDeployDept(departmentId);
+              setDeployDept(target);
             },
           }}
         />
@@ -280,12 +281,14 @@ export function RequirementsBulkActions({
         who={`the ${count} selected student${count === 1 ? "" : "s"}`}
         note="Students who are already Deployed keep their deploy date."
         confirmLabel="Assign"
+        companyId={deployDept?.companyId}
         onConfirm={async (deployedAt) => {
           if (deployDept === null) return;
           try {
             await postBulk(
               "department",
-              { studentIds: ids, departmentId: deployDept, deployedAt },
+              { studentIds: ids, departmentId: deployDept.departmentId, companyId: deployDept.companyId,
+                slots: deployDept.slots, deployedAt },
               "Company assigned",
             );
           } catch (err) {

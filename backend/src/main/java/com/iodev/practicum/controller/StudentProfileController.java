@@ -60,6 +60,7 @@ public class StudentProfileController {
     private static final Set<String> CAN_APPLY = Set.of("approved");
 
     @Autowired private StudentManagementRepository studentManagementRepository;
+    @Autowired private com.iodev.practicum.service.CompanyDepartments companyDepartments;
     @Autowired private StudentRepository studentRepository;
     @Autowired private CompanyRepository companyRepository;
     @Autowired private DepartmentRepository departmentRepository;
@@ -91,7 +92,9 @@ public class StudentProfileController {
                 s.getStatus(), s.getSemester() == null ? null : s.getSemester().getSemester(),
                 coordinatorName,
                 d == null ? null : d.getCompany().getName(),
-                d == null ? null : SupervisorResolver.departmentLabel(d.getName()),
+                // Batch 17: walang department ang company → null ("—"); nasa N/A pero may department na → "No department yet"
+                d == null ? null : com.iodev.practicum.service.CompanyDepartments.screenLabel(d,
+                        companyDepartments.hasDepartments(d.getCompany().getId())),
                 s.getRenderedHours(), requiredHours(s, coordinator),
                 Boolean.TRUE.equals(s.getMustChangePassword()),
                 !privacySettings.needsAcknowledgement(s.getPrivacyAckVersion()),
@@ -350,8 +353,14 @@ public class StudentProfileController {
             }
         }
 
+        // Batch 17: kapag may totoong department ang company, hindi inaalok ang N/A (company lang)
+        java.util.Set<Long> withDepartments = new java.util.HashSet<>();
+        for (Department d : departments) {
+            if (com.iodev.practicum.service.CompanyDepartments.isReal(d)) withDepartments.add(d.getCompany().getId());
+        }
         Map<Long, List<CompanyDepartment>> byCompany = new HashMap<>();
         for (Department d : departments) {
+            if (com.iodev.practicum.service.CompanyDepartments.isPlaceholder(d) && withDepartments.contains(d.getCompany().getId())) continue;
             byCompany.computeIfAbsent(d.getCompany().getId(), k -> new ArrayList<>())
                     .add(new CompanyDepartment(d.getId(), d.getName() == null ? "N/A" : d.getName(),
                             d.getSlots() == null ? 0 : d.getSlots(), filled.getOrDefault(d.getId(), 0)));
@@ -361,13 +370,24 @@ public class StudentProfileController {
         List<CompanyEntry> out = new ArrayList<>();
         for (Company c : companies) {
             List<CompanyDepartment> deps = byCompany.get(c.getId());
-            if (deps == null || deps.isEmpty()) continue; // wala pang approved na department
+            // Batch 17: ang company na wala pang department o slots ay ipinapakita pa rin ("No open slots right now"),
+            // maliban sa may department na hindi pa approved (hiling na naghihintay)
+            if (deps == null || deps.isEmpty()) {
+                if (pendingOnly(c, departmentRepository)) continue;
+                deps = List.of();
+            }
             out.add(new CompanyEntry(c.getId(), c.getName(), c.getAddress(), c.getLocation(),
                     c.getContactNumber(), null, deps, skillsOf.getOrDefault(c.getId(), List.of())));
         }
         out.sort(Comparator.comparing(CompanyEntry::name, String.CASE_INSENSITIVE_ORDER));
 
         return ResponseEntity.ok(new CompaniesResponse(status, canApply, out));
+    }
+
+    /** May department ang company pero wala pang approved (hal. hiling ng student na naghihintay): hindi ipinapakita */
+    private static boolean pendingOnly(Company c, DepartmentRepository repo) {
+        return repo.findActiveByCompanyIds(List.of(c.getId())).stream()
+                .anyMatch(d -> d.getStatus() != null && !"approved".equalsIgnoreCase(d.getStatus().trim()));
     }
 
     /** Kung may account ang email sa higit sa isang semester, ang pinakabago ang gagamitin */

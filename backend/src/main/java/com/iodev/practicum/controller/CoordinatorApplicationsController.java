@@ -28,6 +28,7 @@ import java.util.Map;
 public class CoordinatorApplicationsController {
 
     @Autowired private com.iodev.practicum.service.PlacementHistory placementHistory;
+    @Autowired private com.iodev.practicum.service.CompanyDepartments companyDepartments;
     @Autowired private CoordinatorRepository coordinatorRepository;
     @Autowired private CompanyApplicationRepository applicationRepository;
     @Autowired private DepartmentRepository departmentRepository;
@@ -81,7 +82,8 @@ public class CoordinatorApplicationsController {
                     s.getId(), s.getStudentNumber(), s.getFirstname(), s.getLastname(), s.getMiddleInitial(),
                     s.getSubjectCode(), s.getStatus(),
                     d.getCompany().getId(), d.getCompany().getName(),
-                    d.getName() == null || d.getName().isBlank() ? "N/A" : d.getName(),
+                    // Batch 17: blangko para sa company lang; ang screen ay company lang ang ipinapakita
+                    com.iodev.practicum.service.CompanyDepartments.isPlaceholder(d) ? "" : d.getName().trim(),
                     d.getSlots() == null ? 0 : d.getSlots(), filled.getOrDefault(d.getId(), 0)));
         }
         return ResponseEntity.ok(new ListResult(pending, rows));
@@ -112,6 +114,13 @@ public class CoordinatorApplicationsController {
         if (problem != null) return problem;
 
         Department d = departmentRepository.findById(a.getDepartmentId()).orElse(null);
+        boolean companyOnly = com.iodev.practicum.service.CompanyDepartments.isPlaceholder(d);
+        // Batch 17: ang N/A na naka-archive (wala nang slot ang company lang) → itaas ang slots sa Edit company
+        if (d != null && companyOnly && Boolean.TRUE.equals(d.getIsArchived()) && !d.getCompany().isHiddenRequest()
+                && !Boolean.TRUE.equals(d.getCompany().getIsArchived())
+                && !companyDepartments.hasDepartments(d.getCompany().getId())) {
+            return ResponseEntity.status(409).body(com.iodev.practicum.service.CompanyDepartments.NO_FREE_SLOTS);
+        }
         if (d == null || Boolean.TRUE.equals(d.getIsArchived()) || !"approved".equalsIgnoreCase(d.getStatus())
                 || d.getCompany().isHiddenRequest()) {
             return ResponseEntity.status(409).body("That department is no longer available. Decline this application.");
@@ -124,8 +133,8 @@ public class CoordinatorApplicationsController {
         int filled = 0;
         for (Object[] r : studentRepository.countByDepartmentIds(List.of(d.getId()))) filled = ((Long) r[1]).intValue();
         if (d.getSlots() != null && filled >= d.getSlots()) {
-            return ResponseEntity.status(409).body("No open slots in " + d.getCompany().getName()
-                    + ". Add slots in Host Training Establishments first.");
+            return ResponseEntity.status(409).body(companyOnly ? com.iodev.practicum.service.CompanyDepartments.NO_FREE_SLOTS
+                    : "No open slots in " + d.getCompany().getName() + ". Add slots in Host Training Establishments first.");
         }
 
         // Petsa at oras ng pag-deploy: ang pinili sa dialog, o ngayon
@@ -189,7 +198,7 @@ public class CoordinatorApplicationsController {
 
         Department d = departmentRepository.findById(a.getDepartmentId()).orElse(null);
         String where = d == null ? "the company"
-                : d.getCompany().getName() + " – " + (d.getName() == null ? "N/A" : d.getName());
+                : d.getCompany().getName() + (com.iodev.practicum.service.CompanyDepartments.isPlaceholder(d) ? "" : " – " + d.getName().trim());
         notificationRepository.save(new StudentNotification(s.getId(), "company_application_declined",
                 "Your application was declined", where + ": " + reason));
 

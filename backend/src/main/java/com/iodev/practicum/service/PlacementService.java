@@ -32,7 +32,7 @@ public class PlacementService {
      * @param incoming ilang student pa ang papasok sa department na ito bago ang isang ito (para sa sabay-sabay na pagsusuri)
      */
     public Target check(Coordinator coordinator, Student student, Long departmentId, int incoming) {
-        if (departmentId == null) throw ActionException.bad("Please select a department.");
+        if (departmentId == null) throw ActionException.bad(CompanyDepartments.CHOOSE);
 
         Department department = departmentRepository.findById(departmentId).orElse(null);
         // Ang hiling mula sa company link na hindi pa approved ay hindi puwedeng pagtalagahan
@@ -47,6 +47,11 @@ public class PlacementService {
         if (!company.getSemester().getId().equals(student.getSemester().getId())) {
             throw ActionException.bad("That company belongs to a different semester.");
         }
+        // Batch 17: ang company-lang (N/A) na naka-archive ay parang walang slot: itaas ito sa Edit company
+        if (Boolean.TRUE.equals(department.getIsArchived()) && CompanyDepartments.isPlaceholder(department)
+                && !Boolean.TRUE.equals(company.getIsArchived())) {
+            throw ActionException.conflict(CompanyDepartments.NO_FREE_SLOTS);
+        }
         if (Boolean.TRUE.equals(company.getIsArchived()) || Boolean.TRUE.equals(department.getIsArchived())) {
             throw ActionException.bad("That company or department is archived.");
         }
@@ -58,6 +63,11 @@ public class PlacementService {
         if (current != null && current.getId().equals(department.getId())) {
             return new Target(department, true);
         }
+        // Batch 17: kapag may totoong department na ang company, pumili ng department (hindi na ang N/A)
+        if (CompanyDepartments.isPlaceholder(department) && departmentRepository.findAllByCompanyIds(List.of(company.getId()))
+                .stream().anyMatch(CompanyDepartments::isReal)) {
+            throw ActionException.bad(CompanyDepartments.CHOOSE);
+        }
 
         long filled = 0;
         for (Object[] row : studentRepository.countByDepartmentIds(List.of(department.getId()))) {
@@ -65,7 +75,8 @@ public class PlacementService {
         }
         int slots = department.getSlots() == null ? 0 : department.getSlots();
         if (filled + incoming >= slots) {
-            throw ActionException.conflict("This department has no slots left.");
+            throw ActionException.conflict(CompanyDepartments.isPlaceholder(department)
+                    ? CompanyDepartments.NO_FREE_SLOTS : "This department has no slots left.");
         }
         return new Target(department, false);
     }

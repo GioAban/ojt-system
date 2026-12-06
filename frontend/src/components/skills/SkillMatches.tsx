@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { isPlaceholderDepartment } from "@/lib/companyDepartments";
 import { ChevronDown, MapPin, Target } from "lucide-react";
 import { rankBySkills } from "@/lib/skills";
 import { cn } from "@/lib/utils";
@@ -79,7 +80,7 @@ export function SkillMatches({
               <span className="self-center text-xs text-muted-foreground">Application pending</span>
             ) : (
               <Button type="button" className="w-full sm:w-auto" onClick={() => onApply(c, single)}>
-                Apply{single.name && single.name !== "N/A" ? ` to ${single.name}` : ""}
+                Apply{!isPlaceholderDepartment(single.name) ? ` to ${single.name}` : ""}
               </Button>
             )
           )}

@@ -162,7 +162,7 @@ export function CompanyFormDialog({
         const at = `departments[${i}].`;
         const n = r.name.trim();
         if (!n) e[`${at}name`] = "Enter the department name.";
-        else if (isPlaceholder(n)) e[`${at}name`] = "N/A is used when the company has no departments. Choose No instead.";
+        else if (isPlaceholder(n)) e[`${at}name`] = "Use No when the company has no departments.";
         else if (seen.has(n.toLowerCase())) e[`${at}name`] = "This department is already in the list.";
         else seen.add(n.toLowerCase());
         if (!validSlots(r.slots)) e[`${at}slots`] = SLOTS_ERROR;
@@ -174,7 +174,7 @@ export function CompanyFormDialog({
       });
     } else {
       if (!validSlots(naSlots)) e.naSlots = SLOTS_ERROR;
-      else if (Number(naSlots) < naFilled) e.naSlots = `${naFilled} student(s) are placed under N/A, so slots can't be lower than that.`;
+      else if (Number(naSlots) < naFilled) e.naSlots = `${naFilled} student(s) are placed in this company, so slots can't be lower than that.`;
       if (withStudents.length > 0) e.hasDepartments = `Reassign the students in ${placedText(withStudents)} first, then choose No.`;
     }
     return e;
@@ -246,7 +246,7 @@ export function CompanyFormDialog({
         : await api.post<{ id: number; naStudents: number }>("/coordinator/companies", payload);
       const stay = res.data?.naStudents ?? 0;
       onSaved(`${payload.name} was ${company ? "updated" : "added"}.`
-        + (stay > 0 ? ` ${stay} ${stay === 1 ? "student stays" : "students stay"} on N/A until you reassign them.` : ""));
+        + (stay > 0 ? ` ${stay} ${stay === 1 ? "student stays" : "students stay"} with no department yet until you assign one.` : ""));
       onOpenChange(false);
     } catch (err) {
       const fields = getFieldErrors(err);
@@ -376,7 +376,7 @@ export function CompanyFormDialog({
               {!hasDepartments ? (
                 <div className="flex flex-col gap-4">
                   <p className="inline-flex items-start gap-2 text-sm text-muted-foreground">
-                    <Info className="mt-0.5 h-4 w-4 shrink-0" /> Students will be placed under N/A.
+                    <Info className="mt-0.5 h-4 w-4 shrink-0" /> Students are placed in the company (no department).
                   </p>
                   {withStudents.length > 0 && !errors.hasDepartments && (
                     <Alert>
@@ -384,7 +384,7 @@ export function CompanyFormDialog({
                     </Alert>
                   )}
                   <Field label="Slots" htmlFor="co-na-slots" required error={errors.naSlots}
-                    hint={naFilled > 0 ? `${naFilled} placed under N/A` : "How many students this company can take (1 to 500)"}
+                    hint={naFilled > 0 ? `${naFilled} placed in the company` : "How many students this company can take (1 to 500)"}
                     className="sm:max-w-xs">
                     <Input id="co-na-slots" inputMode="numeric" aria-invalid={Boolean(errors.naSlots)} value={naSlots}
                       onChange={(e) => { setNaSlots(e.target.value.replace(/\D/g, "")); clear("naSlots"); }} />
@@ -395,7 +395,7 @@ export function CompanyFormDialog({
                   {naFilled > 0 && (
                     <Alert>
                       <AlertDescription>
-                        {naFilled} {naFilled === 1 ? "student is" : "students are"} placed under N/A. They stay on N/A until you reassign them.
+                        {naFilled} {naFilled === 1 ? "student is" : "students are"} placed in the company. They show &quot;No department yet&quot; until you assign one.
                       </AlertDescription>
                     </Alert>
                   )}

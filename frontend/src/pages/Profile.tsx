@@ -205,7 +205,7 @@ function StudentProfileView() {
                     <Fixed label="Semester" value={profile.semester} note="Assigned by the system" />
                     <Fixed label="Coordinator" value={profile.coordinatorName} note="Assigned by the system" />
                     <Fixed label="Company" value={profile.companyName ?? "Not yet assigned"} note="Set by your coordinator" />
-                    <Fixed label="Department" value={profile.departmentName ?? "Not yet assigned"} note="Set by your coordinator" />
+                    <Fixed label="Department" value={profile.departmentName ?? (profile.companyName ? "No department" : "Not yet assigned")} note="Set by your coordinator" />
                     <Fixed
                       label="Hours"
                       value={`${formatHours(profile.renderedHours ?? 0)} / ${formatHours(profile.trainingDuration)}`}

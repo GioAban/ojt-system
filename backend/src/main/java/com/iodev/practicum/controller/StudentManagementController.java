@@ -43,6 +43,7 @@ public class StudentManagementController {
     private static final Pattern EMAIL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
 
     @Autowired private CoordinatorRepository coordinatorRepository;
+    @Autowired private com.iodev.practicum.service.CompanyDepartments companyDepartments;
     @Autowired private StudentManagementRepository repository;
     @Autowired private com.iodev.practicum.service.RequiredHoursService requiredHours;
     @Autowired private PasswordEncoder passwordEncoder;
@@ -69,8 +70,12 @@ public class StudentManagementController {
         if (coordinator == null) return noProfile();
 
         List<StudentRow> rows = new ArrayList<>();
-        for (Student s : repository.findForManagement(coordinator.getId(), semesterId)) {
-            rows.add(toRow(s));
+        List<Student> all = repository.findForManagement(coordinator.getId(), semesterId);
+        // Batch 17: isang query para sa "may department ba ang company" ng lahat
+        java.util.Set<Long> withDepartments = companyDepartments.withDepartments(all.stream()
+                .filter(s -> s.getDepartment() != null).map(s -> s.getDepartment().getCompany().getId()).toList());
+        for (Student s : all) {
+            rows.add(toRow(s, withDepartments));
         }
         Program p = coordinator.getProgram();
         return ResponseEntity.ok(new StudentListResponse(
@@ -475,12 +480,20 @@ public class StudentManagementController {
 
     private StudentRow toRow(Student s) {
         Department d = s.getDepartment();
+        return toRow(s, d == null ? java.util.Set.of()
+                : companyDepartments.withDepartments(List.of(d.getCompany().getId())));
+    }
+
+    /** withDepartments: mga company na may totoong department (Batch 17: "—" o "No department yet" para sa N/A) */
+    private StudentRow toRow(Student s, java.util.Set<Long> withDepartments) {
+        Department d = s.getDepartment();
         Company c = d == null ? null : d.getCompany();
         return new StudentRow(
                 s.getId(), s.getStudentNumber(), s.getLastname(), s.getFirstname(), s.getMiddleInitial(),
                 s.getGender(), s.getYear(), s.getContact(), s.getEmail(), s.getBirthday(), s.getAddress(),
                 s.getSubjectCode(), s.getStatus(), Boolean.TRUE.equals(s.getIsArchived()),
-                c == null ? null : c.getName(), d == null ? null : SupervisorResolver.departmentLabel(d.getName()),
+                c == null ? null : c.getName(),
+                com.iodev.practicum.service.CompanyDepartments.screenLabel(d, c != null && withDepartments.contains(c.getId())),
                 hasAccount(s),
                 accountStateOf(s),
                 s.getOjtSubjectCode(), str(s.getDefaultPasswordExpiresAt()), str(s.getSetupCompletedAt()),

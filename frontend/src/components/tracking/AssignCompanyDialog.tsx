@@ -10,7 +10,9 @@ import api from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 import { ContactText } from "@/components/ContactText";
-import type { AssignmentResult, CompanyOption } from "@/types/assignment";
+import type { AssignmentResult, CompanyOption, PlacementTarget } from "@/types/assignment";
+import { CHOOSE_DEPARTMENT, deployFields, isPlaceholderDepartment, SLOTS_DEFAULT, slotsValue } from "@/lib/companyDepartments";
+import { PlacementProblem } from "@/components/companies/PlacementProblem";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -34,7 +36,7 @@ interface AssignCompanyDialogProps {
   currentLabel: string | null;
   onAssigned?: (result: AssignmentResult) => void;
   onRemoved?: () => void;
-  bulk?: { count: number; onSubmit: (departmentId: number) => Promise<void> };
+  bulk?: { count: number; onSubmit: (target: PlacementTarget) => Promise<void> };
 }
 
 export function AssignCompanyDialog({
@@ -62,6 +64,8 @@ export function AssignCompanyDialog({
   const [reason, setReason] = useState("");
   const [confirmMove, setConfirmMove] = useState(false);
   const [removing, setRemoving] = useState(false);
+  // Batch 17: slots kapag ang company ay walang department at wala pang slots
+  const [slots, setSlots] = useState(String(SLOTS_DEFAULT));
 
   useEffect(() => {
     let cancelled = false;
@@ -108,22 +112,40 @@ export function AssignCompanyDialog({
   const selectedCompany = companies.find((c) => c.id === companyId) ?? null;
   const selectedDepartment =
     selectedCompany?.departments.find((d) => d.id === departmentId) ?? null;
+  // Batch 17: company na walang department: walang pipiliing department
+  const fields = deployFields(selectedCompany?.hasDepartments, selectedCompany?.companySlots);
+  const companyOnly = selectedCompany != null && !fields.showDepartment;
+  const placeholder = companyOnly
+    ? selectedCompany.departments.find((d) => isPlaceholderDepartment(d.name)) ?? null : null;
+  const alreadyHere = !isBulk && (companyOnly ? placeholder?.current === true : selectedDepartment?.current === true);
+  const slotCount = companyOnly && fields.askSlots ? slotsValue(slots) : null;
+  const ready = selectedCompany != null && !alreadyHere
+    && (companyOnly ? !fields.full && (!fields.askSlots || slotCount !== null) : selectedDepartment != null);
+  const bulkShort = companyOnly && bulk && placeholder && !fields.full
+    ? Math.max(0, placeholder.slots - placeholder.filled) < bulk.count : false;
 
   const busy = saving || removing;
 
   async function handleAssign() {
-    if (departmentId === null) return;
+    if (!selectedCompany) return;
+    if (!companyOnly && departmentId === null) return setError(CHOOSE_DEPARTMENT);
+    if (companyOnly && fields.askSlots && slotCount === null) return setError("Slots must be a number from 1 to 500.");
+    const target: PlacementTarget = {
+      companyId: selectedCompany.id,
+      departmentId: companyOnly ? null : departmentId,
+      slots: slotCount,
+    };
 
     setSaving(true);
     setError("");
 
     try {
       if (bulk) {
-        await bulk.onSubmit(departmentId);
+        await bulk.onSubmit(target);
       } else {
         const res = await api.patch<AssignmentResult>(
           `/coordinator/students/${studentId}/department`,
-          { departmentId, reason: reason.trim() || null },
+          { ...target, reason: reason.trim() || null },
         );
         onAssigned?.(res.data);
       }
@@ -161,10 +183,10 @@ export function AssignCompanyDialog({
       : "Assign to company";
 
   const description = bulk
-    ? "Choose a department. Students who aren't in this semester are skipped, and the department must have enough slots for everyone."
+    ? "Choose a company, and a department if it has any. Students who aren't in this semester are skipped, and there must be enough slots for everyone."
     : currentLabel
       ? `${studentName} is currently assigned to ${currentLabel}.`
-      : `Choose a company and department for ${studentName}.`;
+      : `Choose a company for ${studentName}, and a department if it has any.`;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -213,6 +235,7 @@ export function AssignCompanyDialog({
                   onClick={() => {
                     setCompanyId(c.id);
                     setDepartmentId(null);
+                    setSlots(String(SLOTS_DEFAULT));
                     setError("");
                   }}
                   className={cn(
@@ -222,7 +245,10 @@ export function AssignCompanyDialog({
                 >
                   <span className="font-medium">{c.name}</span>
                   <span className="text-xs text-muted-foreground">
-                    {c.nature ?? "—"} · {c.departments.length} department(s)
+                    {c.nature ?? "—"} ·{" "}
+                    {c.hasDepartments === false
+                      ? "No departments"
+                      : `${c.departments.length} department${c.departments.length === 1 ? "" : "s"}`}
                   </span>
                 </button>
               ))}
@@ -233,7 +259,7 @@ export function AssignCompanyDialog({
           <div className="max-h-[22rem] min-w-0 overflow-y-auto rounded-md border p-4">
             {!selectedCompany && (
               <p className="py-16 text-center text-sm text-muted-foreground">
-                Select a company to see its details and departments.
+                Select a company to see its details.
               </p>
             )}
 
@@ -279,8 +305,38 @@ export function AssignCompanyDialog({
                   )}
                 </div>
 
+                {companyOnly ? (
+                  <div className="flex flex-col gap-3">
+                    {fields.note && (
+                      <PlacementProblem message={fields.note} companyId={selectedCompany.id}
+                        tone={fields.full ? "error" : "info"} />
+                    )}
+                    {alreadyHere && (
+                      <p className="text-sm text-muted-foreground">{studentName} is already placed in this company.</p>
+                    )}
+                    {bulkShort && placeholder && (
+                      <p className="text-xs text-amber-600 dark:text-amber-400">
+                        Only {Math.max(0, placeholder.slots - placeholder.filled)} slot
+                        {placeholder.slots - placeholder.filled === 1 ? "" : "s"} left for {bulk?.count} students.
+                      </p>
+                    )}
+                    {fields.askSlots && (
+                      <div className="flex flex-col gap-1.5">
+                        <label htmlFor="assign-slots" className="text-sm font-medium">
+                          How many students can this company take? <span className="text-destructive">*</span>
+                        </label>
+                        <Input id="assign-slots" inputMode="numeric" className="sm:max-w-40" value={slots}
+                          onChange={(e) => setSlots(e.target.value)} aria-describedby="assign-slots-hint"
+                          aria-invalid={slotCount === null} />
+                        <p id="assign-slots-hint" className="text-xs text-muted-foreground">
+                          1 to 500. You can change it later in Edit company.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                ) : (
                 <div className="flex flex-col gap-2">
-                  <p className="text-sm font-medium">Departments</p>
+                  <p className="text-sm font-medium">Departments<span className="text-destructive"> *</span></p>
 
                   {selectedCompany.departments.length === 0 && (
                     <p className="text-sm text-muted-foreground">
@@ -367,12 +423,13 @@ export function AssignCompanyDialog({
                     );
                   })}
                 </div>
+                )}
               </div>
             )}
           </div>
         </div>
 
-        {!isBulk && currentLabel && selectedDepartment && !selectedDepartment.current && (
+        {!isBulk && currentLabel && ready && (
           <div className="flex flex-col gap-1.5">
             <label htmlFor="move-reason" className="text-sm font-medium">
               Reason for the move <span className="font-normal text-muted-foreground">(optional)</span>
@@ -384,13 +441,13 @@ export function AssignCompanyDialog({
           </div>
         )}
 
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        {error && <PlacementProblem message={error} companyId={selectedCompany?.id} />}
 
-        {confirmMove && selectedCompany && selectedDepartment ? (
+        {confirmMove && selectedCompany && ready ? (
           <div className="flex flex-col gap-3 rounded-md border border-primary/40 bg-primary/5 p-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm">
               Move {studentName} from {currentLabel} to {selectedCompany.name}
-              {selectedDepartment.name ? ` (${selectedDepartment.name})` : ""}? {currentLabel} stays in their company
+              {!companyOnly && selectedDepartment?.name ? ` (${selectedDepartment.name})` : ""}? {currentLabel} stays in their company
               history, ending today.
             </p>
             <div className="flex shrink-0 gap-2">
@@ -405,8 +462,7 @@ export function AssignCompanyDialog({
         ) : confirmRemove ? (
           <div className="flex flex-col gap-3 rounded-md border border-destructive/40 bg-destructive/5 p-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm">
-              Remove {studentName} from {currentLabel}? The department slot will
-              be freed.
+              Remove {studentName} from {currentLabel}? Their slot will be freed.
             </p>
             <div className="flex shrink-0 gap-2">
               <Button
@@ -454,11 +510,7 @@ export function AssignCompanyDialog({
               </Button>
               <Button
                 type="button"
-                disabled={
-                  busy ||
-                  !selectedDepartment ||
-                  (!isBulk && selectedDepartment.current)
-                }
+                disabled={busy || !ready}
                 onClick={() => {
                   // Paglipat ng may company na: kumpirmahin muna
                   if (!isBulk && currentLabel) setConfirmMove(true);
@@ -471,7 +523,7 @@ export function AssignCompanyDialog({
                     ? `Assign ${bulk.count} student${bulk.count === 1 ? "" : "s"}`
                     : currentLabel
                       ? "Move to this company"
-                      : "Assign to department"}
+                      : companyOnly ? "Assign to company" : "Assign to department"}
               </Button>
             </div>
           </DialogFooter>

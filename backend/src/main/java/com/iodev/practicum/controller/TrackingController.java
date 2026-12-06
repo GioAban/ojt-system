@@ -47,6 +47,9 @@ public class TrackingController {
     private CoordinatorRepository coordinatorRepository;
 
     @Autowired
+    private com.iodev.practicum.service.CompanyDepartments companyDepartments;
+
+    @Autowired
     private DocumentRequirementRepository documentRequirementRepository;
 
     @Autowired
@@ -95,6 +98,9 @@ public class TrackingController {
                 .toList();
 
         List<TrackingResponse.StudentRow> rows = new ArrayList<>();
+        // Batch 17: "—" (company lang) o "No department yet" para sa N/A
+        java.util.Set<Long> withDepartments = companyDepartments.withDepartments(students.stream()
+                .filter(x -> x.getDepartment() != null).map(x -> x.getDepartment().getCompany().getId()).toList());
         for (Student s : students) {
             Map<Long, String> statuses = new LinkedHashMap<>();
             for (DocumentRequirement r : requirements) {
@@ -106,7 +112,8 @@ public class TrackingController {
                 s.getId(), s.getStudentNumber(), s.getFirstname(), s.getLastname(),
                 s.getMiddleInitial(), s.getSubjectCode(), s.getMoaStatus(),
                 d != null ? d.getCompany().getName() : null,
-                d != null ? d.getName() : null,
+                d != null ? com.iodev.practicum.service.CompanyDepartments.screenLabel(d,
+                        withDepartments.contains(d.getCompany().getId())) : null,
                 s.getStatus(), s.getCompletedDate(),
                 s.getHiredDate() == null ? null : s.getHiredDate().toString(),
                 EmploymentValues.jobKey(s.getJobRelatedToCourse()),

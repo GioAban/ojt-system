@@ -1,7 +1,9 @@
 import { Fragment, useState } from "react";
+import { NO_DEPARTMENT_YET } from "@/lib/companyDepartments";
+import { DepartmentLabel } from "@/components/companies/DepartmentLabel";
 import { Link } from "react-router-dom";
 import {
-  CalendarRange, Ellipsis, Eye, Info, Pencil, Plus, Repeat, Search, UserMinus, WifiOff,
+  CalendarRange, Ellipsis, Eye, Info, Layers, Pencil, Plus, Repeat, Search, UserMinus, WifiOff,
 } from "lucide-react";
 import { CONTACT_MAX, contactError } from "@/lib/company";
 import { formatDeployed, formatLongDate } from "@/lib/dates";
@@ -78,7 +80,11 @@ export function CompanyInformationTable({
   const editable = mode === "edit" && online;
   const [viewing, setViewing] = useState<number | null>(null);
   const [dates, setDates] = useState<{ row: CompanyInfoRow; focus: "start" | "end" } | null>(null);
-  const [deploy, setDeploy] = useState<{ student: { id: number; name: string } | null } | null>(null);
+  const [deploy, setDeploy] = useState<{
+    student: { id: number; name: string } | null;
+    /** Batch 17: "Assign a department" sa parehong company */
+    company?: { id: number; name: string };
+  } | null>(null);
   const [removing, setRemoving] = useState<RemoveTarget | null>(null);
 
   const columns = useHiddenColumns(STORAGE_KEY, DEFAULT_HIDDEN);
@@ -183,7 +189,7 @@ export function CompanyInformationTable({
         return editable ? <EditableCell field="location" value={r.location} label="Location" maxLength={255}
           onSave={(v, p) => saveCompany(r, "location", v, p)} />
           : <span className="block px-2">{r.location ?? "—"}</span>;
-      case "department": return <span className="px-2">{r.departmentName ?? "—"}</span>;
+      case "department": return <span className="px-2"><DepartmentLabel name={r.departmentName} /></span>;
       case "status": return <span className="px-2">{r.status}</span>;
       case "year": return <span className="px-2">{r.year ?? "—"}</span>;
       case "deployedOn": return <span className="px-2">{r.deployedAt ? formatDeployed(r.deployedAt) : "—"}</span>;
@@ -226,6 +232,12 @@ export function CompanyInformationTable({
               <DropdownMenuItem className="gap-2" onClick={() => setDates({ row: r, focus: "start" })}>
                 <CalendarRange className="h-4 w-4" /> Edit training dates
               </DropdownMenuItem>
+              {r.departmentName === NO_DEPARTMENT_YET && !completed && (
+                <DropdownMenuItem className="gap-2"
+                  onClick={() => setDeploy({ student: { id: r.id, name }, company: { id: r.companyId, name: r.companyName } })}>
+                  <Layers className="h-4 w-4" /> Assign a department
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem className="gap-2" disabled={completed} onClick={() => setDeploy({ student: { id: r.id, name } })}>
                 <Repeat className="h-4 w-4" /> Change company
               </DropdownMenuItem>
@@ -242,7 +254,7 @@ export function CompanyInformationTable({
 
   const { data } = ci;
   const filters = data?.filters;
-  const departments = (filters?.departments ?? []).filter((d) => !ci.companyId || String(d.companyId) === ci.companyId);
+  const departments = (filters?.departments ?? []).filter((d) => d.id === 0 || !ci.companyId || String(d.companyId) === ci.companyId);
   const rows = data?.rows ?? [];
   const offset = (ci.page - 1) * ci.size;
   const minWidth = NUM_W + visible.reduce((s, c) => s + c.width, 0) + 48;
@@ -546,6 +558,7 @@ export function CompanyInformationTable({
           open
           onOpenChange={(o) => { if (!o) setDeploy(null); }}
           companies={filters?.companies ?? []}
+          company={deploy.company ?? null}
           student={deploy.student}
           onDone={changed}
         />

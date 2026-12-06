@@ -33,6 +33,7 @@ public class CompanyInfoController {
 
 
     @Autowired private CoordinatorRepository coordinatorRepository;
+    @Autowired private com.iodev.practicum.service.CompanyDepartments companyDepartments;
     @Autowired private CompanyRepository companyRepository;
     @Autowired private DepartmentRepository departmentRepository;
     @Autowired private StudentRepository studentRepository;
@@ -55,14 +56,18 @@ public class CompanyInfoController {
 
         List<CompanyInfoRow> rows = new ArrayList<>();
         // Iisang pinagkukunan (Batch 11): hindi na kasama ang naka-archive na student
-        for (Student s : deploymentQueries.placed(coordinator.getId(), semesterId)) {
+        List<Student> placed = deploymentQueries.placed(coordinator.getId(), semesterId);
+        java.util.Set<Long> withDepartments = companyDepartments.withDepartments(
+                placed.stream().map(x -> x.getDepartment().getCompany().getId()).toList());
+        for (Student s : placed) {
             Department d = s.getDepartment();
             Company c = d.getCompany();
 
             rows.add(new CompanyInfoRow(
                     s.getId(), s.getStudentNumber(), s.getFirstname(), s.getLastname(),
                     s.getMiddleInitial(), s.getSubjectCode(),
-                    c.getId(), c.getName(), d.getId(), SupervisorResolver.departmentLabel(d.getName()),
+                    c.getId(), c.getName(), d.getId(),
+                    com.iodev.practicum.service.CompanyDepartments.screenLabel(d, withDepartments.contains(c.getId())),
                     c.getAddress(), c.getContactNumber(), c.getLocation(),
                     SupervisorResolver.forDepartment(d).nameOrNull(),
                     SupervisorResolver.forDepartment(d).positionOrNull(), startDate(s),
@@ -186,7 +191,8 @@ public class CompanyInfoController {
                 return ResponseEntity.status(403).body("You can only filter by your own companies.");
             }
         }
-        if (departmentId != null) {
+        // Batch 17: 0 = "No department yet" (hindi totoong department)
+        if (departmentId != null && departmentId != com.iodev.practicum.service.CompanyDepartments.NO_DEPARTMENT_YET_FILTER) {
             Department d = departmentRepository.findById(departmentId).orElse(null);
             if (d == null || !d.getCompany().getCoordinator().getId().equals(coordinator.getId())) {
                 return ResponseEntity.status(403).body("You can only filter by your own departments.");

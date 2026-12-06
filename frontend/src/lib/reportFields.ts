@@ -8,6 +8,7 @@ import { CONTACT_MAX, EMAIL_PATTERN, contactError, validateSupervisor } from "@/
 import { FINAL_BANDS } from "@/lib/evaluationForm";
 import { departmentLabel, formatGender, isPlaceholderDepartment, formatLongDate, formatPeriod, formatStudentName } from "@/lib/hteReport";
 import { REQUIREMENT_TYPE } from "@/lib/listTemplates";
+import { CHOOSE_DEPARTMENT, NO_DEPARTMENT_YET, NO_FREE_SLOTS } from "@/lib/companyDepartments";
 import type {
   ChangeTarget, HteContent, HteVariant, ListContent, ListRow, ListStudent, PendingChange, PendingMap,
   ReportCompany, ReportDepartment, ReportSource, ReportStudent, TrackingStatus,
@@ -265,13 +266,20 @@ function assignmentField(source: ReportSource, studentId: number, show: "company
     note: "Same rules as Assign company on the Students page: approved department, open slots.",
     validate: (value) => {
       if (!value) return "Choose a company.";
+      // Batch 17: company na walang department at walang N/A na may slot
+      if (value.startsWith(COMPANY_ONLY)) return NO_FREE_SLOTS;
       const d = ix.departments.get(Number(value));
-      if (!d) return "Choose a department.";
-      if (d.assignable === false) return "That department can't take students right now.";
-      if (String(d.id) !== live && d.students >= d.slots) return "This department has no slots left.";
+      if (!d) return CHOOSE_DEPARTMENT;
+      const placeholder = isPlaceholderDepartment(d.name);
+      if (placeholder && String(d.id) !== live && companyHasDepartments(source, d.companyId)) return CHOOSE_DEPARTMENT;
+      if (d.assignable === false) return placeholder ? NO_FREE_SLOTS : "That department can't take students right now.";
+      if (String(d.id) !== live && d.students >= d.slots) return placeholder ? NO_FREE_SLOTS : "This department has no slots left.";
       return null;
     },
     show: (value) => {
+      if (value.startsWith(COMPANY_ONLY)) {
+        return show === "company" ? (ix.companies.get(Number(value.slice(COMPANY_ONLY.length)))?.name ?? "") : "N/A";
+      }
       const d = value ? ix.departments.get(Number(value)) : undefined;
       if (!d) return "";
       return show === "company" ? (ix.companies.get(d.companyId)?.name ?? "") : departmentLabel(d.name);
@@ -279,34 +287,43 @@ function assignmentField(source: ReportSource, studentId: number, show: "company
   };
 }
 
-/** Mga company na pwedeng piliin (aktibo, may department na pwedeng pag-assign-an) */
+/** Batch 17: halaga para sa company na walang department at wala pang N/A (kapareho ng server) */
+export const COMPANY_ONLY = "company:";
+
+/** May totoong department na puwedeng pag-assign-an ang company (kung wala: company lang) */
+export function companyHasDepartments(source: ReportSource, companyId: number): boolean {
+  return (indexOf(source).departmentsOf.get(companyId) ?? [])
+    .some((d) => d.assignable !== false && !isPlaceholderDepartment(d.name));
+}
+
+/** Mga company na pwedeng piliin (aktibo). Ang walang department ay "company lang". */
 export function companyOptions(source: ReportSource, current: string): FieldOption[] {
   const ix = indexOf(source);
   const currentCompany = current ? ix.departments.get(Number(current))?.companyId : undefined;
   return source.data.companies
     .filter((c) => c.assignable !== false || c.id === currentCompany)
     .map((c) => {
-      const usable = (ix.departmentsOf.get(c.id) ?? []).filter((d) => d.assignable !== false);
+      const companyOnly = !companyHasDepartments(source, c.id);
       return {
         value: String(c.id),
         label: c.name || "Unnamed company",
-        disabled: usable.length === 0,
-        hint: usable.length === 0 ? "No approved department to place students in" : undefined,
+        hint: companyOnly ? "No departments" : undefined,
       };
     })
     .sort((a, b) => a.label.localeCompare(b.label));
 }
 
-/** Mga department ng company; ang "N/A" ay ang placeholder (walang department talaga) */
+/** Mga department ng company (kapag mayroon). Ang N/A ay hindi inaalok, maliban kung doon pa ang student. */
 export function departmentOptions(source: ReportSource, companyId: number, current: string): FieldOption[] {
   const ix = indexOf(source);
   return (ix.departmentsOf.get(companyId) ?? [])
     .filter((d) => d.assignable !== false || String(d.id) === current)
+    .filter((d) => !isPlaceholderDepartment(d.name) || String(d.id) === current)
     .map((d) => {
       const full = String(d.id) !== current && d.students >= d.slots;
       return {
         value: String(d.id),
-        label: isPlaceholderDepartment(d.name) ? "N/A (no department)" : departmentLabel(d.name),
+        label: isPlaceholderDepartment(d.name) ? NO_DEPARTMENT_YET : departmentLabel(d.name),
         disabled: full,
         hint: `${d.students} of ${d.slots} slots used${full ? " · full" : ""}`,
       };
@@ -314,16 +331,23 @@ export function departmentOptions(source: ReportSource, companyId: number, curre
     .sort((a, b) => a.label.localeCompare(b.label));
 }
 
-/** Ang department na awtomatikong pipiliin pagkapili ng company: ang placeholder na N/A, o ang nag-iisa */
+/**
+ * Ang awtomatikong pipiliin pagkapili ng company: sa company na walang department, ang N/A nito (o "company:<id>"
+ * kapag wala/archived, na magsasabing walang bakanteng slot); kung may department, ang nag-iisa.
+ */
 export function defaultDepartment(source: ReportSource, companyId: number): string | null {
+  if (!companyHasDepartments(source, companyId)) {
+    const na = (indexOf(source).departmentsOf.get(companyId) ?? [])
+      .find((d) => isPlaceholderDepartment(d.name) && d.assignable !== false);
+    return na ? String(na.id) : `${COMPANY_ONLY}${companyId}`;
+  }
   const options = departmentOptions(source, companyId, "").filter((o) => !o.disabled);
-  const placeholder = options.find((o) => o.label.startsWith("N/A"));
-  if (placeholder) return placeholder.value;
   return options.length === 1 ? options[0].value : null;
 }
 
 export const companyOfDepartment = (source: ReportSource, departmentId: string): number | null =>
-  departmentId ? (indexOf(source).departments.get(Number(departmentId))?.companyId ?? null) : null;
+  departmentId.startsWith(COMPANY_ONLY) ? Number(departmentId.slice(COMPANY_ONLY.length))
+    : departmentId ? (indexOf(source).departments.get(Number(departmentId))?.companyId ?? null) : null;
 
 function sectionField(source: ReportSource, studentId: number): Built {
   const ix = indexOf(source);

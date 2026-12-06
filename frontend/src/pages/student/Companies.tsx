@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isPlaceholderDepartment, placementLine } from "@/lib/companyDepartments";
 import { Navigate } from "react-router-dom";
 import { Building2, CheckCircle2, Lock, MapPin } from "lucide-react";
 import api from "@/lib/api";
@@ -53,7 +54,7 @@ export default function StudentCompanies() {
   const [overview, setOverview] = useState<CompanyOverview | null>(null);
   const [error, setError] = useState("");
   const [assigned, setAssigned] = useState<boolean | null>(null);
-  const [applying, setApplying] = useState<{ departmentId: number; label: string } | null>(null);
+  const [applying, setApplying] = useState<{ departmentId: number; label: string; companyOnly?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [skills, setSkills] = useState<string[] | null>(null);
   const [highlight, setHighlight] = useState<number | null>(null);
@@ -197,7 +198,7 @@ export default function StudentCompanies() {
               <div key={a.id} className="rounded-xl border bg-card p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm font-medium">
-                    {a.companyName} <span className="text-muted-foreground">·</span> {a.departmentName}
+                    {a.companyName}{a.departmentName && <> <span className="text-muted-foreground">·</span> {a.departmentName}</>}
                   </p>
                   <div className="flex items-center gap-2">
                     <Pill status={a.status} />
@@ -228,7 +229,7 @@ export default function StudentCompanies() {
               <div key={r.departmentId} className="rounded-xl border bg-card p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm font-medium">
-                    {r.companyName} <span className="text-muted-foreground">·</span> {r.departmentName}
+                    {r.companyName}{r.departmentName && <> <span className="text-muted-foreground">·</span> {r.departmentName}</>}
                   </p>
                   <Pill status={r.status} />
                 </div>
@@ -265,7 +266,7 @@ export default function StudentCompanies() {
           skills={skills}
           applyState={applyState}
           onView={viewCompany}
-          onApply={(c, d) => setApplying({ departmentId: d.id, label: d.name && d.name !== "N/A" ? `${c.name} – ${d.name}` : c.name })}
+          onApply={(c, d) => setApplying({ departmentId: d.id, label: placementLine(c.name, d.name), companyOnly: isPlaceholderDepartment(d.name) })}
         />
       )}
 
@@ -328,8 +329,15 @@ export default function StudentCompanies() {
                 </div>
               )}
 
+              {/* Batch 17: walang bakanteng slot (o wala pang slots) ang company: malinaw na mensahe, hindi blangko */}
+              {c.departments.length === 0 && (
+                <p className="mt-3 rounded-lg border px-3 py-2 text-sm text-muted-foreground">
+                  This company has no open slots right now.
+                </p>
+              )}
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
                 {c.departments.map((d) => {
+                  const companyOnly = isPlaceholderDepartment(d.name);
                   const open = Math.max(0, d.slots - d.filled);
                   const applied = pendingDepts.has(d.id);
                   return (
@@ -339,7 +347,7 @@ export default function StudentCompanies() {
                       className="flex min-w-0 items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm"
                     >
                       <div className="min-w-0">
-                        <p className="break-words">{d.name}</p>
+                        <p className="break-words">{companyOnly ? "No departments" : d.name}</p>
                         <p
                           className={
                             open > 0
@@ -360,7 +368,7 @@ export default function StudentCompanies() {
                             className="shrink-0"
                             disabled={open === 0 || atLimit}
                             onClick={() =>
-                              setApplying({ departmentId: d.id, label: `${c.name} – ${d.name}` })
+                              setApplying({ departmentId: d.id, label: placementLine(c.name, d.name), companyOnly: isPlaceholderDepartment(d.name) })
                             }
                           >
                             Apply
@@ -377,7 +385,7 @@ export default function StudentCompanies() {
 
       <ConfirmDialog
         open={applying !== null}
-        title="Apply to this department?"
+        title={applying?.companyOnly ? "Apply to this company?" : "Apply to this department?"}
         description={`${applying?.label ?? ""}. Your coordinator will review your application. You can have up to ${maxApps} pending applications.`}
         confirmLabel="Apply"
         loading={busy}

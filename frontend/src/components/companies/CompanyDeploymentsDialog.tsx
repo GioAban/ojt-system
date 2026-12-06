@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { DepartmentLabel } from "@/components/companies/DepartmentLabel";
 import { Link } from "react-router-dom";
 import { CalendarRange, Ellipsis, Eye, Plus, UserMinus, Users } from "lucide-react";
 import api from "@/lib/api";
@@ -52,6 +53,12 @@ export function CompanyDeploymentsDialog({ company, onClose, onChanged }: Props)
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [deployOpen, setDeployOpen] = useState(false);
+  // Batch 17: sarado ang Deploy kapag nagsara o napalitan ang company (hal. ang link na "Edit company")
+  const [deployFor, setDeployFor] = useState(company?.id ?? null);
+  if ((company?.id ?? null) !== deployFor) {
+    setDeployFor(company?.id ?? null);
+    setDeployOpen(false);
+  }
   const [removing, setRemoving] = useState<RemoveTarget | null>(null);
   const [dates, setDates] = useState<DeploymentRow | null>(null);
   const [viewing, setViewing] = useState<number | null>(null);
@@ -142,7 +149,7 @@ export function CompanyDeploymentsDialog({ company, onClose, onChanged }: Props)
                       {r.name}
                     </button>
                   </td>
-                  <td className="py-2 pr-2">{r.departmentName ?? "—"}</td>
+                  <td className="py-2 pr-2"><DepartmentLabel name={r.departmentName} /></td>
                   <td className="py-2 pr-2 whitespace-nowrap">{r.startDate ? formatLongDate(r.startDate) : "—"}</td>
                   <td className="py-2 pr-2 whitespace-nowrap">{r.endDate ? formatLongDate(r.endDate) : "—"}</td>
                   <td className="py-2 pr-2">

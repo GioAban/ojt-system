@@ -54,7 +54,13 @@ public class BulkController {
     public record BulkPlacementRequest(List<Long> studentIds, String status) {}
     public record BulkMoaRequest(List<Long> studentIds, String status) {}
     /** deployedAt: opsyonal, iisang oras para sa lahat ng bagong ma-deploy; wala = ngayon */
-    public record BulkDepartmentRequest(List<Long> studentIds, Long departmentId, String deployedAt, String reason) {}
+    /** Batch 17: companyId + walang departmentId = company lang (kapag walang department ang company); slots = kapag gagawin pa ang N/A */
+    public record BulkDepartmentRequest(List<Long> studentIds, Long departmentId, String deployedAt, String reason,
+                                        Long companyId, Integer slots) {
+        public BulkDepartmentRequest(List<Long> studentIds, Long departmentId, String deployedAt, String reason) {
+            this(studentIds, departmentId, deployedAt, reason, null, null);
+        }
+    }
     public record BulkIdsRequest(List<Long> studentIds) {}
     public record BulkCompleteRequest(List<Long> studentIds, String completedDate) {}
     public record BulkRatingRequest(List<Long> studentIds, List<Long> reportIds, String rating) {}
@@ -83,6 +89,8 @@ public class BulkController {
     @Autowired private DocumentRequirementRepository requirementRepository;
     @Autowired private DocumentRequirementAttachmentRepository attachmentRepository;
     @Autowired private DepartmentRepository departmentRepository;
+    @Autowired private com.iodev.practicum.repository.CompanyRepository companyRepository;
+    @Autowired private com.iodev.practicum.service.CompanyDepartments companyDepartments;
     @Autowired private PlacementHistory placementHistory;
     @Autowired private com.iodev.practicum.service.TrainingDatesService trainingDates;
     @Autowired private com.iodev.practicum.service.DeploymentService deploymentService;
@@ -353,7 +361,9 @@ public class BulkController {
     @Transactional
     public ResponseEntity<?> assignDepartment(@RequestBody BulkDepartmentRequest request,
                                               Authentication authentication) {
-        if (request == null || request.departmentId() == null) return bad("Please select a department.");
+        if (request == null || (request.departmentId() == null && request.companyId() == null)) {
+            return bad(com.iodev.practicum.service.CompanyDepartments.CHOOSE);
+        }
         java.time.LocalDateTime deployedAt;
         try {
             deployedAt = com.iodev.practicum.service.DeployDates.resolve(request.deployedAt(), java.time.LocalDateTime.now());
@@ -364,13 +374,32 @@ public class BulkController {
         Scope scope = scope(request.studentIds(), authentication);
         if (scope.error() != null) return scope.error();
 
-        Department department = departmentRepository.findById(request.departmentId()).orElse(null);
+        Department department;
+        if (request.companyId() != null) {
+            // Batch 17: iisang tuntunin (may department → pumili; wala → company lang, N/A)
+            Company owner = companyRepository.findById(request.companyId()).orElse(null);
+            if (owner == null || owner.isHiddenRequest()) return bad("Selected company was not found.");
+            if (!owner.getCoordinator().getId().equals(scope.coordinator().getId())) {
+                return ResponseEntity.status(403).body("That company doesn't belong to you.");
+            }
+            try {
+                department = companyDepartments.resolve(owner, request.departmentId(), request.slots());
+            } catch (com.iodev.practicum.service.ActionException e) {
+                return ResponseEntity.status(e.getStatus()).body(e.getMessage());
+            }
+        } else {
+            department = departmentRepository.findById(request.departmentId()).orElse(null);
+        }
         // Ang hiling mula sa company link na hindi pa approved ay hindi puwedeng pagtalagahan
         if (department == null || department.getCompany().isHiddenRequest()) return bad("Selected department was not found.");
+        boolean companyOnly = com.iodev.practicum.service.CompanyDepartments.isPlaceholder(department);
 
         Company company = department.getCompany();
         if (!company.getCoordinator().getId().equals(scope.coordinator().getId())) {
             return ResponseEntity.status(403).body("That company doesn't belong to you.");
+        }
+        if (companyOnly && Boolean.TRUE.equals(department.getIsArchived()) && !Boolean.TRUE.equals(company.getIsArchived())) {
+            return ResponseEntity.status(409).body(com.iodev.practicum.service.CompanyDepartments.NO_FREE_SLOTS);
         }
         if (Boolean.TRUE.equals(company.getIsArchived()) || Boolean.TRUE.equals(department.getIsArchived())) {
             return bad("That company or department is archived.");
@@ -400,6 +429,13 @@ public class BulkController {
         long left = Math.max(0, slots - filled);
 
         if (needPlace > left) {
+            // Walang maiiwan (kasama ang N/A na kagagawa lang)
+            org.springframework.transaction.interceptor.TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+            if (companyOnly) {
+                return ResponseEntity.status(409).body(left == 0 ? com.iodev.practicum.service.CompanyDepartments.NO_FREE_SLOTS
+                        : "Not enough slots: " + left + " left in this company, but " + needPlace
+                        + " student(s) need a place. Increase the slots in Edit company. Nothing was changed.");
+            }
             return ResponseEntity.status(409).body("Not enough slots: " + left + " left in this department, but "
                     + needPlace + " student(s) need a place. Nothing was changed.");
         }

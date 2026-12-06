@@ -12,7 +12,7 @@ import { useRefreshKey } from "@/lib/refresh";
 
 /**
  * Galing sa /student/company/mine. Ang supervisor ay ang sa department, o ang immediate supervisor
- * ng company kapag wala (SupervisorResolver sa server). Ang N/A na department ay "N/A" na mula sa server.
+ * ng company kapag wala (SupervisorResolver sa server). Ang company na walang department ay null mula sa server.
  */
 interface MyCompany {
   assigned: boolean;
@@ -118,7 +118,8 @@ export default function StudentMyCompany() {
   }, []);
 
   const company = clean(data?.companyName);
-  const department = clean(data?.departmentName);
+  // Batch 17: walang department ang company → "No department" (hindi "Not provided")
+  const department = clean(data?.departmentName) ?? (company ? "No department" : null);
   const supervisor = clean(data?.supervisorFullname);
 
   return (

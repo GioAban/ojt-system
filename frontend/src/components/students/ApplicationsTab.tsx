@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { placementLine } from "@/lib/companyDepartments";
 import { Check, Eye, Inbox, X } from "lucide-react";
 import api from "@/lib/api";
 import { StudentSummarySheet } from "@/components/students/StudentSummarySheet";
@@ -176,7 +177,7 @@ export function ApplicationsTab({ semesterId, visible, onPendingChange, onChange
               </div>
 
               <p className="mt-3 text-sm">
-                {a.companyName} <span className="text-muted-foreground">·</span> {a.departmentName}
+                {a.companyName}{a.departmentName && <> <span className="text-muted-foreground">·</span> {a.departmentName}</>}
                 <span className={cn("ml-2 text-xs", full ? "text-destructive" : "text-muted-foreground")}>
                   {a.filled}/{a.slots} slots filled
                 </span>
@@ -229,7 +230,7 @@ export function ApplicationsTab({ semesterId, visible, onPendingChange, onChange
               {viewingApps.map((a) => (
                 <li key={a.id} className="flex flex-wrap items-baseline justify-between gap-2">
                   <span className="min-w-0">
-                    {a.companyName} <span className="text-muted-foreground">·</span> {a.departmentName}
+                    {a.companyName}{a.departmentName && <> <span className="text-muted-foreground">·</span> {a.departmentName}</>}
                     <span className="ml-2 text-xs text-muted-foreground">
                       applied {new Date(a.createdAt).toLocaleDateString()} · {a.filled}/{a.slots} slots filled
                     </span>
@@ -264,10 +265,11 @@ export function ApplicationsTab({ semesterId, visible, onPendingChange, onChange
         title="Accept and deploy this student?"
         note={
           accepting
-            ? `${accepting.firstname} ${accepting.lastname} will be placed in ${accepting.companyName} – ${accepting.departmentName} and marked Deployed. Their other pending applications will be cancelled.`
+            ? `${accepting.firstname} ${accepting.lastname} will be placed in ${placementLine(accepting.companyName, accepting.departmentName)} and marked Deployed. Their other pending applications will be cancelled.`
             : undefined
         }
         who={accepting ? accepting.firstname : "the student"}
+        companyId={accepting?.companyId}
         confirmLabel="Accept & deploy"
         onConfirm={async (deployedAt) => {
           if (accepting) await accept(accepting, deployedAt);

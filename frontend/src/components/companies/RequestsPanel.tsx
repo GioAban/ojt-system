@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { departmentText, placementLine } from "@/lib/companyDepartments";
 import { Check, FileSearch, Inbox, X } from "lucide-react";
 import api from "@/lib/api";
 import { useOnRefresh } from "@/lib/refresh";
@@ -49,7 +50,7 @@ const LABEL: Record<RequestStatus, string> = {
 };
 
 function deptLabel(r: CompanyRequestRow) {
-  return r.departmentName && r.departmentName.trim() ? r.departmentName : "N/A";
+  return departmentText(r.departmentName);
 }
 
 function studentName(r: CompanyRequestRow) {
@@ -151,7 +152,7 @@ export function RequestsPanel({ semesterId, data, loading, onChanged }: Props) {
     try {
       await api.patch(`${BASE}/${r.departmentId}/approve`);
       notify.success(
-        `${r.companyName} – ${deptLabel(r)} was approved and added to the list.`,
+        `${placementLine(r.companyName, r.departmentName)} was approved and added to the list.`,
       );
       setApproving(null);
       await after();
@@ -349,7 +350,7 @@ export function RequestsPanel({ semesterId, data, loading, onChanged }: Props) {
         title="Approve this request?"
         description={
           approving
-            ? `${approving.companyName} – ${deptLabel(approving)} will be added to your list${
+            ? `${placementLine(approving.companyName, approving.departmentName)} will be added to your list${
                 approving.studentId
                   ? ` and ${approving.firstname ?? "the student"} will be notified`
                   : ""
@@ -374,8 +375,8 @@ export function RequestsPanel({ semesterId, data, loading, onChanged }: Props) {
             <DialogDescription>
               {declining
                 ? declining.studentId
-                  ? `${declining.companyName} – ${deptLabel(declining)}. Only ${declining.firstname ?? "the student"} will see your reason.`
-                  : `${declining.companyName} – ${deptLabel(declining)}. The company isn't notified, so contact them yourself if needed.`
+                  ? `${placementLine(declining.companyName, declining.departmentName)}. Only ${declining.firstname ?? "the student"} will see your reason.`
+                  : `${placementLine(declining.companyName, declining.departmentName)}. The company isn't notified, so contact them yourself if needed.`
                 : ""}
             </DialogDescription>
           </DialogHeader>

@@ -43,7 +43,7 @@ export function LinkDepartmentFields({ index, na, value, errors, onChange, onRem
   return (
     <div className="flex flex-col gap-3 rounded-xl border bg-card p-3 sm:p-4" data-dept={index}>
       <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-semibold">{na ? "N/A (no departments)" : `Department ${index + 1}`}</p>
+        <p className="text-sm font-semibold">{na ? "No departments" : `Department ${index + 1}`}</p>
         {onRemove && (
           <Button type="button" variant="ghost" size="sm" onClick={onRemove} aria-label={`Remove department ${index + 1}`}>
             <X className="h-4 w-4" /> Remove

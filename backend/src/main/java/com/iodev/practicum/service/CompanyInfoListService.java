@@ -128,6 +128,7 @@ public class CompanyInfoListService {
     @Autowired private DeploymentQueries deploymentQueries;
     @Autowired private CompanyRepository companyRepository;
     @Autowired private DepartmentRepository departmentRepository;
+    @Autowired private com.iodev.practicum.service.CompanyDepartments companyDepartments;
     @Autowired private StudentRepository studentRepository;
 
     // ---------------------------------------------------------------------
@@ -178,15 +179,22 @@ public class CompanyInfoListService {
         String subjectCode = f.ojtSubjectCode() == null ? "" : f.ojtSubjectCode().trim();
 
         List<Row> out = new ArrayList<>();
-        for (Student s : deploymentQueries.placed(coordinatorId, semesterId)) {
+        List<Student> placed = deploymentQueries.placed(coordinatorId, semesterId);
+        // Batch 17: mga company na may totoong department ("—" o "No department yet" para sa N/A)
+        Set<Long> withDepartments = companyDepartments.withDepartments(
+                placed.stream().map(s -> s.getDepartment().getCompany().getId()).toList());
+        boolean noDepartmentYet = f.departmentId() != null && f.departmentId() == CompanyDepartments.NO_DEPARTMENT_YET_FILTER;
+        for (Student s : placed) {
             if (!statusMatches(s, status)) continue;
             Department d = s.getDepartment();
             Company c = d.getCompany();
             if (f.companyId() != null && !c.getId().equals(f.companyId())) continue;
-            if (f.departmentId() != null && !d.getId().equals(f.departmentId())) continue;
+            if (noDepartmentYet) {
+                if (!CompanyDepartments.isPlaceholder(d) || !withDepartments.contains(c.getId())) continue;
+            } else if (f.departmentId() != null && !d.getId().equals(f.departmentId())) continue;
             if (!section.isEmpty() && !section.equalsIgnoreCase(nz(s.getSubjectCode()))) continue;
             if (!subjectCode.isEmpty() && !subjectCode.equalsIgnoreCase(nz(s.getOjtSubjectCode()))) continue;
-            Row r = row(s);
+            Row r = row(s, withDepartments.contains(c.getId()));
             if (!q.isEmpty() && !haystack(r).contains(q)) continue;
             out.add(r);
         }
@@ -222,15 +230,28 @@ public class CompanyInfoListService {
         List<DepartmentOption> departments = companies.isEmpty() ? List.of()
                 : departmentRepository.findActiveByCompanyIds(companies.stream().map(Company::getId).toList()).stream()
                         .filter(d -> d.getStatus() == null || "approved".equalsIgnoreCase(d.getStatus().trim()))
+                        // Batch 17: ang N/A ay hindi department; "No department yet" sa ibaba ang para sa mga naiwan doon
+                        .filter(d -> !CompanyDepartments.isPlaceholder(d))
                         .map(d -> new DepartmentOption(d.getId(), d.getCompany().getId(),
                                 SupervisorResolver.departmentLabel(d.getName())))
                         .sorted(Comparator.comparing(DepartmentOption::name, String.CASE_INSENSITIVE_ORDER))
                         .toList();
         Set<String> sections = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
         Set<String> subjectCodes = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-        for (Student s : deploymentQueries.placed(coordinatorId, semesterId)) {
+        List<Student> placed = deploymentQueries.placed(coordinatorId, semesterId);
+        for (Student s : placed) {
             if (s.getSubjectCode() != null && !s.getSubjectCode().isBlank()) sections.add(s.getSubjectCode().trim());
             if (s.getOjtSubjectCode() != null && !s.getOjtSubjectCode().isBlank()) subjectCodes.add(s.getOjtSubjectCode().trim());
+        }
+        // Batch 17: "No department yet" kapag may student sa N/A ng company na may department na
+        Set<Long> withDepartments = companyDepartments.withDepartments(
+                placed.stream().map(s -> s.getDepartment().getCompany().getId()).toList());
+        if (placed.stream().anyMatch(s -> CompanyDepartments.isPlaceholder(s.getDepartment())
+                && withDepartments.contains(s.getDepartment().getCompany().getId()))) {
+            List<DepartmentOption> withNone = new ArrayList<>(departments);
+            withNone.add(0, new DepartmentOption(CompanyDepartments.NO_DEPARTMENT_YET_FILTER, null,
+                    CompanyDepartments.NO_DEPARTMENT_YET));
+            departments = withNone;
         }
         return new Filters(companyOptions, departments, List.copyOf(sections), List.copyOf(subjectCodes));
     }
@@ -315,12 +336,17 @@ public class CompanyInfoListService {
     }
 
     public static Row row(Student s) {
+        return row(s, false);
+    }
+
+    /** hasDepartments: kung may totoong department ang company (Batch 17: "—" o "No department yet" para sa N/A) */
+    public static Row row(Student s, boolean hasDepartments) {
         Department d = s.getDepartment();
         Company c = d.getCompany();
         SupervisorResolver.Supervisor sup = SupervisorResolver.forDepartment(d);
         return new Row(s.getId(), s.getStudentNumber(), s.getFirstname(), s.getLastname(), s.getMiddleInitial(),
                 s.getSubjectCode(), s.getYear(), s.getStatus(),
-                c.getId(), c.getName(), d.getId(), SupervisorResolver.departmentLabel(d.getName()),
+                c.getId(), c.getName(), d.getId(), CompanyDepartments.screenLabel(d, hasDepartments),
                 c.getAddress(), c.getContactNumber(), c.getLocation(),
                 sup.nameOrNull(), sup.positionOrNull(), editTarget(d),
                 TrainingPeriod.from(s), TrainingPeriod.to(s), DeployDates.display(s),

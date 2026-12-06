@@ -45,6 +45,7 @@ public class StudentCompanyController {
     @Autowired private StudentRepository studentRepository;
     @Autowired private CompanyRepository companyRepository;
     @Autowired private DepartmentRepository departmentRepository;
+    @Autowired private com.iodev.practicum.service.CompanyDepartments companyDepartments;
     @Autowired private CoordinatorRepository coordinatorRepository;
     @Autowired private CompanyApplicationRepository applicationRepository;
     @Autowired private CoordinatorNotifier coordinatorNotifier;
@@ -160,7 +161,9 @@ public class StudentCompanyController {
         SupervisorResolver.Supervisor sup = SupervisorResolver.forDepartment(d);
         return ResponseEntity.ok(new MyCompany(true, status, c.getName(),
                 CompanyNatures.label(c),
-                c.getAddress(), c.getLocation(), c.getContactNumber(), deptLabel(d.getName()),
+                c.getAddress(), c.getLocation(), c.getContactNumber(),
+                // Batch 17: null = company lang; "No department yet" kapag may department na ang company
+                com.iodev.practicum.service.CompanyDepartments.screenLabel(d, companyDepartments.hasDepartments(c.getId())),
                 sup.nameOrNull(), sup.positionOrNull(), sup.emailOrNull(),
                 sup.contactNumberOrNull(),
                 isDeployed(s) ? com.iodev.practicum.service.DeployDates.display(s) : null));
@@ -184,10 +187,16 @@ public class StudentCompanyController {
             return ResponseEntity.status(404).body("That department isn't available.");
         }
         if (!sameOwner(s, d.getCompany())) return ResponseEntity.status(403).body("That company isn't in your list.");
+        boolean companyOnly = com.iodev.practicum.service.CompanyDepartments.isPlaceholder(d);
+        // Batch 17: kapag may department na ang company, pumili ng department (hindi na ang N/A)
+        if (companyOnly && companyDepartments.hasDepartments(d.getCompany().getId())) {
+            return ResponseEntity.status(404).body("That department isn't available.");
+        }
 
         if (applicationRepository.existsByStudentIdAndDepartmentIdAndStatus(
                 s.getId(), d.getId(), CompanyApplication.PENDING)) {
-            return ResponseEntity.status(409).body("You already applied to this department.");
+            return ResponseEntity.status(409).body(companyOnly ? "You already applied to this company."
+                    : "You already applied to this department.");
         }
         if (applicationRepository.countByStudentIdAndStatus(s.getId(), CompanyApplication.PENDING)
                 >= MAX_PENDING_APPLICATIONS) {
@@ -196,13 +205,15 @@ public class StudentCompanyController {
         }
         int filled = filled(d);
         if (d.getSlots() != null && filled >= d.getSlots()) {
-            return ResponseEntity.status(409).body("This department has no open slots.");
+            return ResponseEntity.status(409).body(companyOnly
+                    ? com.iodev.practicum.service.CompanyDepartments.NO_OPEN_SLOTS_STUDENT : "This department has no open slots.");
         }
 
         CompanyApplication a = applicationRepository.save(new CompanyApplication(s.getId(), d.getId()));
 
         coordinatorNotifier.fromStudent(s, "company_application", "New company application",
-                fullName(s) + " applied to " + d.getCompany().getName() + " – " + deptLabel(d.getName()) + ".",
+                fullName(s) + " applied to " + d.getCompany().getName()
+                        + (companyOnly ? "" : " – " + deptLabel(d.getName())) + ".",
                 "/coordinator/host-training-establishments?tab=applicants");
 
         return ResponseEntity.ok(new ApplicationRow(a.getId(), d.getId(), d.getCompany().getName(),
@@ -264,7 +275,7 @@ public class StudentCompanyController {
                     .anyMatch(d -> CompanyMatch.sameDepartment(d.getName(), departmentName));
             if (sameDept) exact = true;
             matches.add(new MatchCompany(c.getId(), c.getName(), c.getAddress(), listed, sameDept,
-                    deps.stream().map(d -> new MatchDepartment(d.getId(), deptLabel(d.getName()),
+                    deps.stream().map(d -> new MatchDepartment(d.getId(), com.iodev.practicum.service.SupervisorResolver.departmentLabel(d.getName()),
                             d.getStatus().toLowerCase())).toList()));
         }
         return new CheckResult(matches, exact);
@@ -364,7 +375,7 @@ public class StudentCompanyController {
 
         for (Department d : departmentRepository.findActiveByCompanyIds(List.of(company.getId()))) {
             if (!"declined".equalsIgnoreCase(d.getStatus()) && CompanyMatch.sameDepartment(d.getName(), deptName)) {
-                return ResponseEntity.status(409).body("\"" + deptLabel(d.getName()) + "\" already exists in "
+                return ResponseEntity.status(409).body("\"" + com.iodev.practicum.service.SupervisorResolver.departmentLabel(d.getName()) + "\" already exists in "
                         + company.getName() + ("pending".equalsIgnoreCase(d.getStatus())
                         ? " (waiting for the coordinator's review)." : ". Pick it from the list and apply."));
             }
@@ -391,7 +402,7 @@ public class StudentCompanyController {
         d = departmentRepository.save(d);
 
         coordinatorNotifier.fromStudent(s, "company_request", "New company request",
-                fullName(s) + " requested " + company.getName() + " – " + deptLabel(d.getName())
+                fullName(s) + " requested " + company.getName() + (deptLabel(d.getName()).isEmpty() ? "" : " – " + deptLabel(d.getName()))
                         + (body.existingCompanyId() == null ? " (new company)." : "."),
                 "/coordinator/host-training-establishments");
 
@@ -433,8 +444,9 @@ public class StudentCompanyController {
                 && c.getSemester().getId().equals(s.getSemester().getId());
     }
 
+    /** Batch 17: blangko para sa company lang (N/A); ang screen ay nagpapakita ng company lang */
     private static String deptLabel(String name) {
-        return name == null || name.isBlank() ? "N/A" : name;
+        return com.iodev.practicum.service.SupervisorResolver.isPlaceholderDepartment(name) ? "" : name.trim();
     }
 
     private static String fullName(Student s) {

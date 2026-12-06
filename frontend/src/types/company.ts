@@ -96,12 +96,24 @@ export interface DeploymentDepartment {
   filled: number;
 }
 
+/** Batch 17: slots ng company na walang department; exists = false kapag itatanong pa sa dialog */
+export interface CompanySlots {
+  exists: boolean;
+  archived: boolean;
+  slots: number;
+  filled: number;
+}
+
 export interface CompanyDeployments {
   companyId: number;
   companyName: string;
   departments: DeploymentDepartment[];
   deployed: DeploymentRow[];
   assigned: DeploymentRow[];
+  /** Batch 17: may totoong department (kailangan pumili); wala = company lang */
+  hasDepartments?: boolean;
+  /** Batch 17: null kapag may department ang company */
+  companySlots?: CompanySlots | null;
 }
 
 export interface DeployableStudent {

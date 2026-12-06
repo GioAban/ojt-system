@@ -3,7 +3,9 @@ import api from "@/lib/api";
 import { nowLocalInput } from "@/lib/dates";
 import { getErrorMessage } from "@/lib/errors";
 import { notify } from "@/lib/notify";
-import type { DeployableStudent, DeploymentDepartment } from "@/types/company";
+import type { CompanySlots, DeployableStudent, DeploymentDepartment } from "@/types/company";
+import { CHOOSE_DEPARTMENT, deployFields, SLOTS_DEFAULT, slotsValue } from "@/lib/companyDepartments";
+import { PlacementProblem } from "@/components/companies/PlacementProblem";
 import { Button } from "@/components/ui/button";
 import { SearchableSelect } from "@/components/ui/combobox";
 import {
@@ -47,6 +49,10 @@ export function DeployStudentDialog({ open, onOpenChange, company, companies = [
   const [studentId, setStudentId] = useState<string | null>(student ? String(student.id) : null);
   const [departments, setDepartments] = useState<DeploymentDepartment[] | null>(null);
   const [departmentId, setDepartmentId] = useState("");
+  // Batch 17: company na walang department → walang Department; slots kapag wala pa
+  const [hasDepartments, setHasDepartments] = useState<boolean | undefined>(undefined);
+  const [companySlots, setCompanySlots] = useState<CompanySlots | null>(null);
+  const [slots, setSlots] = useState(String(SLOTS_DEFAULT));
   const [deployedAt, setDeployedAt] = useState(nowLocalInput());
   const [startDate, setStartDate] = useState("");
   const [reason, setReason] = useState("");
@@ -59,12 +65,15 @@ export function DeployStudentDialog({ open, onOpenChange, company, companies = [
     let cancelled = false;
     Promise.all([
       api.get<DeployableStudent[]>(`/coordinator/companies/${companyId}/deployable`, { params: { transfer } }),
-      api.get<{ departments: DeploymentDepartment[] }>(`/coordinator/companies/${companyId}/deployments`),
+      api.get<{ departments: DeploymentDepartment[]; hasDepartments?: boolean; companySlots?: CompanySlots | null }>(
+        `/coordinator/companies/${companyId}/deployments`),
     ])
       .then(([s, d]) => {
         if (cancelled) return;
         setOptions(s.data);
         setDepartments(d.data.departments);
+        setHasDepartments(d.data.hasDepartments ?? true);
+        setCompanySlots(d.data.companySlots ?? null);
         const free = d.data.departments.filter((x) => x.filled < x.slots);
         setDepartmentId((cur) => cur || (free.length === 1 ? String(free[0].id) : ""));
       })
@@ -75,6 +84,8 @@ export function DeployStudentDialog({ open, onOpenChange, company, companies = [
       cancelled = true;
     };
   }, [open, companyId, transfer]);
+
+  const fields = deployFields(departments === null ? undefined : hasDepartments, companySlots);
 
   const chosen = options?.find((o) => String(o.studentId) === studentId) ?? null;
   const isTransfer = Boolean(chosen?.currentCompany) || Boolean(student);
@@ -92,12 +103,15 @@ export function DeployStudentDialog({ open, onOpenChange, company, companies = [
     setError("");
     if (companyId === null) return setError("Choose a company.");
     if (!studentId) return setError("Choose a student.");
-    if (!departmentId) return setError("Choose a department.");
+    if (fields.showDepartment && !departmentId) return setError(CHOOSE_DEPARTMENT);
+    const slotCount = fields.askSlots ? slotsValue(slots) : null;
+    if (fields.askSlots && slotCount === null) return setError("Slots must be a number from 1 to 500.");
     setSaving(true);
     try {
       await api.post(`/coordinator/companies/${companyId}/deployments`, {
         studentId: Number(studentId),
-        departmentId: Number(departmentId),
+        departmentId: fields.showDepartment ? Number(departmentId) : null,
+        slots: slotCount,
         deployedAt: deployedAt || null,
         startDate: startDate || null,
         reason: reason.trim() || null,
@@ -118,7 +132,7 @@ export function DeployStudentDialog({ open, onOpenChange, company, companies = [
       <DialogContent size="lg">
         <form noValidate onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <DialogHeader>
-            <DialogTitle>{student ? `Change company: ${student.name}` : company ? `Deploy a student to ${company.name}` : "Deploy a student"}</DialogTitle>
+            <DialogTitle>{student && company ? `Assign a department: ${student.name}` : student ? `Change company: ${student.name}` : company ? `Deploy a student to ${company.name}` : "Deploy a student"}</DialogTitle>
             <DialogDescription>
               The student is marked Deployed. Their company history keeps every earlier placement, and their other
               pending applications are cancelled.
@@ -134,6 +148,8 @@ export function DeployStudentDialog({ open, onOpenChange, company, companies = [
                     setDepartmentId("");
                     setOptions(null);
                     setDepartments(null);
+                    setHasDepartments(undefined);
+                    setCompanySlots(null);
                   }}>
                   <NativeSelectOption value="">Choose a company…</NativeSelectOption>
                   {companies.map((c) => <NativeSelectOption key={c.id} value={String(c.id)}>{c.name}</NativeSelectOption>)}
@@ -155,10 +171,11 @@ export function DeployStudentDialog({ open, onOpenChange, company, companies = [
               </div>
             )}
 
+            {fields.showDepartment ? (
             <div className="flex flex-col gap-2">
               <Label htmlFor="deploy-department">Department<RequiredMark /></Label>
               <NativeSelect id="deploy-department" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}
-                disabled={departments === null}>
+                disabled={departments === null} aria-invalid={error === CHOOSE_DEPARTMENT}>
                 <NativeSelectOption value="">{departments === null ? "Loading…" : "Choose a department…"}</NativeSelectOption>
                 {(departments ?? []).map((d) => (
                   <NativeSelectOption key={d.id} value={String(d.id)} disabled={d.filled >= d.slots}>
@@ -167,6 +184,24 @@ export function DeployStudentDialog({ open, onOpenChange, company, companies = [
                 ))}
               </NativeSelect>
             </div>
+            ) : (
+              <div className="flex flex-col gap-3">
+                {fields.note && (
+                  <PlacementProblem message={fields.note} companyId={companyId} tone={fields.full ? "error" : "info"} />
+                )}
+                {fields.askSlots && (
+                  <div className="flex flex-col gap-2">
+                    <Label htmlFor="deploy-slots">How many students can this company take?<RequiredMark /></Label>
+                    <Input id="deploy-slots" inputMode="numeric" className="sm:max-w-40" value={slots}
+                      onChange={(e) => setSlots(e.target.value)} aria-describedby="deploy-slots-hint"
+                      aria-invalid={error.startsWith("Slots")} />
+                    <p id="deploy-slots-hint" className="text-xs text-muted-foreground">
+                      1 to 500. You can change it later in Edit company.
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-2">
@@ -185,11 +220,11 @@ export function DeployStudentDialog({ open, onOpenChange, company, companies = [
               <Input id="deploy-reason" maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
             </div>
 
-            {error && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
+            {error && <PlacementProblem message={error} companyId={companyId} />}
           </DialogBody>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={saving}>Cancel</Button>
-            <Button type="submit" disabled={saving}>{saving ? "Deploying..." : "Deploy"}</Button>
+            <Button type="submit" disabled={saving || fields.full}>{saving ? "Deploying..." : "Deploy"}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

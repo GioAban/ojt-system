@@ -18,6 +18,8 @@ import { ContactText } from "@/components/ContactText";
 import { SkillChips } from "@/components/skills/SkillChips";
 import { isApproved, supervisorMissing } from "@/lib/company";
 import { DepartmentSupervisorLines } from "@/components/companies/parts";
+import { isPlaceholderDepartment, NO_DEPARTMENT_YET, noDepartmentYetHref } from "@/lib/companyDepartments";
+import { Link } from "react-router-dom";
 import type { CompanyItem, DepartmentItem } from "@/types/company";
 import {
   ApprovalBadge,
@@ -57,8 +59,13 @@ export function CompanyCard({
 }: CompanyCardProps) {
   const [open, setOpen] = useState(false);
 
-  const departments = company.departments;
+  // Batch 17: ang nakatagong N/A ay hindi ipinapakita bilang department
+  const departments = company.departments.filter((d) => !isPlaceholderDepartment(d.name));
+  const placeholder = company.departments.find((d) => isPlaceholderDepartment(d.name) && !d.archived)
+    ?? company.departments.find((d) => isPlaceholderDepartment(d.name));
   const active = departments.filter((d) => !d.archived);
+  const companyOnly = !active.some((d) => isApproved(d.status));
+  const leftOnPlaceholder = !companyOnly && placeholder ? placeholder.filled : 0;
   const pending = active.filter((d) => !isApproved(d.status)).length;
 
   return (
@@ -110,7 +117,7 @@ export function CompanyCard({
 
           <span className="hidden shrink-0 text-right text-xs sm:block">
             <span className="block font-medium">
-              {active.length} department{active.length === 1 ? "" : "s"}
+              {companyOnly && active.length === 0 ? "Company only" : `${active.length} department${active.length === 1 ? "" : "s"}`}
             </span>
             <span className="block text-muted-foreground">
               {company.placed}/{company.slots} placed
@@ -257,10 +264,27 @@ export function CompanyCard({
               )}
             </div>
 
+            {companyOnly && placeholder && (
+              <div className="mb-2 flex flex-col gap-2 rounded-lg border bg-background p-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-sm text-muted-foreground">
+                  No departments. Students are placed in the company.
+                  {placeholder.archived && " No free slots: increase the slots in Edit company."}
+                </p>
+                <SlotsMeter filled={placeholder.filled} slots={placeholder.archived ? 0 : placeholder.slots} />
+              </div>
+            )}
+            {leftOnPlaceholder > 0 && (
+              <p className="mb-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-300">
+                {leftOnPlaceholder} student{leftOnPlaceholder === 1 ? " has" : "s have"} {NO_DEPARTMENT_YET.toLowerCase()}.{" "}
+                <Link to={noDepartmentYetHref(company.id)} className="font-medium underline underline-offset-2">
+                  Assign a department
+                </Link>
+              </p>
+            )}
             {departments.length === 0 ? (
               <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed py-8 text-center">
                 <p className="text-sm text-muted-foreground">
-                  No departments yet.
+                  {placeholder ? "Add a department if students should choose one." : "No departments yet."}
                 </p>
                 {!company.archived && (
                   <Button type="button" size="sm" onClick={onAddDepartment}>

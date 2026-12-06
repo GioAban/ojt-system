@@ -100,7 +100,7 @@ export function LinkRequestCard({ request, onOpen }: { request: LinkRequest; onO
         <div>
           <dt className="text-xs text-muted-foreground">Departments</dt>
           <dd>
-            {r.hasDepartments ? r.departments.map((d) => `${d.name} (${d.slots})`).join(", ") : `N/A (${slots} slots)`}
+            {r.hasDepartments ? r.departments.map((d) => `${d.name} (${d.slots})`).join(", ") : `No departments (${slots} slots)`}
           </dd>
           <dd className="text-xs text-muted-foreground">
             {slots} slot{slots === 1 ? "" : "s"}
@@ -413,7 +413,7 @@ function ReviewBody({ request, natures, onClose, onChanged }: SheetProps & { req
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-semibold">Departments · {totalSlots} slot{totalSlots === 1 ? "" : "s"}</h3>
               <div role="radiogroup" aria-label="Does this company have departments?" className="inline-flex overflow-hidden rounded-lg border">
-                {[{ v: false, label: "No (N/A)" }, { v: true, label: "Yes" }].map((o) => (
+                {[{ v: false, label: "No" }, { v: true, label: "Yes" }].map((o) => (
                   <button key={o.label} type="button" role="radio" aria-checked={form.hasDepartments === o.v}
                     onClick={() => set("hasDepartments", o.v)}
                     className={cn("min-h-9 px-3 text-sm font-medium pointer-coarse:min-h-11",

@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { CHOOSE_DEPARTMENT } from "@/lib/companyDepartments";
+import { PlacementProblem } from "@/components/companies/PlacementProblem";
 import { FileText, RotateCcw, Users } from "lucide-react";
 import { formatLongDate } from "@/lib/hteReport";
 import {
-  companyOfDepartment, companyOptions, defaultDepartment, departmentOptions, isPending, toIsoDate, validateOverride, valueOf,
+  companyHasDepartments, companyOfDepartment, companyOptions, defaultDepartment, departmentOptions, isPending, toIsoDate, validateOverride, valueOf,
   type CellSpec, type FieldOption, type FieldSpec, type NameSpec, type OverrideSpec, type PeriodSpec,
 } from "@/lib/reportFields";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -105,7 +107,7 @@ function FieldBody({ spec, pending, source, problems, onSaveField, onClose }: Ce
   const [tried, setTried] = useState(false);
 
   // Company na walang napiling department: sabihin nang malinaw kung ano ang kulang
-  const error = spec.kind === "assignment" && company !== null && !value ? "Choose a department." : spec.validate(value, pending);
+  const error = spec.kind === "assignment" && company !== null && !value ? CHOOSE_DEPARTMENT : spec.validate(value, pending);
   const showError = (tried || value !== valueOf(spec, pending)) && error;
   const changed = isPending(spec, pending);
   const id = `cell-${spec.key.replace(/[^\w-]/g, "-")}`;
@@ -123,6 +125,8 @@ function FieldBody({ spec, pending, source, problems, onSaveField, onClose }: Ce
       case "assignment": {
         const companies = companyOptions(source, spec.live);
         const departments = company === null ? [] : departmentOptions(source, company, spec.live);
+        // Batch 17: company na walang department: walang Department na pipiliin
+        const companyOnly = company !== null && !companyHasDepartments(source, company);
         return (
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
@@ -141,10 +145,13 @@ function FieldBody({ spec, pending, source, problems, onSaveField, onClose }: Ce
                 }}
               />
             </div>
+            {companyOnly ? (
+              !showError && (
+                <PlacementProblem tone="info" message="This company has no departments. The student is placed in the company." />
+              )
+            ) : (
             <div className="flex flex-col gap-2">
-              <Label htmlFor={`${id}-department`}>
-                Department <span className="font-normal text-muted-foreground">(N/A when the company has none)</span>
-              </Label>
+              <Label htmlFor={`${id}-department`}>Department</Label>
               <SearchableSelect
                 id={`${id}-department`}
                 options={departments}
@@ -156,6 +163,7 @@ function FieldBody({ spec, pending, source, problems, onSaveField, onClose }: Ce
                 onChange={(v) => setValue(v ?? "")}
               />
             </div>
+            )}
           </div>
         );
       }
@@ -205,7 +213,9 @@ function FieldBody({ spec, pending, source, problems, onSaveField, onClose }: Ce
           In the system now: <span className="font-medium text-foreground">{spec.show(spec.live) || "(blank)"}</span>
         </p>
         {input}
-        {showError && <p className="text-sm text-destructive">{error}</p>}
+        {showError && (spec.kind === "assignment"
+          ? <PlacementProblem message={error} companyId={company} />
+          : <p className="text-sm text-destructive">{error}</p>)}
         {problem && (
           <Alert variant="destructive">
             <AlertDescription>{problem}</AlertDescription>

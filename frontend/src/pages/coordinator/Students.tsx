@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { DepartmentLabel } from "@/components/companies/DepartmentLabel";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Archive,
@@ -874,7 +875,7 @@ export default function Students() {
                                   <div>{s.companyName}</div>
                                   {s.departmentName && (
                                     <div className="text-xs text-muted-foreground">
-                                      {s.departmentName}
+                                      <DepartmentLabel name={s.departmentName} />
                                     </div>
                                   )}
                                 </>
