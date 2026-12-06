@@ -26,6 +26,22 @@ export interface StudentRow {
   emailConfirmed?: boolean;
   /** Batch 16: lahat ng contact number, ang pangunahin (contact) muna */
   contacts?: string[];
+  /** Batch 18: para sa Advanced settings ng Students list (wala sa lumang naka-cache; null kapag hindi naaangkop) */
+  companyId?: number | null;
+  departmentId?: number | null;
+  startDate?: string | null;
+  endDate?: string | null;
+  deployedAt?: string | null;
+  requiredHours?: number | null;
+  requiredSource?: "program" | "custom" | null;
+  programHours?: number | null;
+  renderedHours?: number | null;
+  hoursProgress?: number | null;
+  /** Checked / lahat ng requirement; null sa sagot ng isang edit (pinapanatili ang dati) */
+  requirementsDone?: number | null;
+  requirementsTotal?: number | null;
+  moaState?: "none" | "valid" | "expiring" | "expired" | null;
+  moaDaysLeft?: number | null;
 }
 
 /**

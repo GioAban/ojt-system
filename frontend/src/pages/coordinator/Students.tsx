@@ -1,13 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { DepartmentLabel } from "@/components/companies/DepartmentLabel";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Archive,
-  ArchiveRestore,
   Building2,
-  Eye,
   KeyRound,
-  SlidersHorizontal,
   Plus,
   Search,
   Upload,
@@ -18,15 +14,7 @@ import api from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
-import {
-  GENDERS,
-  YEARS,
-  required,
-  validEmail,
-  validNumber,
-  courseCodeError,
-  subjectCodeError,
-} from "@/lib/students";
+import { YEARS } from "@/lib/students";
 import { useSemester } from "@/contexts/semesterContext";
 import { useSectionData } from "@/hooks/useTracking";
 import type { StudentListData, StudentRow } from "@/types/students";
@@ -35,37 +23,32 @@ import { PageHeader } from "@/components/PageHeader";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { DataTablePagination } from "@/components/DataTablePagination";
 import { StatCard } from "@/components/companies/parts";
-import { EditableCell } from "@/components/tracking/EditableCell";
 import { AddStudentPanel } from "@/components/students/AddStudentPanel";
-import { AccountStateBadge } from "@/components/students/AccountStateBadge";
 import { accountStateOf, notSetUp } from "@/lib/accountState";
-import { contactsLineError, contactsOf, joinContacts } from "@/lib/contactNumbers";
 import { StudentBulkBar } from "@/components/students/StudentBulkBar";
 import { CompanyInformationTable } from "@/components/company-info/CompanyInformationTable";
-import { SelectCell } from "@/components/students/SelectCell";
+import { StudentsTable, type StudentField } from "@/components/students/StudentsTable";
+import {
+  STUDENT_DEFAULT_HIDDEN, STUDENT_DEFAULT_SORT, STUDENT_GROUPS, STUDENT_SORT_FIELDS, STUDENT_STORAGE_KEY,
+  studentColumn, studentSettingsColumns,
+} from "@/components/students/listColumns";
+import { exportBody, matchesSearch, mergeRow, sortStudents, visibleColumns } from "@/lib/studentsList";
+import { useHiddenColumns } from "@/components/tracking/ColumnsMenu";
+import { useTableView } from "@/hooks/useTableView";
+import { TableSettings } from "@/components/table/TableSettings";
+import { ExportMenu } from "@/components/table/ExportMenu";
+import { patchRequiredHours } from "@/components/company-info/api";
+import { downloadPost } from "@/lib/download";
+import { useConnection } from "@/offline/connection";
 import { StudentDrawer } from "@/components/students/StudentDrawer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 
 const BASE = "/coordinator/student-management";
 
@@ -95,24 +78,6 @@ const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
   { value: "all", label: "All" },
 ];
 
-const COL = {
-  num: 48,
-  number: 130,
-  last: 160,
-  first: 160,
-  mi: 70,
-  gender: 110,
-  select: 40,
-  course: 110,
-  subject: 130,
-  year: 120,
-  email: 230,
-  contact: 190,
-  company: 220,
-  status: 150,
-  actions: 120,
-} as const;
-
 /** Batch 16: value ng filter para sa walang Subject code */
 const NO_SUBJECT = "__none__";
 
@@ -121,25 +86,7 @@ function distinct(values: (string | null | undefined)[]) {
   return [...new Set(values.map((v) => (v ?? "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 }
 
-const HEAD = "px-2";
-const CELL = "whitespace-normal px-1 py-1 align-top";
-
-type Field =
-  | "studentNumber"
-  | "lastname"
-  | "firstname"
-  | "middleInitial"
-  | "gender"
-  | "year"
-  | "course"
-  | "ojtSubjectCode"
-  | "contact"
-  | "contacts"
-  | "email"
-  | "birthday"
-  | "address";
-
-const FIELD_LABELS: Record<Field, string> = {
+const FIELD_LABELS: Record<StudentField, string> = {
   studentNumber: "Student ID",
   lastname: "Last name",
   firstname: "First name",
@@ -201,8 +148,15 @@ export default function Students() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
 
-  const [showEmail, setShowEmail] = useState(false);
-  const [showContact, setShowContact] = useState(false);
+  // Batch 18: Advanced settings (mga column at ayos), naaalala kada coordinator sa browser na ito
+  const columns = useHiddenColumns(STUDENT_STORAGE_KEY, STUDENT_DEFAULT_HIDDEN);
+  const view = useTableView({
+    storageKey: STUDENT_STORAGE_KEY, urlPrefix: "st_", sortFields: STUDENT_SORT_FIELDS,
+    defaultSort: STUDENT_DEFAULT_SORT, groups: STUDENT_GROUPS,
+  });
+  const shown = visibleColumns(columns.hidden);
+  const shownKey = shown.join(",");
+  const { online } = useConnection();
   // ?student=ID (hal. galing sa Dashboard) ay agad nagbubukas ng detalye ng student
   const [searchParams, setSearchParams] = useSearchParams();
   // Batch 16: wala na ang Registrations tab; ang lumang ?tab=registrations ay bumabalik sa Students
@@ -260,14 +214,6 @@ export default function Students() {
   const registered = active.filter((s) => accountStateOf(s) === "REGISTERED").length;
   // kapareho ng filter na "Not set up yet" at ng To do sa Dashboard
   const waitingSetup = active.filter((s) => notSetUp(accountStateOf(s))).length;
-  const minWidth = Object.entries(COL).reduce(
-    (sum, [k, w]) =>
-      (k === "email" && !showEmail) || (k === "contact" && !showContact)
-        ? sum
-        : sum + w,
-    0,
-  );
-
   const filtered = useMemo(() => {
     return students.filter((s) => {
       if (status === "active" && s.archived) return false;
@@ -288,24 +234,12 @@ export default function Students() {
       if (account === "expired" && state !== "EXPIRED") return false;
       if (account === "notregistered" && state !== "NOT_REGISTERED") return false;
       if (account === "disabled" && state !== "DISABLED") return false;
-      if (!q) return true;
-      return [
-        s.studentNumber,
-        s.lastname,
-        s.firstname,
-        s.subjectCode,
-        s.ojtSubjectCode,
-        s.email,
-        ...contactsOf(s),
-        s.companyName,
-        s.address,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase()
-        .includes(q);
+      // Batch 18: ang dating mga field, at ang teksto ng mga nakikitang column
+      return matchesSearch(s, q, shownKey.split(",") as typeof shown);
     });
-  }, [students, status, year, placement, account, courseFilter, subjectFilter, q]);
+  }, [students, status, year, placement, account, courseFilter, subjectFilter, q, shownKey]);
+  // Batch 18: ayon sa piniling ayos (default: apelyido, saka pangalan, gaya ng dati)
+  const sorted = useMemo(() => sortStudents(filtered, view.sort), [filtered, view.sort]);
 
   // Batch 16: mga Course code at Subject code na nasa semester (para sa filter)
   const courseCodes = useMemo(() => distinct(students.map((s) => s.subjectCode)), [students]);
@@ -316,7 +250,7 @@ export default function Students() {
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const offset = (currentPage - 1) * pageSize;
-  const pageRows = filtered.slice(offset, offset + pageSize);
+  const pageRows = sorted.slice(offset, offset + pageSize);
   const pageAllSelected = pageRows.length > 0 && pageRows.every((s) => selectedIds.has(s.id));
   const allFilteredSelected = filtered.length > 0 && filtered.every((s) => selectedIds.has(s.id));
 
@@ -343,11 +277,34 @@ export default function Students() {
   function replaceRow(row: StudentRow) {
     update((d) => ({
       ...d,
-      students: d.students.map((s) => (s.id === row.id ? row : s)),
+      // Batch 18: walang requirements ang sagot ng isang edit; pinapanatili ang dati
+      students: d.students.map((s) => (s.id === row.id ? mergeRow(s, row) : s)),
     }));
   }
 
-  async function save(row: StudentRow, field: Field, value: string) {
+  /** Batch 18: required hours sa iisang service ng Batch 13 (custom o balik sa program, may log) */
+  async function saveRequiredHours(row: StudentRow, hours: number | null, previous: number | null) {
+    const res = await patchRequiredHours(row.id, hours, previous);
+    update((d) => ({
+      ...d,
+      students: d.students.map((s) => {
+        if (s.id !== row.id) return s;
+        const required = res.hours;
+        const rendered = s.renderedHours ?? 0;
+        const progress = required && required > 0 ? Math.round((Math.min(rendered, required) / required) * 1000) / 10 : null;
+        return { ...s, requiredHours: required, requiredSource: res.source, programHours: res.programHours, hoursProgress: progress };
+      }),
+    }));
+  }
+
+  /** Batch 18: Excel o CSV ng mga tumutugma sa filter, sa ayos sa screen (ginagawa sa server) */
+  async function exportList(kind: "xlsx" | "csv" | "csv-all") {
+    if (semesterId === null) return;
+    const format = kind === "xlsx" ? "xlsx" : "csv";
+    await downloadPost(`${BASE}/export`, exportBody(semesterId, sorted, shown, kind === "csv-all", format), `students.${format}`);
+  }
+
+  async function save(row: StudentRow, field: StudentField, value: string) {
     const res = await api.patch<StudentRow>(`${BASE}/${row.id}`, {
       field,
       value,
@@ -587,30 +544,21 @@ export default function Students() {
                   </NativeSelect>
                 )}
               </div>
-              <div className="flex items-center gap-1">
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    render={
-                      <Button type="button" size="sm" variant="outline" />
-                    }
-                  >
-                    <SlidersHorizontal className="h-4 w-4" /> Columns
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuCheckboxItem
-                      checked={showEmail}
-                      onCheckedChange={(v) => setShowEmail(v === true)}
-                    >
-                      Email
-                    </DropdownMenuCheckboxItem>
-                    <DropdownMenuCheckboxItem
-                      checked={showContact}
-                      onCheckedChange={(v) => setShowContact(v === true)}
-                    >
-                      Contact
-                    </DropdownMenuCheckboxItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+              <div className="flex flex-wrap items-center gap-1">
+                <TableSettings
+                  columns={studentSettingsColumns()}
+                  hidden={columns.hidden}
+                  onToggle={columns.toggle}
+                  onReset={() => { columns.setHidden(STUDENT_DEFAULT_HIDDEN); view.reset(); }}
+                  sortOptions={STUDENT_SORT_FIELDS.map((k) => ({ key: k, label: studentColumn(k)?.label ?? k }))}
+                  sort={view.sort}
+                  onSortChange={view.setSort}
+                />
+                <ExportMenu
+                  disabled={!online || sorted.length === 0}
+                  disabledReason={!online ? "Needs a connection" : "Nothing to export"}
+                  onExport={exportList}
+                />
                 {STATUS_OPTIONS.map((o) => (
                   <Button
                     key={o.value}
@@ -658,272 +606,21 @@ export default function Students() {
                       </button>
                     </p>
                   )}
-                  <div className="overflow-x-auto overscroll-x-contain rounded-xl border bg-card">
-                    <Table style={{ minWidth }}>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead className={HEAD} style={{ width: COL.select }}>
-                            <input
-                              type="checkbox"
-                              className="h-4 w-4 accent-primary"
-                              aria-label="Select all on this page"
-                              checked={pageAllSelected}
-                              onChange={togglePage}
-                            />
-                          </TableHead>
-                          <TableHead
-                            className={HEAD}
-                            style={{ width: COL.num }}
-                          >
-                            No.
-                          </TableHead>
-                          <TableHead
-                            className={HEAD}
-                            style={{ width: COL.number }}
-                          >
-                            Student ID
-                          </TableHead>
-                          <TableHead
-                            className={HEAD}
-                            style={{ width: COL.last }}
-                          >
-                            Last name
-                          </TableHead>
-                          <TableHead
-                            className={HEAD}
-                            style={{ width: COL.first }}
-                          >
-                            First name
-                          </TableHead>
-                          <TableHead className={HEAD} style={{ width: COL.mi }}>
-                            MI
-                          </TableHead>
-                          <TableHead
-                            className={HEAD}
-                            style={{ width: COL.gender }}
-                          >
-                            Gender
-                          </TableHead>
-                          <TableHead
-                            className={HEAD}
-                            style={{ width: COL.course }}
-                          >
-                            Course code
-                          </TableHead>
-                          <TableHead
-                            className={HEAD}
-                            style={{ width: COL.subject }}
-                          >
-                            Subject code
-                          </TableHead>
-                          <TableHead
-                            className={HEAD}
-                            style={{ width: COL.year }}
-                          >
-                            Year
-                          </TableHead>
-                          {showEmail && (
-                            <TableHead
-                              className={HEAD}
-                              style={{ width: COL.email }}
-                            >
-                              Email
-                            </TableHead>
-                          )}
-                          {showContact && (
-                            <TableHead
-                              className={HEAD}
-                              style={{ width: COL.contact }}
-                            >
-                              Contact
-                            </TableHead>
-                          )}
-                          <TableHead
-                            className={HEAD}
-                            style={{ width: COL.company }}
-                          >
-                            Company
-                          </TableHead>
-                          <TableHead
-                            className={HEAD}
-                            style={{ width: COL.status }}
-                          >
-                            Status
-                          </TableHead>
-                          <TableHead
-                            className={cn(HEAD, "text-right")}
-                            style={{ width: COL.actions }}
-                          >
-                            Actions
-                          </TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {pageRows.map((s, i) => (
-                          <TableRow
-                            key={s.id}
-                            className={cn(s.archived && "opacity-60")}
-                            data-state={selectedIds.has(s.id) ? "selected" : undefined}
-                          >
-                            <TableCell className="px-2 py-2 align-top">
-                              <input
-                                type="checkbox"
-                                className="h-4 w-4 accent-primary"
-                                aria-label={`Select ${s.firstname} ${s.lastname}`}
-                                checked={selectedIds.has(s.id)}
-                                onChange={() => toggleSelect(s.id)}
-                              />
-                            </TableCell>
-                            <TableCell className="px-2 py-2 align-top text-muted-foreground">
-                              {offset + i + 1}
-                            </TableCell>
-                            <TableCell className={CELL}>
-                              <EditableCell
-                                value={s.studentNumber}
-                                label="Student number"
-                                maxLength={50}
-                                validate={(v) => validNumber(v)}
-                                onSave={(v) => save(s, "studentNumber", v)}
-                              />
-                            </TableCell>
-                            <TableCell className={CELL}>
-                              <EditableCell
-                                value={s.lastname}
-                                label="Last name"
-                                maxLength={100}
-                                validate={required("Last name")}
-                                onSave={(v) => save(s, "lastname", v)}
-                              />
-                            </TableCell>
-                            <TableCell className={CELL}>
-                              <EditableCell
-                                value={s.firstname}
-                                label="First name"
-                                maxLength={100}
-                                validate={required("First name")}
-                                onSave={(v) => save(s, "firstname", v)}
-                              />
-                            </TableCell>
-                            <TableCell className={CELL}>
-                              <EditableCell
-                                value={s.middleInitial}
-                                label="Middle initial"
-                                maxLength={3}
-                                onSave={(v) => save(s, "middleInitial", v)}
-                              />
-                            </TableCell>
-                            <TableCell className={CELL}>
-                              <SelectCell
-                                value={s.gender}
-                                label="Gender"
-                                options={GENDERS}
-                                onSave={(v) => save(s, "gender", v)}
-                              />
-                            </TableCell>
-                            <TableCell className={CELL}>
-                              <EditableCell
-                                value={s.subjectCode}
-                                label="Course code"
-                                maxLength={50}
-                                validate={(v) => required("Course code")(v) ?? courseCodeError(v)}
-                                onSave={(v) => save(s, "course", v)}
-                              />
-                            </TableCell>
-                            <TableCell className={CELL}>
-                              <EditableCell
-                                value={s.ojtSubjectCode ?? null}
-                                label="Subject code"
-                                maxLength={50}
-                                validate={subjectCodeError}
-                                onSave={(v) => save(s, "ojtSubjectCode", v)}
-                              />
-                            </TableCell>
-                            <TableCell className={CELL}>
-                              <SelectCell
-                                value={s.year}
-                                label="Year"
-                                options={YEARS}
-                                onSave={(v) => save(s, "year", v)}
-                              />
-                            </TableCell>
-                            {showEmail && (
-                              <TableCell className={CELL}>
-                                <EditableCell
-                                  value={s.email}
-                                  label="Email"
-                                  maxLength={255}
-                                  validate={validEmail}
-                                  onSave={(v) => save(s, "email", v)}
-                                />
-                              </TableCell>
-                            )}
-                            {showContact && (
-                              <TableCell className={CELL}>
-                                <EditableCell
-                                  value={joinContacts(contactsOf(s))}
-                                  label="Contact numbers"
-                                  placeholder="Separate numbers with /"
-                                  maxLength={1300}
-                                  validate={(v) => contactsLineError(v)}
-                                  onSave={(v) => save(s, "contacts", v)}
-                                />
-                              </TableCell>
-                            )}
-                            <TableCell className="px-3 py-2 align-top text-sm">
-                              {s.companyName ? (
-                                <>
-                                  <div>{s.companyName}</div>
-                                  {s.departmentName && (
-                                    <div className="text-xs text-muted-foreground">
-                                      <DepartmentLabel name={s.departmentName} />
-                                    </div>
-                                  )}
-                                </>
-                              ) : (
-                                <span className="text-muted-foreground">
-                                  Not placed
-                                </span>
-                              )}
-                            </TableCell>
-                            <TableCell className="px-3 py-2 align-top text-sm">
-                              <div>{s.status}</div>
-                              <AccountStateBadge state={accountStateOf(s)} showRegistered className="mt-1" />
-                            </TableCell>
-                            <TableCell className="px-2 py-2 text-right align-top">
-                              <div className="flex justify-end gap-1">
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  aria-label="View profile"
-                                  title="View profile"
-                                  onClick={() => setViewId(s.id)}
-                                >
-                                  <Eye className="h-4 w-4" />
-                                </Button>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  aria-label={
-                                    s.archived ? "Restore" : "Archive"
-                                  }
-                                  title={s.archived ? "Restore" : "Archive"}
-                                  onClick={() => setConfirm(s)}
-                                >
-                                  {s.archived ? (
-                                    <ArchiveRestore className="h-4 w-4" />
-                                  ) : (
-                                    <Archive className="h-4 w-4" />
-                                  )}
-                                </Button>
-                              </div>
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </div>
+                  <StudentsTable
+                    rows={pageRows}
+                    offset={offset}
+                    columns={shown}
+                    hidden={columns.hidden}
+                    view={view}
+                    selectedIds={selectedIds}
+                    pageAllSelected={pageAllSelected}
+                    onToggleSelect={toggleSelect}
+                    onTogglePage={togglePage}
+                    onSave={save}
+                    onRequiredHours={saveRequiredHours}
+                    onView={setViewId}
+                    onArchive={setConfirm}
+                  />
                   </>
                 )}
 

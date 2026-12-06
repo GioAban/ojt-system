@@ -142,9 +142,8 @@ public class CompanyInfoListService {
         SORT_FIELDS.put("studentId", r -> TableSort.text(r.studentNumber()));
         SORT_FIELDS.put("code", r -> TableSort.text(r.subjectCode()));
         SORT_FIELDS.put("ojtSubjectCode", r -> TableSort.text(r.ojtSubjectCode()));
-        // Magkakatabi ang parehong company (pati magkaparehong pangalan na magkaibang company), saka department
-        SORT_FIELDS.put("company", r -> TableSort.text(r.companyName()) + "\u0001" + String.format("%012d", r.companyId())
-                + "\u0001" + TableSort.text(r.departmentName()));
+        // Batch 18: company lang (magkahiwalay ang parehong pangalan na magkaibang company); ang department ay sariling ayos
+        SORT_FIELDS.put("company", r -> TableSort.text(r.companyName()) + "\u0001" + String.format("%012d", r.companyId()));
         SORT_FIELDS.put("address", r -> TableSort.text(r.address()));
         SORT_FIELDS.put("contact", r -> TableSort.text(r.contactNumber()));
         SORT_FIELDS.put("supervisor", r -> TableSort.text(r.supervisorName()));
@@ -260,17 +259,23 @@ public class CompanyInfoListService {
     // Ayos at pangkat
     // ---------------------------------------------------------------------
 
+    /** Batch 18: ang default na ayos ng Company information */
+    public static final List<TableSort.Key> DEFAULT_KEYS = List.of(
+            new TableSort.Key("company", false), new TableSort.Key("department", false));
+
     static String group(Filter f) {
         return f.group() == null || !GROUPS.contains(f.group()) ? "none" : f.group();
     }
 
     /** Ang mga susi: ang luma ("name" + dir) o ang bago ("company:asc,department:desc") */
     static List<TableSort.Key> keys(Filter f) {
-        String sort = f.sort() == null || f.sort().isBlank() ? "name" : f.sort();
+        // Batch 18: default = Company, saka Department (A → Z)
+        if (f.sort() == null || f.sort().isBlank()) return DEFAULT_KEYS;
+        String sort = f.sort();
         if (!sort.contains(":") && !sort.contains(",")) {
             sort = sort.trim() + ":" + ("desc".equalsIgnoreCase(f.dir()) ? "desc" : "asc");
         }
-        return TableSort.parse(List.of(sort), SORTS, List.of(new TableSort.Key("name", false)));
+        return TableSort.parse(List.of(sort), SORTS, DEFAULT_KEYS);
     }
 
     static Comparator<Row> comparator(Filter f) {

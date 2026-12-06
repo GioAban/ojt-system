@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { revealOnce } from "@/lib/columnReveal";
 import { Button } from "@/components/ui/button";
 
 export interface ColumnOption {
@@ -73,16 +74,35 @@ function write(baseKey: string, hidden: Set<string>) {
   }
 }
 
+const REVEALED_PREFIX = "ojt-revealed:";
+
+/**
+ * Batch 18: isang beses (kada coordinator, kada browser) na ipinapakita ang mga column na ito kahit naka-save na
+ * nakatago. Pagkatapos, puwede ulit itago at mananatiling nakatago.
+ */
+function applyReveal(baseKey: string, hidden: Set<string>, reveal?: { id: string; keys: string[] }): Set<string> {
+  if (!reveal) return hidden;
+  try {
+    const mark = `${REVEALED_PREFIX}${owned(baseKey)}:${reveal.id}`;
+    const res = revealOnce(hidden, window.localStorage.getItem(mark) !== null, reveal.keys);
+    window.localStorage.setItem(mark, "1");
+    if (res.changed) write(baseKey, res.hidden);
+    return res.hidden;
+  } catch {
+    return hidden;
+  }
+}
+
 /** Mga column na itinago ng user. Naaalala ito kada storageKey (hal. kada tab). */
-export function useHiddenColumns(storageKey: string, defaultHidden: string[] = []) {
+export function useHiddenColumns(storageKey: string, defaultHidden: string[] = [], reveal?: { id: string; keys: string[] }) {
   const [state, setState] = useState(() => ({
     key: storageKey,
-    hidden: read(storageKey, defaultHidden),
+    hidden: applyReveal(storageKey, read(storageKey, defaultHidden), reveal),
   }));
 
   let current = state;
   if (state.key !== storageKey) {
-    current = { key: storageKey, hidden: read(storageKey, defaultHidden) };
+    current = { key: storageKey, hidden: applyReveal(storageKey, read(storageKey, defaultHidden), reveal) };
     setState(current);
   }
 

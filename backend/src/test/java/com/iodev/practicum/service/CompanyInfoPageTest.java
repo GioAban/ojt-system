@@ -138,12 +138,13 @@ class CompanyInfoPageTest {
     }
 
     @Test
-    void companyNameUsesDepartmentUnlessNa() {
+    void companyNameIsTheCompanyOnly() {
         Row it = new Row(1L, "1", "A", "B", null, "4A", null, "Deployed", 1L, "Alpha", 1L, "IT", null, null, null,
                 null, null, "department", null, null, null);
         Row na = new Row(1L, "1", "A", "B", null, "4A", null, "Deployed", 1L, "Beta", 1L, "N/A", null, null, null,
                 null, null, "company", null, null, null);
-        assertEquals("Alpha - IT", CompanyInfoExportService.companyName(it));
+        // Batch 18: COMPANY NAME ay ang company lang; ang Department ay sariling column
+        assertEquals("Alpha", CompanyInfoExportService.companyName(it));
         assertEquals("Beta", CompanyInfoExportService.companyName(na));
         assertNotNull(new Filter(null, null, null, null, null, null, null));
     }

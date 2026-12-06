@@ -23,8 +23,9 @@ import { TableSettings } from "@/components/table/TableSettings";
 import { RequiredHoursCell } from "@/components/students/RequiredHoursCell";
 import { formatHoursValue } from "@/lib/requiredHours";
 import {
-  COMPANY_INFO_COLUMNS, DEFAULT_HIDDEN, PAGE_SIZES, STATUS_OPTIONS, STORAGE_KEY, type CompanyInfoColumnKey,
+  COMPANY_INFO_COLUMNS, DEFAULT_HIDDEN, PAGE_SIZES, REVEAL_DEPARTMENT, STATUS_OPTIONS, STORAGE_KEY, type CompanyInfoColumnKey,
 } from "@/components/company-info/columns";
+import { departmentFilterLabel } from "@/lib/companyInfoView";
 import { useCompanyInfo, type CompanyInfoFilters } from "@/components/company-info/useCompanyInfo";
 import { DataTablePagination } from "@/components/DataTablePagination";
 import { DeployStudentDialog } from "@/components/companies/DeployStudentDialog";
@@ -45,12 +46,6 @@ const NUM_W = 48;
 function displayName(r: CompanyInfoRow) {
   const mi = r.middleInitial ? ` ${r.middleInitial.replace(/\.?$/, ".")}` : "";
   return `${r.lastname.toUpperCase()}, ${r.firstname}${mi}`;
-}
-
-/** "Company – Department" gaya ng listahan; walang department kapag N/A */
-function companyLabel(r: CompanyInfoRow) {
-  const d = (r.departmentName ?? "").trim();
-  return !d || d.toUpperCase() === "N/A" ? r.companyName : `${r.companyName} – ${d}`;
 }
 
 export interface CompanyInformationTableProps {
@@ -87,7 +82,7 @@ export function CompanyInformationTable({
   } | null>(null);
   const [removing, setRemoving] = useState<RemoveTarget | null>(null);
 
-  const columns = useHiddenColumns(STORAGE_KEY, DEFAULT_HIDDEN);
+  const columns = useHiddenColumns(STORAGE_KEY, DEFAULT_HIDDEN, REVEAL_DEPARTMENT);
   const visible = COMPANY_INFO_COLUMNS.filter((c) => lockedColumns.includes(c.key) || !columns.isHidden(c.key));
 
   function changed() {
@@ -166,7 +161,8 @@ export function CompanyInformationTable({
         );
       case "code": return <span className="px-2">{r.subjectCode}</span>;
       case "ojtSubjectCode": return <span className="px-2">{r.ojtSubjectCode || "—"}</span>;
-      case "company": return <span className="block px-2">{companyLabel(r)}</span>;
+      // Batch 18: company lang; ang department ay nasa sariling column
+      case "company": return <span className="block px-2">{r.companyName}</span>;
       case "address":
         return editable ? <EditableCell field="address" value={r.address} label="Company address" kind="multiline" maxLength={255}
           validate={(v) => (v ? null : "Company address is required.")} onSave={(v, p) => saveCompany(r, "address", v, p)}
@@ -310,7 +306,9 @@ export function CompanyInformationTable({
             {[r.studentNumber, r.subjectCode, r.ojtSubjectCode].filter((v) => v && v.trim()).join(" · ")}
             {r.accountState === "NOT_REGISTERED" && " · Not registered"}
           </p>
-          <p className="mt-1 text-sm">{companyLabel(r)}</p>
+          {/* Batch 18: company sa unang linya, department sa mas maliit na ikalawang linya ("—" kapag wala) */}
+          <p className="mt-1 break-words text-sm">{r.companyName}</p>
+          <p className="break-words text-xs text-muted-foreground"><DepartmentLabel name={r.departmentName} /></p>
           {(r.supervisorName || r.supervisorPosition) && (
             <p className="text-xs text-muted-foreground">{[r.supervisorName, r.supervisorPosition].filter(Boolean).join(", ")}</p>
           )}
@@ -380,7 +378,11 @@ export function CompanyInformationTable({
           </NativeSelect>
           <NativeSelect aria-label="Filter by department" value={ci.departmentId} onChange={(e) => ci.setFilter("departmentId", e.target.value)}>
             <NativeSelectOption value="">All departments</NativeSelectOption>
-            {departments.map((d) => <NativeSelectOption key={d.id} value={String(d.id)}>{d.name}</NativeSelectOption>)}
+            {departments.map((d) => (
+              <NativeSelectOption key={d.id} value={String(d.id)}>
+                {departmentFilterLabel(d, filters?.companies ?? [], !!ci.companyId)}
+              </NativeSelectOption>
+            ))}
           </NativeSelect>
           <NativeSelect aria-label="Filter by course code" value={ci.section} onChange={(e) => ci.setFilter("section", e.target.value)}>
             <NativeSelectOption value="">All course codes</NativeSelectOption>

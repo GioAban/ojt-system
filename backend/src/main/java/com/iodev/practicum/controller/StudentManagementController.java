@@ -46,6 +46,10 @@ public class StudentManagementController {
     @Autowired private com.iodev.practicum.service.CompanyDepartments companyDepartments;
     @Autowired private StudentManagementRepository repository;
     @Autowired private com.iodev.practicum.service.RequiredHoursService requiredHours;
+    @Autowired private com.iodev.practicum.service.StudentProgressService progress;
+    @Autowired private com.iodev.practicum.service.StudentListExportService exportService;
+    @Autowired private com.iodev.practicum.service.RateLimiter limiter;
+    @Autowired private com.iodev.practicum.repository.SemesterRepository semesterRepository;
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private StudentProfileService studentProfileService;
     @Autowired private AccountEmailService accountEmails;
@@ -74,8 +78,10 @@ public class StudentManagementController {
         // Batch 17: isang query para sa "may department ba ang company" ng lahat
         java.util.Set<Long> withDepartments = companyDepartments.withDepartments(all.stream()
                 .filter(s -> s.getDepartment() != null).map(s -> s.getDepartment().getCompany().getId()).toList());
+        // Batch 18: requirements (Checked / lahat) gaya ng Dashboard, isang beses para sa lahat
+        com.iodev.practicum.service.StudentProgressService.Snapshot snap = progress.load(coordinator.getId(), semesterId, all);
         for (Student s : all) {
-            rows.add(toRow(s, withDepartments));
+            rows.add(toRow(s, withDepartments, snap));
         }
         Program p = coordinator.getProgram();
         return ResponseEntity.ok(new StudentListResponse(
@@ -83,6 +89,72 @@ public class StudentManagementController {
                 p == null ? null : p.getName(),
                 p == null ? null : p.getAbbreviation(),
                 rows));
+    }
+
+    // ---------------------------------------------------------------------
+    // Batch 18: Export (Excel o CSV) ng Students list
+    // ---------------------------------------------------------------------
+
+    private static final long TEN_MINUTES = 10 * 60_000L;
+
+    /**
+     * Ang mga row ay ang tumutugma sa filter sa screen, sa parehong ayos (ids). Sariling student lang sa semester na
+     * iyon ang isinasama (ang ibang id ay nilalaktawan). Mga column: ang nakikita, o lahat ("all").
+     */
+    @PostMapping("/export")
+    @Transactional(readOnly = true)
+    public ResponseEntity<?> export(@RequestBody StudentExportRequest r, Authentication authentication) {
+        Coordinator coordinator = current(authentication);
+        if (coordinator == null) return noProfile();
+        if (r == null || r.semesterId() == null) return bad("Choose a semester first.");
+        List<Long> ids = r.ids() == null ? List.of() : r.ids();
+        if (ids.size() > com.iodev.practicum.service.StudentListExportService.MAX_ROWS) {
+            return bad("Too many rows to export (up to "
+                    + com.iodev.practicum.service.StudentListExportService.MAX_ROWS + "). Narrow the filter first.");
+        }
+        if (!limiter.allow("student-export:" + coordinator.getId(), 20, TEN_MINUTES)) {
+            return ResponseEntity.status(429).body("Please wait a moment before downloading again.");
+        }
+        boolean csv = "csv".equalsIgnoreCase(r.format());
+        boolean all = r.columns() != null && r.columns().size() == 1 && "all".equals(r.columns().get(0));
+        List<String> keys = all ? com.iodev.practicum.service.StudentListExportService.allColumns()
+                : com.iodev.practicum.service.StudentListExportService.columns(r.columns());
+
+        // Sariling mga student lang ng coordinator sa semester; sa ayos ng ids
+        List<Student> own = repository.findForManagement(coordinator.getId(), r.semesterId());
+        Map<Long, Student> byId = new java.util.HashMap<>();
+        for (Student s : own) byId.put(s.getId(), s);
+        List<Student> chosen = new ArrayList<>();
+        java.util.Set<Long> seen = new java.util.HashSet<>();
+        for (Long id : ids) {
+            Student s = id == null ? null : byId.get(id);
+            if (s != null && seen.add(id)) chosen.add(s);
+        }
+        java.util.Set<Long> withDepartments = companyDepartments.withDepartments(chosen.stream()
+                .filter(s -> s.getDepartment() != null).map(s -> s.getDepartment().getCompany().getId()).toList());
+        com.iodev.practicum.service.StudentProgressService.Snapshot snap =
+                progress.load(coordinator.getId(), r.semesterId(), chosen);
+        List<StudentRow> rows = new ArrayList<>();
+        for (Student s : chosen) rows.add(toRow(s, withDepartments, snap));
+
+        String semester = semesterRepository.findById(r.semesterId()).map(Semester::getSemester).orElse("");
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        try {
+            if (csv) exportService.writeCsv(rows, keys, bytes);
+            else exportService.write(rows, keys, "Students · " + semester + " · " + java.time.LocalDate.now(), bytes);
+        } catch (java.io.IOException e) {
+            return ResponseEntity.status(500).body(csv ? "Couldn't create the CSV file." : "Couldn't create the Excel file.");
+        }
+        String filename = ("Students - " + semester).replaceAll("[\\\\/:*?\"<>|]+", " ").trim() + (csv ? ".csv" : ".xlsx");
+        return ResponseEntity.ok()
+                .contentType(csv
+                        ? new org.springframework.http.MediaType("text", "csv", java.nio.charset.StandardCharsets.UTF_8)
+                        : org.springframework.http.MediaType.parseMediaType(
+                                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
+                        org.springframework.http.ContentDisposition.attachment()
+                                .filename(filename, java.nio.charset.StandardCharsets.UTF_8).build().toString())
+                .body(bytes.toByteArray());
     }
 
     // ---------------------------------------------------------------------
@@ -481,13 +553,41 @@ public class StudentManagementController {
     private StudentRow toRow(Student s) {
         Department d = s.getDepartment();
         return toRow(s, d == null ? java.util.Set.of()
-                : companyDepartments.withDepartments(List.of(d.getCompany().getId())));
+                : companyDepartments.withDepartments(List.of(d.getCompany().getId())), null);
     }
 
-    /** withDepartments: mga company na may totoong department (Batch 17: "—" o "No department yet" para sa N/A) */
-    private StudentRow toRow(Student s, java.util.Set<Long> withDepartments) {
+    /**
+     * withDepartments: mga company na may totoong department (Batch 17: "—" o "No department yet" para sa N/A).
+     * snap: para sa requirements (null = hindi kinukuwenta, hal. sa sagot ng isang edit; pinapanatili ng browser ang dati).
+     */
+    StudentRow toRow(Student s, java.util.Set<Long> withDepartments,
+                     com.iodev.practicum.service.StudentProgressService.Snapshot snap) {
         Department d = s.getDepartment();
         Company c = d == null ? null : d.getCompany();
+        java.math.BigDecimal required = s.getTrainingDuration();
+        java.math.BigDecimal rendered = s.getRenderedHours() == null ? java.math.BigDecimal.ZERO : s.getRenderedHours();
+        Integer reqDone = null;
+        Integer reqTotal = null;
+        if (snap != null) {
+            int done = 0;
+            int total = 0;
+            for (String type : com.iodev.practicum.service.StudentProgressService.REQ_TYPES) {
+                var cat = progress.requirementCategory(s, type, snap, false);
+                done += cat.done();
+                total += cat.total();
+            }
+            reqDone = done;
+            reqTotal = total;
+        }
+        String moa = null;
+        Integer moaDays = null;
+        if (d != null) {
+            int warning = s.getCoordinator() == null ? com.iodev.practicum.service.MoaStatus.DEFAULT_WARNING_DAYS
+                    : s.getCoordinator().getMoaWarningDays();
+            moaDays = com.iodev.practicum.service.MoaStatus.daysLeft(d.getMoaExpiration(),
+                    com.iodev.practicum.service.MoaStatus.today());
+            moa = com.iodev.practicum.service.MoaStatus.state(moaDays, warning);
+        }
         return new StudentRow(
                 s.getId(), s.getStudentNumber(), s.getLastname(), s.getFirstname(), s.getMiddleInitial(),
                 s.getGender(), s.getYear(), s.getContact(), s.getEmail(), s.getBirthday(), s.getAddress(),
@@ -497,7 +597,21 @@ public class StudentManagementController {
                 hasAccount(s),
                 accountStateOf(s),
                 s.getOjtSubjectCode(), str(s.getDefaultPasswordExpiresAt()), str(s.getSetupCompletedAt()),
-                s.getDisabledReason(), s.getEmailVerifiedAt() != null, ContactNumbers.of(s));
+                s.getDisabledReason(), s.getEmailVerifiedAt() != null, ContactNumbers.of(s),
+                c == null ? null : c.getId(), d == null ? null : d.getId(),
+                d == null ? null : com.iodev.practicum.service.TrainingPeriod.from(s),
+                d == null ? null : com.iodev.practicum.service.TrainingPeriod.to(s),
+                d == null ? null : com.iodev.practicum.service.DeployDates.display(s),
+                required, com.iodev.practicum.service.RequiredHoursService.sourceOf(s),
+                com.iodev.practicum.service.RequiredHoursService.programHours(s.getCoordinator()),
+                rendered, hoursProgress(required, rendered), reqDone, reqTotal, moa, moaDays);
+    }
+
+    /** % ng required hours (0-100), gaya ng Company information at ng Dashboard; null kapag walang required */
+    static Double hoursProgress(java.math.BigDecimal required, java.math.BigDecimal rendered) {
+        if (required == null || required.signum() <= 0) return null;
+        java.math.BigDecimal done = rendered == null ? java.math.BigDecimal.ZERO : rendered.min(required);
+        return Math.round(done.doubleValue() * 1000.0 / required.doubleValue()) / 10.0;
     }
 
     /** Batch 16: ang badge (wala nang PENDING: wala nang sariling pagpaparehistro) */

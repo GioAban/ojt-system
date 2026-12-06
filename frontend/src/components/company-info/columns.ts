@@ -17,6 +17,8 @@ export const COMPANY_INFO_COLUMNS: {
   { key: "code", label: "Course code", width: 100, sort: "code", group: "Student" },
   { key: "ojtSubjectCode", label: "Subject code", width: 120, sort: "ojtSubjectCode", group: "Student" },
   { key: "company", label: "Company name", width: 260, sort: "company", group: "Company" },
+  // Batch 18: sariling column ang Department, kasunod ng Company name (nakikita sa simula)
+  { key: "department", label: "Department", width: 160, sort: "department", group: "Company" },
   { key: "address", label: "Company address", width: 260, sort: "address", group: "Company" },
   { key: "contact", label: "Contact No.", width: 150, sort: "contact", group: "Company" },
   { key: "supervisor", label: "Supervisor's name", width: 190, sort: "supervisor", group: "Company" },
@@ -24,7 +26,6 @@ export const COMPANY_INFO_COLUMNS: {
   { key: "started", label: "Date started", width: 150, sort: "started", group: "Training" },
   { key: "ended", label: "Date ended", width: 150, sort: "ended", group: "Training" },
   { key: "location", label: "Location", width: 140, sort: "location", group: "Company" },
-  { key: "department", label: "Department", width: 160, sort: "department", group: "Company" },
   { key: "status", label: "Status", width: 110, sort: "status", group: "Student" },
   { key: "year", label: "Year level", width: 100, sort: "year", group: "Student" },
   { key: "deployedOn", label: "Deployed on", width: 170, sort: "deployedOn", group: "Training" },
@@ -36,12 +37,19 @@ export const COMPANY_INFO_COLUMNS: {
 ];
 
 export const DEFAULT_HIDDEN: CompanyInfoColumnKey[] = [
-  "department", "status", "year", "deployedOn", "requiredHours", "requiredSource", "hours", "progress",
+  "status", "year", "deployedOn", "requiredHours", "requiredSource", "hours", "progress",
 ];
 
 export const SORT_FIELDS = [...new Set(COMPANY_INFO_COLUMNS.map((c) => c.sort).filter((s): s is string => !!s))];
 
-export const DEFAULT_SORT = [{ field: "name", desc: false }];
+/** Batch 18: Company, saka Department (kapareho ng default ng server) */
+export const DEFAULT_SORT = [{ field: "company", desc: false }, { field: "department", desc: false }];
+
+/**
+ * Batch 18: isang beses na ipinapakita ulit ang Department sa mga coordinator na may naka-save nang pinili (dati itong
+ * nakatago sa simula at ang Company name ang may department). Puwede itong itago ulit pagkatapos.
+ */
+export const REVEAL_DEPARTMENT = { id: "b18-department", keys: ["department"] };
 
 export const GROUPS = ["none", "company", "department"] as const;
 

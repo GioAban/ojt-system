@@ -1,14 +1,6 @@
 package com.iodev.practicum.service;
 
 import com.iodev.practicum.service.CompanyInfoListService.Row;
-import com.iodev.practicum.service.excel.XlsxSheets.Styles;
-import org.apache.commons.io.output.CloseShieldOutputStream;
-import org.apache.poi.ss.usermodel.Cell;
-import org.apache.poi.ss.usermodel.CellStyle;
-import org.apache.poi.ss.usermodel.VerticalAlignment;
-import org.apache.poi.ss.util.CellRangeAddress;
-import org.apache.poi.xssf.streaming.SXSSFSheet;
-import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -41,7 +33,9 @@ public class CompanyInfoExportService {
         COLUMNS.put("code", new Column("CODE", 10, false, (i, r) -> r.subjectCode()));
         // Batch 16: Subject code, kasunod ng Course code
         COLUMNS.put("ojtSubjectCode", new Column("Subject code", 14, false, (i, r) -> r.ojtSubjectCode()));
+        // Batch 18: Company lang; ang Department ay sariling column kasunod nito (dati "Company - Department")
         COLUMNS.put("company", new Column("COMPANY NAME", 40, true, (i, r) -> companyName(r)));
+        COLUMNS.put("department", new Column("Department", 22, true, (i, r) -> r.departmentName()));
         COLUMNS.put("address", new Column("COMPANY ADDRESS", 40, true, (i, r) -> r.address()));
         COLUMNS.put("contact", new Column("Contact No.", 20, true, (i, r) -> r.contactNumber()));
         COLUMNS.put("supervisor", new Column("Supervisor's Name", 26, true, (i, r) -> r.supervisorName()));
@@ -49,7 +43,6 @@ public class CompanyInfoExportService {
         COLUMNS.put("started", new Column("Date Started", 18, false, (i, r) -> date(r.startDate())));
         COLUMNS.put("location", new Column("Location", 16, true, (i, r) -> r.location()));
         COLUMNS.put("ended", new Column("Date Ended", 18, false, (i, r) -> date(r.endDate())));
-        COLUMNS.put("department", new Column("Department", 22, true, (i, r) -> r.departmentName()));
         COLUMNS.put("status", new Column("Status", 12, false, (i, r) -> r.status()));
         COLUMNS.put("year", new Column("Year level", 12, false, (i, r) -> r.year()));
         COLUMNS.put("deployedOn", new Column("Deployed on", 18, false, (i, r) -> date(r.deployedAt())));
@@ -85,7 +78,7 @@ public class CompanyInfoExportService {
     }
 
     /** Ang default (ang mga column sa larawan ng listahan) */
-    public static final List<String> DEFAULT_COLUMNS = List.of("num", "studentId", "name", "code", "company", "address",
+    public static final List<String> DEFAULT_COLUMNS = List.of("num", "studentId", "name", "code", "company", "department", "address",
             "contact", "supervisor", "position", "started", "location");
 
     /** Mga kilalang key lang, sa ayos na hiniling; walang laman o lahat mali = default */
@@ -105,90 +98,24 @@ public class CompanyInfoExportService {
     }
 
     public void write(List<Row> rows, List<String> keys, String title, OutputStream out) throws IOException {
-        try (SXSSFWorkbook wb = new SXSSFWorkbook(100)) {
-            wb.setCompressTempFiles(true);
-            Styles st = new Styles(wb);
-            CellStyle wrap = wb.createCellStyle();
-            wrap.setWrapText(true);
-            wrap.setVerticalAlignment(VerticalAlignment.TOP);
-            CellStyle top = wb.createCellStyle();
-            top.setVerticalAlignment(VerticalAlignment.TOP);
-            CellStyle date = wb.createCellStyle();
-            date.setDataFormat(wb.getCreationHelper().createDataFormat().getFormat("mmmm d, yyyy"));
-            date.setVerticalAlignment(VerticalAlignment.TOP);
-            date.setAlignment(org.apache.poi.ss.usermodel.HorizontalAlignment.LEFT);
-            // Batch 13: ang text na mukhang formula (= + - @, hindi numero ng telepono) ay laging text
-            CellStyle wrapQuoted = wb.createCellStyle();
-            wrapQuoted.cloneStyleFrom(wrap);
-            wrapQuoted.setQuotePrefixed(true);
-            CellStyle topQuoted = wb.createCellStyle();
-            topQuoted.cloneStyleFrom(top);
-            topQuoted.setQuotePrefixed(true);
-            CellStyle hours = wb.createCellStyle();
-            hours.setDataFormat(wb.getCreationHelper().createDataFormat().getFormat("0.##"));
-            hours.setVerticalAlignment(VerticalAlignment.TOP);
-            hours.setAlignment(org.apache.poi.ss.usermodel.HorizontalAlignment.LEFT);
-            CellStyle header = wb.createCellStyle();
-            header.cloneStyleFrom(st.header);
-            header.setWrapText(true);
-            header.setVerticalAlignment(VerticalAlignment.BOTTOM);
-
-            SXSSFSheet sh = wb.createSheet("Company information");
-            List<Column> cols = keys.stream().map(COLUMNS::get).toList();
-
-            org.apache.poi.ss.usermodel.Row h = sh.createRow(0);
-            for (int c = 0; c < cols.size(); c++) {
-                Cell cell = h.createCell(c);
-                cell.setCellValue(cols.get(c).header());
-                cell.setCellStyle(header);
-                sh.setColumnWidth(c, cols.get(c).width() * 256);
-            }
-
-            int r = 1;
-            for (Row row : rows) {
-                org.apache.poi.ss.usermodel.Row x = sh.createRow(r);
-                for (int c = 0; c < cols.size(); c++) {
-                    Column col = cols.get(c);
-                    Object v = col.value().apply(r, row);
-                    if (v == null) continue;
-                    Cell cell = x.createCell(c);
-                    if (v instanceof Integer n) {
-                        cell.setCellValue(n);
-                        cell.setCellStyle(top);
-                    } else if (v instanceof java.math.BigDecimal n) {
-                        cell.setCellValue(n.doubleValue());
-                        cell.setCellStyle(hours);
-                    } else if (v instanceof LocalDate d) {
-                        cell.setCellValue(d);
-                        cell.setCellStyle(date);
-                    } else {
-                        String text = v.toString();
-                        cell.setCellValue(text);
-                        boolean quoted = com.iodev.practicum.service.excel.SafeText.risky(text);
-                        cell.setCellStyle(col.wrap() ? (quoted ? wrapQuoted : wrap) : (quoted ? topQuoted : top));
-                    }
-                }
-                r++;
-            }
-
-            if (!cols.isEmpty()) {
-                sh.setAutoFilter(new CellRangeAddress(0, Math.max(0, r - 1), 0, cols.size() - 1));
-                // Naka-freeze ang header at ang #, Student ID at Name (kapag nakikita)
-                int frozen = 0;
-                for (String k : keys) {
-                    if (k.equals("num") || k.equals("studentId") || k.equals("name")) frozen++;
-                    else break;
-                }
-                sh.createFreezePane(frozen, 1);
-            }
-            r++;
-            Cell note = sh.createRow(r).createCell(0);
-            note.setCellValue(AnalyticsExportService.PRIVACY_NOTE);
-            Cell t = sh.createRow(r + 1).createCell(0);
-            t.setCellValue(title);
-
-            wb.write(CloseShieldOutputStream.wrap(out));
+        List<Column> cols = keys.stream().map(COLUMNS::get).toList();
+        List<List<Object>> values = new ArrayList<>();
+        int i = 1;
+        for (Row row : rows) {
+            List<Object> v = new ArrayList<>();
+            for (Column c : cols) v.add(c.value().apply(i, row));
+            values.add(v);
+            i++;
         }
+        // Naka-freeze ang header at ang #, Student ID at Name (kapag nakikita)
+        int frozen = 0;
+        for (String k : keys) {
+            if (k.equals("num") || k.equals("studentId") || k.equals("name")) frozen++;
+            else break;
+        }
+        com.iodev.practicum.service.excel.TableSheet.write("Company information",
+                cols.stream().map(c -> new com.iodev.practicum.service.excel.TableSheet.Col(c.header(), c.width(), c.wrap())).toList(),
+                values, frozen, title, out);
     }
 
     /** "GONZALES, PRINCESS BERNADETTE B." gaya ng listahan */
@@ -198,10 +125,9 @@ public class CompanyInfoExportService {
         return (nz(r.lastname()) + ", " + nz(r.firstname()) + mi).toUpperCase(Locale.ROOT);
     }
 
-    /** "Company - Department"; walang department kapag N/A */
+    /** Batch 18: ang pangalan ng company lang (ang Department ay sariling column) */
     static String companyName(Row r) {
-        String d = nz(r.departmentName());
-        return d.isEmpty() || d.equalsIgnoreCase("N/A") ? nz(r.companyName()) : nz(r.companyName()) + " - " + d;
+        return nz(r.companyName());
     }
 
     private static LocalDate date(String raw) {

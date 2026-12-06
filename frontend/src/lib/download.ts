@@ -15,8 +15,17 @@ function filenameOf(header: string | undefined, fallback: string) {
  * (readCache ay JSON lang). Nagbabato ng Error na may mensaheng mababasa ng tao kapag pumalya.
  */
 export async function downloadFile(path: string, params: Record<string, unknown>, fallbackName: string) {
+  return save(() => api.get<Blob>(path, { params, responseType: "blob", timeout: 5 * 60_000 }), fallbackName);
+}
+
+/** Batch 18: gaya ng downloadFile pero POST (hal. ang listahan ng mga id sa export ng Students list) */
+export async function downloadPost(path: string, body: unknown, fallbackName: string) {
+  return save(() => api.post<Blob>(path, body, { responseType: "blob", timeout: 5 * 60_000 }), fallbackName);
+}
+
+async function save(request: () => Promise<{ data: Blob; headers: Record<string, unknown> }>, fallbackName: string) {
   try {
-    const res = await api.get<Blob>(path, { params, responseType: "blob", timeout: 5 * 60_000 });
+    const res = await request();
     const name = filenameOf(res.headers["content-disposition"] as string | undefined, fallbackName);
     const url = URL.createObjectURL(res.data);
     const link = document.createElement("a");

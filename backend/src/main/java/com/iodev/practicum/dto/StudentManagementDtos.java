@@ -36,7 +36,30 @@ public class StudentManagementDtos {
             String disabledReason,
             boolean emailConfirmed,
             /* Batch 16: lahat ng contact number, ang pangunahin (contact) muna */
-            List<String> contacts) {}
+            List<String> contacts,
+            /* Batch 18: para sa Advanced settings ng Students list (null kapag hindi naaangkop) */
+            Long companyId,
+            Long departmentId,
+            String startDate,
+            String endDate,
+            String deployedAt,
+            BigDecimal requiredHours,
+            String requiredSource,
+            BigDecimal programHours,
+            BigDecimal renderedHours,
+            Double hoursProgress,
+            /* Checked / lahat ng requirement (Initial, Pre, Post), gaya ng Dashboard; null sa sagot ng isang edit */
+            Integer requirementsDone,
+            Integer requirementsTotal,
+            /* none, valid, expiring, expired (MoaStatus) at ilang araw pa; null kapag hindi naka-place */
+            String moaState,
+            Integer moaDaysLeft) {}
+
+    /**
+     * Batch 18: Export ng Students list. ids = ang mga row na tumutugma sa filter, sa ayos na nasa screen;
+     * columns = ang mga nakikitang column (o lahat).
+     */
+    public record StudentExportRequest(Long semesterId, List<Long> ids, List<String> columns, String format) {}
 
     public record StudentListResponse(
             Long semesterId,

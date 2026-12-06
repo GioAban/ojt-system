@@ -4,6 +4,8 @@ import type { SortKey } from "@/hooks/useTableView";
 import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 export interface SettingsColumn {
   key: string;
@@ -57,19 +59,8 @@ export function TableSettings({
     onSortChange(next.filter(Boolean));
   }
 
-  return (
-    <Popover>
-      <PopoverTrigger render={<Button type="button" variant="outline" size="sm" />}>
-        <SlidersHorizontal className="h-3.5 w-3.5" /> Advanced settings
-      </PopoverTrigger>
-      <PopoverContent align="end" className="max-h-[min(36rem,calc(100dvh-6rem))] w-[min(26rem,calc(100vw-1.5rem))] overflow-y-auto">
-        <div className="flex items-center justify-between gap-2">
-          <PopoverTitle>Advanced settings</PopoverTitle>
-          <Button type="button" variant="ghost" size="sm" onClick={onReset}>
-            <RotateCcw className="h-3.5 w-3.5" /> Reset to default
-          </Button>
-        </div>
-
+  const body = (
+    <>
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-xs font-medium text-muted-foreground">Columns</legend>
           {groups.map((g) => (
@@ -136,6 +127,47 @@ export function TableSettings({
         )}
 
         {children && <div className="flex flex-col gap-2 border-t pt-3">{children}</div>}
+    </>
+  );
+
+  // Batch 18: sa phone, bottom sheet; sa mas malaking screen, popover. Iisa ang laman.
+  const isMobile = useIsMobile();
+  const trigger = (
+    <>
+      <SlidersHorizontal className="h-3.5 w-3.5" /> Advanced settings
+    </>
+  );
+  const header = (title: ReactNode, sheet = false) => (
+    <>
+      {/* Sa sheet: may puwang sa kanan para sa X (close) */}
+      <div className={sheet ? "flex items-center justify-between gap-2 pr-8" : "flex items-center justify-between gap-2"}>
+        {title}
+        <Button type="button" variant="ghost" size="sm" onClick={onReset}>
+          <RotateCcw className="h-3.5 w-3.5" /> Reset to default
+        </Button>
+      </div>
+      <p className="-mt-2 text-xs text-muted-foreground">Choose the columns you want to see. Your choice is saved.</p>
+    </>
+  );
+
+  if (isMobile) {
+    return (
+      <Sheet>
+        <SheetTrigger render={<Button type="button" variant="outline" size="sm" />}>{trigger}</SheetTrigger>
+        <SheetContent side="bottom" className="max-h-[85dvh] gap-3 overflow-y-auto rounded-t-xl p-4 pt-5">
+          {header(<SheetTitle>Advanced settings</SheetTitle>, true)}
+          {body}
+        </SheetContent>
+      </Sheet>
+    );
+  }
+
+  return (
+    <Popover>
+      <PopoverTrigger render={<Button type="button" variant="outline" size="sm" />}>{trigger}</PopoverTrigger>
+      <PopoverContent align="end" className="max-h-[min(36rem,calc(100dvh-6rem))] w-[min(26rem,calc(100vw-1.5rem))] overflow-y-auto">
+        {header(<PopoverTitle>Advanced settings</PopoverTitle>)}
+        {body}
       </PopoverContent>
     </Popover>
   );
