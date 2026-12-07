@@ -39,6 +39,7 @@ import { TableSettings } from "@/components/table/TableSettings";
 import { ExportMenu } from "@/components/table/ExportMenu";
 import { patchRequiredHours } from "@/components/company-info/api";
 import { downloadPost } from "@/lib/download";
+import { OLD_APPLICANTS_TARGET, oldApplicantsTab } from "@/lib/applicationsRemoved";
 import { useConnection } from "@/offline/connection";
 import { StudentDrawer } from "@/components/students/StudentDrawer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -67,6 +68,10 @@ const ACCOUNT_FILTERS: { value: AccountFilter; label: string }[] = [
   { value: "notregistered", label: "Not registered" },
   { value: "disabled", label: "Disabled" },
 ];
+
+function placementFrom(v: string | null): PlacementFilter {
+  return v === "placed" || v === "unplaced" ? v : "all";
+}
 
 function accountFrom(v: string | null): AccountFilter {
   return ACCOUNT_FILTERS.some((o) => o.value === v) ? (v as AccountFilter) : "all";
@@ -138,7 +143,8 @@ export default function Students() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<StatusFilter>("active");
   const [year, setYear] = useState("");
-  const [placement, setPlacement] = useState<PlacementFilter>("all");
+  // Batch 19: ?placement=unplaced (galing sa abiso na naisara ang mga application)
+  const [placement, setPlacement] = useState<PlacementFilter>(() => placementFrom(new URLSearchParams(window.location.search).get("placement")));
   const [account, setAccount] = useState<AccountFilter>(() => accountFrom(new URLSearchParams(window.location.search).get("account")));
   // Batch 16: filter ayon sa Course code at Subject code
   const [courseFilter, setCourseFilter] = useState("");
@@ -189,16 +195,12 @@ export default function Students() {
   });
   const [confirm, setConfirm] = useState<StudentRow | null>(null);
   const [confirming, setConfirming] = useState(false);
-  // Lumang link ng notification: nasa Host Training Establishments na ang Student applicants
+  // Batch 19: lumang link ng notification (?tab=applications): wala nang Student applicants;
+  // ang Students list na naka-filter sa hindi pa naka-place
   useEffect(() => {
     try {
-      if (
-        new URLSearchParams(window.location.search).get("tab") ===
-        "applications"
-      ) {
-        window.location.replace(
-          "/coordinator/host-training-establishments?tab=applicants",
-        );
+      if (oldApplicantsTab(new URLSearchParams(window.location.search).get("tab"))) {
+        window.location.replace(OLD_APPLICANTS_TARGET);
       }
     } catch {
       /* walang gagawin */

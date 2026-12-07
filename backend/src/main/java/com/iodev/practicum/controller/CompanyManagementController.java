@@ -41,6 +41,8 @@ import com.iodev.practicum.service.SupervisorResolver;
 @RequestMapping("/api/coordinator/companies")
 public class CompanyManagementController {
 
+    @Autowired private com.iodev.practicum.service.CompanySlots companySlots;
+
     @Autowired private com.iodev.practicum.repository.DeploymentQueries deploymentQueries;
 
 
@@ -428,15 +430,9 @@ public class CompanyManagementController {
         return value == null || value.isEmpty() ? null : value;
     }
 
+    /** Batch 19: nasa CompanySlots na (iisa sa Companies directory ng student) */
     private Map<Long, Long> filledCounts(Collection<Department> departments) {
-        Map<Long, Long> result = new HashMap<>();
-        if (departments.isEmpty()) return result;
-
-        List<Long> ids = departments.stream().map(Department::getId).toList();
-        for (Object[] row : studentRepository.countByDepartmentIds(ids)) {
-            result.put((Long) row[0], (Long) row[1]);
-        }
-        return result;
+        return companySlots.filledByDepartment(departments);
     }
 
     private DepartmentItem toItem(Department d, long filled, List<MoaFileItem> files) {

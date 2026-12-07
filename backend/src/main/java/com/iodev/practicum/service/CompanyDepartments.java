@@ -29,7 +29,6 @@ public class CompanyDepartments {
     public static final String CHOOSE = "Please choose a department.";
     public static final String NO_FREE_SLOTS = "This company has no free slots. Increase the slots in Edit company.";
     /** Para sa student (hindi nila mabubuksan ang Edit company) */
-    public static final String NO_OPEN_SLOTS_STUDENT = "This company has no open slots right now.";
     public static final String NO_DEPARTMENT_YET = "No department yet";
     /** Company information: filter ng mga student na nasa N/A ng company na may department na */
     public static final long NO_DEPARTMENT_YET_FILTER = 0L;

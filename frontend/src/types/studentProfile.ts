@@ -43,29 +43,7 @@ export interface StudentProfileDetails {
   contacts?: string[];
 }
 
-export interface StudentCompanyDepartment {
-  id: number;
-  name: string;
-  slots: number;
-  filled: number;
-}
-
-export interface StudentCompany {
-  id: number;
-  name: string;
-  address: string;
-  location: string | null;
-  contactNumber: string;
-  nature: string | null;
-  departments: StudentCompanyDepartment[];
-  skills: string[];
-}
-
-export interface StudentCompaniesData {
-  status: string;
-  canApply: boolean;
-  companies: StudentCompany[];
-}
+// Batch 19: inalis ang StudentCompany* (listahan ng company para mag-apply)
 
 export type WorkScope = "requirement" | "weekly" | "dtr";
 

@@ -157,7 +157,7 @@ public class CompanyRequestController {
                     && other.getName() != null && other.getName().equalsIgnoreCase(d.getName())) {
                 return ResponseEntity.status(409).body(
                         "\"" + d.getName() + "\" already exists in " + d.getCompany().getName()
-                                + ". Decline this request and tell the student to pick it from the list.");
+                                + ". Decline this request; the department is already in the list.");
             }
         }
 
@@ -168,7 +168,7 @@ public class CompanyRequestController {
 
         notify(d, "COMPANY_REQUEST_APPROVED", "Your request was approved",
                 d.getCompany().getName() + " – " + d.getName()
-                        + " is now in the list. You can choose it when you apply.");
+                        + " is now in the list. Your coordinator can place you there.");
 
         return ResponseEntity.ok(new ReviewResult("approved"));
     }

@@ -31,7 +31,7 @@ class CoordinatorTodoControllerTest {
         CoordinatorRepository coordinators = mock(CoordinatorRepository.class);
         when(coordinators.findByUserEmail("coord@ucu.edu.ph")).thenReturn(Optional.of(c));
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
-        // requirements 3, weekly 2, DTR 1, applications 5
+        // requirements 3, weekly 2, DTR 1 (Batch 19: wala nang bilang ng application)
         when(jdbc.queryForObject(anyString(), eq(Long.class), any(Object[].class))).thenReturn(3L, 2L, 1L, 5L);
         // Batch 16: Not set up yet = Imported, Temporary, Expired; hindi kasama ang archived, disabled at Registered
         LocalDateTime now = LocalDateTime.now();
@@ -51,7 +51,8 @@ class CoordinatorTodoControllerTest {
         ReflectionTestUtils.setField(controller, "students", students);
 
         ResponseEntity<?> res = controller.todo(7L, new UsernamePasswordAuthenticationToken("coord@ucu.edu.ph", null, List.of()));
-        assertEquals(new CoordinatorTodoController.Todo(6, 3, 1, 5), res.getBody());
+        // Batch 19: pendingApplications ay laging 0 (para sa lumang naka-cache na app)
+        assertEquals(new CoordinatorTodoController.Todo(6, 3, 1, 0), res.getBody());
     }
 
     private static Student student(String state, boolean mustChange, LocalDateTime expires, boolean archived, boolean disabled) {

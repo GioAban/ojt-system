@@ -15,7 +15,7 @@ public final class StudentJourney {
 
     /** Ang kailangang datos. Ang status ng evaluation ay ASSIGNED / FOR_CHECKING / CHECKED / INVALID, o null kung wala */
     public record Input(String status, String registeredAt, boolean hasCompany, String company, String department,
-                        int pendingApplications, String deployedAt, String midtermKey, String finalKey,
+                        String deployedAt, String midtermKey, String finalKey,
                         String completedAt) {}
 
     private StudentJourney() {}
@@ -33,14 +33,9 @@ public final class StudentJourney {
         List<Step> steps = new ArrayList<>();
         steps.add(step("registered", "Registered", true, in.registeredAt(), null));
         steps.add(step("approved", "Approved by coordinator", approved, null, null));
-        String applied = in.hasCompany() ? null
-                : in.pendingApplications() > 0
-                        ? in.pendingApplications() + " pending application" + (in.pendingApplications() == 1 ? "" : "s")
-                        : approved ? "Apply to a company, or wait for your coordinator to assign you." : null;
-        // Tapos na kapag may naipadalang application (naghihintay na lang) o may company na
-        steps.add(step("applied", "Applied to companies", in.hasCompany() || in.pendingApplications() > 0,
-                null, applied));
-        steps.add(step("assigned", "Assigned to company", in.hasCompany(), null, in.hasCompany() ? companyLine : null));
+        // Batch 19: wala nang "Applied to companies"; ang coordinator na ang naglalagay ng student sa company
+        steps.add(step("assigned", "Assigned to company", in.hasCompany(), null,
+                in.hasCompany() ? companyLine : approved ? "Your coordinator will assign your company." : null));
         steps.add(step("deployed", "Deployed", deployed, deployed ? in.deployedAt() : null, null));
         steps.add(step("midterm", "Midterm evaluation", "CHECKED".equals(in.midtermKey()), null,
                 deployed ? evaluationLabel(in.midtermKey()) : null));

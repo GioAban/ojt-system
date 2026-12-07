@@ -27,14 +27,14 @@ export const PLACEMENT_OPTIONS: {
     key: "APPROVED",
     stored: "Approved",
     label: "Approved",
-    hint: "The student can apply to a company or request a new company and department.",
+    hint: "Ready to be placed in a company. You place students from the Students list or Companies.",
     chipClass: "border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-400",
   },
   {
     key: "DEPLOYED",
     stored: "Deployed",
     label: "Deployed",
-    hint: "Placed in a company: the application was accepted or you assigned one.",
+    hint: "Placed in a company.",
     chipClass:
       "border-emerald-600/30 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400",
   },

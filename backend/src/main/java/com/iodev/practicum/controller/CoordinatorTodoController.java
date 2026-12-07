@@ -58,9 +58,9 @@ public class CoordinatorTodoController {
             java.time.LocalDateTime exp = s.getDefaultPasswordExpiresAt();
             if (exp != null && exp.isAfter(now) && exp.isBefore(now.plusDays(7))) expiringSoon++;
         }
-        long applications = count("select count(*) from company_applications a where a.status = 'PENDING'"
-                + " and a.student_id in (select s.id" + mine + ")", cid, semesterId);
-        return ResponseEntity.ok(new Todo(requirements + weekly + dtr, notSetUp, expiringSoon, applications));
+        // Batch 19: wala nang application; laging 0 para sa lumang naka-cache na app.
+        // TANGGALIN ang pendingApplications sa susunod na release.
+        return ResponseEntity.ok(new Todo(requirements + weekly + dtr, notSetUp, expiringSoon, 0));
     }
 
     private long count(String sql, Object... args) {

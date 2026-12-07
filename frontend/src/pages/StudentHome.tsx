@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarClock, CalendarDays, CheckCircle2, ClipboardList, FileText, Info, Lock, Paperclip, UserRound } from "lucide-react";
+import { DIRECTORY_ROUTE } from "@/lib/directory";
+import { ArrowRight, CalendarClock, CalendarDays, CheckCircle2, ClipboardList, Compass, FileText, Info, Lock, Paperclip, UserRound } from "lucide-react";
 import api from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { cn } from "@/lib/utils";
@@ -30,7 +31,7 @@ const STATUS_NOTE: Record<string, string> = {
   "for approval":
     "Your coordinator hasn't approved you yet. You can already work on the Initial requirements. The rest of Pre-Deployment and Post-Deployment will show up once you're approved.",
   approved:
-    "You're approved! Apply to a company in the Companies tab. Weekly Report, DTR and Post-Deployment open once you're deployed.",
+    "You're approved. Your coordinator will assign your company. Weekly Report, DTR and Post-Deployment open once you're deployed.",
   deployed: "You're deployed. Keep up with your requirements, weekly reports and DTR.",
   completed: "You've completed your training. Post-Deployment requirements are open.",
 };
@@ -112,11 +113,8 @@ function LockedNotice({ what }: { what: string }) {
     <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed py-14 text-center">
       <Lock className="h-8 w-8 text-muted-foreground" />
       <p className="max-w-sm text-sm text-muted-foreground">
-        {what} opens once your coordinator deploys you. Apply to a company in the Companies tab first.
+        {what} opens once your coordinator deploys you.
       </p>
-      <Link to="/student/companies" className="text-sm font-medium text-primary underline">
-        Go to Companies
-      </Link>
     </div>
   );
 }
@@ -303,6 +301,27 @@ export default function StudentHome() {
         <div className="mb-5 flex items-start gap-2 rounded-xl border bg-muted/40 p-3 text-sm text-muted-foreground">
           <Info className="mt-0.5 h-4 w-4 shrink-0" />
           <p>{note}</p>
+        </div>
+      )}
+
+      {/* Batch 19: Approved pero wala pang company: ang coordinator ang maglalagay (walang button) */}
+      {data && status.toLowerCase() === "approved" && (
+        <div className="mb-5 flex items-start gap-3 rounded-xl border border-dashed bg-card p-4">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <Compass className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold">No company yet</p>
+            <p className="text-sm text-muted-foreground">
+              Your coordinator will assign your company. Nothing to do here yet.
+            </p>
+            <Link
+              to={DIRECTORY_ROUTE}
+              className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline"
+            >
+              Browse companies <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </div>
         </div>
       )}
 

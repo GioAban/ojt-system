@@ -3,11 +3,8 @@ package com.iodev.practicum.service;
 import com.iodev.practicum.controller.BulkController;
 import com.iodev.practicum.controller.CompanyDeploymentsController;
 import com.iodev.practicum.controller.CompanyManagementController;
-import com.iodev.practicum.controller.CoordinatorApplicationsController;
 import com.iodev.practicum.controller.CoordinatorDashboardController;
 import com.iodev.practicum.controller.CoordinatorStudentController;
-import com.iodev.practicum.controller.StudentCompanyController;
-import com.iodev.practicum.controller.StudentProfileController;
 import com.iodev.practicum.dto.CompanyManagementDtos.CompaniesResponse;
 import com.iodev.practicum.dto.CompanyManagementDtos.CompanyDeployments;
 import com.iodev.practicum.dto.CompanyManagementDtos.CompanyItem;
@@ -19,7 +16,6 @@ import com.iodev.practicum.dto.DepartmentAssignRequest;
 import com.iodev.practicum.dto.ReportDtos.ApplyChange;
 import com.iodev.practicum.dto.ReportDtos.ApplyPreview;
 import com.iodev.practicum.model.*;
-import com.iodev.practicum.repository.CompanyApplicationRepository;
 import com.iodev.practicum.repository.StudentDepartmentHistoryRepository;
 import com.iodev.practicum.service.CompanyInfoListService.Filter;
 import com.iodev.practicum.service.CompanyInfoListService.Row;
@@ -51,16 +47,12 @@ class Batch17CompanyOnlyTest {
     @Autowired private CompanyManagementController companies;
     @Autowired private CoordinatorStudentController studentController;
     @Autowired private CoordinatorDashboardController dashboard;
-    @Autowired private CoordinatorApplicationsController applications;
-    @Autowired private StudentCompanyController studentCompany;
-    @Autowired private StudentProfileController studentProfile;
     @Autowired private BulkController bulk;
     @Autowired private CompanyInfoListService companyInfo;
     @Autowired private AnalyticsService analytics;
     @Autowired private ReportWriteBackService writeBack;
     @Autowired private CompanyDepartments companyDepartments;
     @Autowired private StudentDepartmentHistoryRepository history;
-    @Autowired private CompanyApplicationRepository applicationRepository;
 
     private static Authentication auth(Coordinator c) {
         return new UsernamePasswordAuthenticationToken(c.getUser().getEmail(), null, List.of());
@@ -307,33 +299,6 @@ class Batch17CompanyOnlyTest {
         assertEquals(CompanyDepartments.NO_FREE_SLOTS, none.rows().getFirst().problem());
         // Hindi gumagawa ng N/A ang report
         assertEquals(0, placeholders(without));
-    }
-
-    @Test
-    void studentAppliesToCompanyOnlyAndCoordinatorAccepts() {
-        TestData t = new TestData(em);
-        Semester sem = t.semester("B17 apply " + t.tag);
-        Coordinator c = t.coordinator("b17g");
-        Company co = t.company(c, sem, "Apply Co " + t.tag);
-        Department na = t.department(co, "N/A");
-        Company empty = t.company(c, sem, "Empty Co " + t.tag);
-        Student s = t.student(c, sem, "B17G1-" + t.tag, "Approved", null);
-        em.flush();
-
-        var list = (com.iodev.practicum.dto.StudentProfileDtos.CompaniesResponse) studentProfile.companies(auth(s)).getBody();
-        var entry = list.companies().stream().filter(e -> e.id().equals(co.getId())).findFirst().orElseThrow();
-        assertEquals(List.of(na.getId()), entry.departments().stream().map(d -> d.id()).toList());
-        // Walang slots pa: ipinapakita pa rin (walang department na mapipili), hindi nawawala nang tahimik
-        var emptyEntry = list.companies().stream().filter(e -> e.id().equals(empty.getId())).findFirst().orElseThrow();
-        assertTrue(emptyEntry.departments().isEmpty());
-
-        assertEquals(200, status(studentCompany.apply(new StudentCompanyController.ApplyBody(na.getId()), auth(s))));
-        em.flush();
-        CompanyApplication app = applicationRepository.findByStudentIdOrderByCreatedAtDesc(s.getId()).getFirst();
-        assertEquals(200, status(applications.accept(app.getId(), null, auth(c))));
-        em.flush();
-        assertEquals("Deployed", s.getStatus());
-        assertEquals(na.getId(), s.getDepartment().getId());
     }
 
     @Test

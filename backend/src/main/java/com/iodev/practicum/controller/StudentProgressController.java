@@ -3,9 +3,7 @@ package com.iodev.practicum.controller;
 import com.iodev.practicum.model.Student;
 import com.iodev.practicum.repository.StudentManagementRepository;
 import com.iodev.practicum.repository.StudentRepository;
-import com.iodev.practicum.model.CompanyApplication;
 import com.iodev.practicum.model.Department;
-import com.iodev.practicum.repository.CompanyApplicationRepository;
 import com.iodev.practicum.service.StudentJourney;
 import com.iodev.practicum.service.StudentJourney.Step;
 import com.iodev.practicum.service.StudentProgressService;
@@ -42,7 +40,6 @@ public class StudentProgressController {
     @Autowired private StudentRepository studentRepository;
     @Autowired private StudentProgressService progress;
     @Autowired private StudentWorkService work;
-    @Autowired private CompanyApplicationRepository applications;
 
     @GetMapping("/me")
     @Transactional(readOnly = true)
@@ -107,14 +104,12 @@ public class StudentProgressController {
             }
         }
         Department d = s.getDepartment();
-        int pending = applications.findByStudentIdAndStatus(s.getId(), CompanyApplication.PENDING).size();
         return StudentJourney.build(new StudentJourney.Input(
                 s.getStatus(),
                 s.getCreatedAt() == null ? null : s.getCreatedAt().toLocalDateTime().toLocalDate().toString(),
                 d != null,
                 d == null || d.getCompany() == null ? null : d.getCompany().getName(),
                 d == null ? null : d.getName(),
-                pending,
                 com.iodev.practicum.service.DeployDates.display(s),
                 midterm, fin,
                 s.getCompletedDate()));

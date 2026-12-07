@@ -41,7 +41,7 @@ public class StatusNotifier {
 
     public static final String APPROVED_TITLE = "You're approved for OJT";
     public static final String APPROVED_MESSAGE =
-            "You can now apply to a company, or your coordinator will assign you to a company.";
+            "Your coordinator will assign your company. You'll be told when it's done.";
 
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH);
 

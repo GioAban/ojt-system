@@ -418,10 +418,6 @@ export function ActivitySections({ state }: { state: SectionState<ActivityData> 
           table={d ? sliceTable(d.requests, "Status", "Requests") : undefined} summary={d ? sliceSummary(d.requests) : undefined}>
           {d && <Donut data={d.requests} config={statusConfig(d.requests, "Requests")} centerLabel="Requests" />}
         </ChartCard>
-        <ChartCard metric="applications" icon={ChartPie} state={cardState(state, !!d && total(d.applications) === 0)}
-          table={d ? sliceTable(d.applications, "Status", "Applications") : undefined} summary={d ? sliceSummary(d.applications) : undefined}>
-          {d && <Donut data={d.applications} config={statusConfig(d.applications, "Applications")} centerLabel="Applications" />}
-        </ChartCard>
         <ChartCard metric="accountStatus" icon={UserPlus} state={cardState(state, !!d && total(accounts) === 0)}
           table={d ? sliceTable(accounts, "Account", "Students") : undefined} summary={d ? sliceSummary(accounts) : undefined}>
           {d && <BarsH data={asRows(accounts)} config={single("value", "Students")} labelWidth={170}

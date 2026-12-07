@@ -134,8 +134,7 @@ export function DeployStudentDialog({ open, onOpenChange, company, companies = [
           <DialogHeader>
             <DialogTitle>{student && company ? `Assign a department: ${student.name}` : student ? `Change company: ${student.name}` : company ? `Deploy a student to ${company.name}` : "Deploy a student"}</DialogTitle>
             <DialogDescription>
-              The student is marked Deployed. Their company history keeps every earlier placement, and their other
-              pending applications are cancelled.
+              The student is marked Deployed. Their company history keeps every earlier placement.
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="flex flex-col gap-4">

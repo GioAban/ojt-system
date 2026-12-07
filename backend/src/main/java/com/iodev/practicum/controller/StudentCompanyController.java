@@ -5,16 +5,14 @@ import com.iodev.practicum.service.PrivacySettings;
 import com.iodev.practicum.service.CompanyNatures;
 import com.iodev.practicum.service.SupervisorResolver;
 import com.iodev.practicum.model.Company;
-import com.iodev.practicum.model.CompanyApplication;
 import com.iodev.practicum.model.Coordinator;
 import com.iodev.practicum.model.Department;
 import com.iodev.practicum.model.Student;
-import com.iodev.practicum.repository.CompanyApplicationRepository;
 import com.iodev.practicum.repository.CompanyRepository;
 import com.iodev.practicum.repository.CoordinatorRepository;
 import com.iodev.practicum.repository.DepartmentRepository;
 import com.iodev.practicum.repository.StudentManagementRepository;
-import com.iodev.practicum.repository.StudentRepository;
+import com.iodev.practicum.service.ApplicationsRemoved;
 import com.iodev.practicum.service.CompanyMatch;
 import com.iodev.practicum.service.CoordinatorNotifier;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,41 +28,29 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Para sa student: mag-apply sa department ng company, humiling ng company/department na wala sa listahan,
- * at tingnan kung duplicate bago magpadala. Approved lang ang pwedeng gumawa nito.
+ * Para sa student: ang sariling company (My Company). Batch 19: inalis na ang pag-apply (410). Ang lumang
+ * paghiling ng company/department ay hindi na nakalantad (sa public link na ng company).
  */
 @RestController
 @RequestMapping("/api/student/company")
 public class StudentCompanyController {
 
-    private static final int MAX_PENDING_APPLICATIONS = 3;
     private static final int MAX_PENDING_REQUESTS = 3;
 
     @Autowired private PrivacySettings privacySettings;
     @Autowired private StudentManagementRepository studentManagementRepository;
-    @Autowired private StudentRepository studentRepository;
     @Autowired private CompanyRepository companyRepository;
     @Autowired private DepartmentRepository departmentRepository;
     @Autowired private com.iodev.practicum.service.CompanyDepartments companyDepartments;
     @Autowired private CoordinatorRepository coordinatorRepository;
-    @Autowired private CompanyApplicationRepository applicationRepository;
     @Autowired private CoordinatorNotifier coordinatorNotifier;
 
     // ---------------------------------------------------------------------
     // DTOs
     // ---------------------------------------------------------------------
 
-    public record ApplicationRow(Long id, Long departmentId, String companyName, String departmentName,
-                                 String status, String declineReason, String createdAt) {}
-
     public record RequestRow(Long departmentId, String companyName, String departmentName, String status,
                              String declineReason, String createdAt) {}
-
-    public record Overview(String status, boolean canApply, boolean accepting, boolean deployed,
-                           String deployedCompany, String deployedDepartment,
-                           int maxApplications, List<ApplicationRow> applications, List<RequestRow> requests,
-                           // Dagdag: petsa at oras ng pag-deploy ("2026-07-01T08:30", o petsa lang sa luma)
-                           String deployedAt) {}
 
     public record MyCompany(boolean assigned, String status, String companyName, String nature, String address,
                             String location, String companyContact, String departmentName,
@@ -72,8 +58,6 @@ public class StudentCompanyController {
                             String supervisorContact,
                             // Dagdag: petsa at oras ng pag-deploy
                             String deployedAt) {}
-
-    public record ApplyBody(Long departmentId) {}
 
     public record CheckBody(String companyName, String departmentName) {}
 
@@ -93,52 +77,10 @@ public class StudentCompanyController {
     // Overview
     // ---------------------------------------------------------------------
 
+    /** Batch 19: inalis na ang pag-apply (ang coordinator na ang naglalagay); 410 para sa lumang app */
     @GetMapping("/overview")
-    @Transactional(readOnly = true)
-    public ResponseEntity<?> overview(Authentication authentication) {
-        Student s = current(authentication);
-        if (s == null) return ResponseEntity.status(403).body("Student account not found.");
-
-        Coordinator coordinator = s.getCoordinator();
-        boolean accepting = coordinator == null || !Boolean.FALSE.equals(coordinator.getAcceptingCompanyRequests());
-
-        Department placed = s.getDepartment();
-        List<ApplicationRow> apps = new ArrayList<>();
-        List<CompanyApplication> mine = applicationRepository.findByStudentIdOrderByCreatedAtDesc(s.getId());
-        Map<Long, Department> depts = new HashMap<>();
-        for (Department d : departmentRepository.findAllById(
-                mine.stream().map(CompanyApplication::getDepartmentId).distinct().toList())) {
-            depts.put(d.getId(), d);
-        }
-        for (CompanyApplication a : mine) {
-            Department d = depts.get(a.getDepartmentId());
-            apps.add(new ApplicationRow(a.getId(), a.getDepartmentId(),
-                    d == null ? "(removed)" : d.getCompany().getName(),
-                    d == null ? "" : deptLabel(d.getName()),
-                    a.getStatus().toLowerCase(), a.getDeclineReason(), a.getCreatedAt().toString()));
-        }
-
-        List<RequestRow> requests = new ArrayList<>();
-        if (coordinator != null && s.getSemester() != null) {
-            List<Company> companies = companyRepository.findAllForManagement(coordinator.getId(), s.getSemester().getId());
-            if (!companies.isEmpty()) {
-                for (Department d : departmentRepository.findAllByCompanyIds(companies.stream().map(Company::getId).toList())) {
-                    if (!s.getId().equals(d.getRequestedByStudentId())) continue;
-                    requests.add(new RequestRow(d.getId(), d.getCompany().getName(), deptLabel(d.getName()),
-                            d.getStatus().toLowerCase(), d.getDeclineReason(),
-                            d.getCreatedAt() == null ? null : d.getCreatedAt().toLocalDateTime().toString()));
-                }
-                requests.sort(Comparator.comparing(RequestRow::departmentId).reversed());
-            }
-        }
-
-        return ResponseEntity.ok(new Overview(
-                s.getStatus() == null ? "" : s.getStatus(), canApply(s), accepting,
-                isDeployed(s),
-                placed == null ? null : placed.getCompany().getName(),
-                placed == null ? null : deptLabel(placed.getName()),
-                MAX_PENDING_APPLICATIONS, apps, requests,
-                isDeployed(s) ? com.iodev.practicum.service.DeployDates.display(s) : null));
+    public ResponseEntity<String> overview() {
+        return ApplicationsRemoved.forStudent();
     }
 
     // ---------------------------------------------------------------------
@@ -170,70 +112,17 @@ public class StudentCompanyController {
     }
 
     // ---------------------------------------------------------------------
-    // Apply
+    // Batch 19: wala nang pag-apply sa company; 410 at walang isinusulat
     // ---------------------------------------------------------------------
 
     @PostMapping("/applications")
-    @Transactional
-    public ResponseEntity<?> apply(@RequestBody ApplyBody body, Authentication authentication) {
-        Student s = current(authentication);
-        if (s == null) return ResponseEntity.status(403).body("Student account not found.");
-        if (!canApply(s)) return ResponseEntity.status(409).body("You can only apply once your status is Approved.");
-        if (body == null || body.departmentId() == null) return bad("Pick a department to apply to.");
-
-        Department d = departmentRepository.findById(body.departmentId()).orElse(null);
-        if (d == null || Boolean.TRUE.equals(d.getIsArchived()) || !"approved".equalsIgnoreCase(d.getStatus())
-                || Boolean.TRUE.equals(d.getCompany().getIsArchived()) || d.getCompany().isHiddenRequest()) {
-            return ResponseEntity.status(404).body("That department isn't available.");
-        }
-        if (!sameOwner(s, d.getCompany())) return ResponseEntity.status(403).body("That company isn't in your list.");
-        boolean companyOnly = com.iodev.practicum.service.CompanyDepartments.isPlaceholder(d);
-        // Batch 17: kapag may department na ang company, pumili ng department (hindi na ang N/A)
-        if (companyOnly && companyDepartments.hasDepartments(d.getCompany().getId())) {
-            return ResponseEntity.status(404).body("That department isn't available.");
-        }
-
-        if (applicationRepository.existsByStudentIdAndDepartmentIdAndStatus(
-                s.getId(), d.getId(), CompanyApplication.PENDING)) {
-            return ResponseEntity.status(409).body(companyOnly ? "You already applied to this company."
-                    : "You already applied to this department.");
-        }
-        if (applicationRepository.countByStudentIdAndStatus(s.getId(), CompanyApplication.PENDING)
-                >= MAX_PENDING_APPLICATIONS) {
-            return ResponseEntity.status(409).body("You can have up to " + MAX_PENDING_APPLICATIONS
-                    + " pending applications. Cancel one first.");
-        }
-        int filled = filled(d);
-        if (d.getSlots() != null && filled >= d.getSlots()) {
-            return ResponseEntity.status(409).body(companyOnly
-                    ? com.iodev.practicum.service.CompanyDepartments.NO_OPEN_SLOTS_STUDENT : "This department has no open slots.");
-        }
-
-        CompanyApplication a = applicationRepository.save(new CompanyApplication(s.getId(), d.getId()));
-
-        coordinatorNotifier.fromStudent(s, "company_application", "New company application",
-                fullName(s) + " applied to " + d.getCompany().getName()
-                        + (companyOnly ? "" : " – " + deptLabel(d.getName())) + ".",
-                "/coordinator/host-training-establishments?tab=applicants");
-
-        return ResponseEntity.ok(new ApplicationRow(a.getId(), d.getId(), d.getCompany().getName(),
-                deptLabel(d.getName()), "pending", null, a.getCreatedAt().toString()));
+    public ResponseEntity<String> apply() {
+        return ApplicationsRemoved.forStudent();
     }
 
     @DeleteMapping("/applications/{id}")
-    @Transactional
-    public ResponseEntity<?> cancel(@PathVariable Long id, Authentication authentication) {
-        Student s = current(authentication);
-        if (s == null) return ResponseEntity.status(403).body("Student account not found.");
-        CompanyApplication a = applicationRepository.findById(id).orElse(null);
-        if (a == null || !a.getStudentId().equals(s.getId())) return ResponseEntity.notFound().build();
-        if (!CompanyApplication.PENDING.equals(a.getStatus())) {
-            return ResponseEntity.status(409).body("This application was already reviewed.");
-        }
-        a.setStatus(CompanyApplication.CANCELLED);
-        a.setReviewedAt(java.time.LocalDateTime.now());
-        applicationRepository.save(a);
-        return ResponseEntity.noContent().build();
+    public ResponseEntity<String> cancel(@PathVariable Long id) {
+        return ApplicationsRemoved.forStudent();
     }
 
     // ---------------------------------------------------------------------
@@ -419,13 +308,6 @@ public class StudentCompanyController {
         return departmentRepository.findAllByCompanyIds(companies.stream().map(Company::getId).toList()).stream()
                 .filter(d -> s.getId().equals(d.getRequestedByStudentId()) && "pending".equalsIgnoreCase(d.getStatus()))
                 .count();
-    }
-
-    private int filled(Department d) {
-        for (Object[] row : studentRepository.countByDepartmentIds(List.of(d.getId()))) {
-            return ((Long) row[1]).intValue();
-        }
-        return 0;
     }
 
     private static boolean canApply(Student s) {

@@ -2,9 +2,6 @@ package com.iodev.practicum.controller;
 
 import com.iodev.practicum.service.SupervisorResolver;
 import com.iodev.practicum.util.ContactNumbers;
-import com.iodev.practicum.dto.StudentProfileDtos.CompaniesResponse;
-import com.iodev.practicum.dto.StudentProfileDtos.CompanyDepartment;
-import com.iodev.practicum.dto.StudentProfileDtos.CompanyEntry;
 import com.iodev.practicum.dto.StudentProfileDtos.HomeResponse;
 import com.iodev.practicum.dto.StudentProfileDtos.WorkCard;
 import com.iodev.practicum.repository.SubmissionFileRepository;
@@ -23,12 +20,9 @@ import com.iodev.practicum.dto.StudentProfileDtos.EmailChangeSent;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
-import com.iodev.practicum.model.Company;
 import com.iodev.practicum.model.Coordinator;
 import com.iodev.practicum.model.Department;
 import com.iodev.practicum.model.Student;
-import com.iodev.practicum.repository.CompanyRepository;
-import com.iodev.practicum.repository.DepartmentRepository;
 import com.iodev.practicum.repository.StudentManagementRepository;
 import com.iodev.practicum.repository.StudentRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,7 +40,6 @@ import java.time.LocalDateTime;
 import java.util.function.Supplier;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -56,14 +49,9 @@ import java.util.Set;
 @RequestMapping("/api/student")
 public class StudentProfileController {
 
-    /** Mga status na pwede nang mag-apply sa company */
-    private static final Set<String> CAN_APPLY = Set.of("approved");
-
     @Autowired private StudentManagementRepository studentManagementRepository;
     @Autowired private com.iodev.practicum.service.CompanyDepartments companyDepartments;
     @Autowired private StudentRepository studentRepository;
-    @Autowired private CompanyRepository companyRepository;
-    @Autowired private DepartmentRepository departmentRepository;
     @Autowired private SubmissionFileRepository submissionFiles;
     @Autowired private StudentWorkService workService;
     @Autowired private PrivacySettings privacySettings;
@@ -323,71 +311,10 @@ public class StudentProfileController {
         return v == null || v.isBlank();
     }
 
+    /** Batch 19: wala nang listahan ng company para mag-apply; ang coordinator na ang naglalagay (410) */
     @GetMapping("/companies")
-    @Transactional(readOnly = true)
-    public ResponseEntity<?> companies(Authentication authentication) {
-        Student s = current(authentication);
-        if (s == null) return ResponseEntity.status(403).body("Student account not found.");
-
-        String status = s.getStatus() == null ? "" : s.getStatus();
-        boolean canApply = CAN_APPLY.contains(status.trim().toLowerCase());
-
-        if (s.getCoordinator() == null || s.getSemester() == null) {
-            return ResponseEntity.ok(new CompaniesResponse(status, canApply, List.of()));
-        }
-
-        List<Company> companies = companyRepository.findForAssignment(
-                s.getCoordinator().getId(), s.getSemester().getId());
-        if (companies.isEmpty()) return ResponseEntity.ok(new CompaniesResponse(status, canApply, List.of()));
-
-        List<Long> companyIds = companies.stream().map(Company::getId).toList();
-        List<Department> departments = departmentRepository.findActiveByCompanyIds(companyIds).stream()
-                .filter(d -> "approved".equalsIgnoreCase(d.getStatus()))
-                .toList();
-
-        Map<Long, Integer> filled = new HashMap<>();
-        if (!departments.isEmpty()) {
-            for (Object[] row : studentRepository.countByDepartmentIds(
-                    departments.stream().map(Department::getId).toList())) {
-                filled.put((Long) row[0], ((Long) row[1]).intValue());
-            }
-        }
-
-        // Batch 17: kapag may totoong department ang company, hindi inaalok ang N/A (company lang)
-        java.util.Set<Long> withDepartments = new java.util.HashSet<>();
-        for (Department d : departments) {
-            if (com.iodev.practicum.service.CompanyDepartments.isReal(d)) withDepartments.add(d.getCompany().getId());
-        }
-        Map<Long, List<CompanyDepartment>> byCompany = new HashMap<>();
-        for (Department d : departments) {
-            if (com.iodev.practicum.service.CompanyDepartments.isPlaceholder(d) && withDepartments.contains(d.getCompany().getId())) continue;
-            byCompany.computeIfAbsent(d.getCompany().getId(), k -> new ArrayList<>())
-                    .add(new CompanyDepartment(d.getId(), d.getName() == null ? "N/A" : d.getName(),
-                            d.getSlots() == null ? 0 : d.getSlots(), filled.getOrDefault(d.getId(), 0)));
-        }
-
-        Map<Long, List<String>> skillsOf = skillService.companySkills(companyIds);
-        List<CompanyEntry> out = new ArrayList<>();
-        for (Company c : companies) {
-            List<CompanyDepartment> deps = byCompany.get(c.getId());
-            // Batch 17: ang company na wala pang department o slots ay ipinapakita pa rin ("No open slots right now"),
-            // maliban sa may department na hindi pa approved (hiling na naghihintay)
-            if (deps == null || deps.isEmpty()) {
-                if (pendingOnly(c, departmentRepository)) continue;
-                deps = List.of();
-            }
-            out.add(new CompanyEntry(c.getId(), c.getName(), c.getAddress(), c.getLocation(),
-                    c.getContactNumber(), null, deps, skillsOf.getOrDefault(c.getId(), List.of())));
-        }
-        out.sort(Comparator.comparing(CompanyEntry::name, String.CASE_INSENSITIVE_ORDER));
-
-        return ResponseEntity.ok(new CompaniesResponse(status, canApply, out));
-    }
-
-    /** May department ang company pero wala pang approved (hal. hiling ng student na naghihintay): hindi ipinapakita */
-    private static boolean pendingOnly(Company c, DepartmentRepository repo) {
-        return repo.findActiveByCompanyIds(List.of(c.getId())).stream()
-                .anyMatch(d -> d.getStatus() != null && !"approved".equalsIgnoreCase(d.getStatus().trim()));
+    public ResponseEntity<String> companies() {
+        return com.iodev.practicum.service.ApplicationsRemoved.forStudent();
     }
 
     /** Kung may account ang email sa higit sa isang semester, ang pinakabago ang gagamitin */

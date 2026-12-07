@@ -101,7 +101,7 @@ public class AnalyticsExportService {
             w.println("Scope: All time (all your semesters). Only your own students are included.");
             w.println();
             w.println("analytics-all-time.xlsx  Your students, requirements, DTR, weekly reports, evaluations,");
-            w.println("                         companies, company history and applications.");
+            w.println("                         companies and company history.");
             w.println("                         Open it in Excel, Google Sheets or LibreOffice.");
             w.println("files.csv                A list of the files your students uploaded: who, for what, file name,");
             w.println("                         size and date. The files themselves are not included.");
@@ -132,7 +132,6 @@ public class AnalyticsExportService {
         counts.put("Evaluation criteria", criteria(wb, st, sc));
         counts.put("Companies", companies(wb, st, sc));
         counts.put("Company history", companyHistory(wb, st, sc));
-        counts.put("Applications", applications(wb, st, sc));
         log.info("Analytics export for coordinator {} ({}): {}", sc.coordinatorId(), sc.label(), counts);
         return new Result(counts);
     }
@@ -191,8 +190,7 @@ public class AnalyticsExportService {
                 {"Evaluations", "One row per deployed student for the midterm and the final evaluation."},
                 {"Evaluation criteria", "One row per score in a submitted evaluation."},
                 {"Companies", "One row per company in each semester."},
-                {"Company history", "One row per company assignment period. Old periods are never overwritten."},
-                {"Applications", "Student applications to company departments."}};
+                {"Company history", "One row per company assignment period. Old periods are never overwritten."}};
         for (String[] s : sheets) r = pair(sh, st, r, s[0], s[1]);
         sh.setColumnWidth(0, 32 * 256);
         sh.setColumnWidth(1, 60 * 256);
@@ -370,18 +368,6 @@ public class AnalyticsExportService {
             t.add(r[0], r[1], r[2], r[3], r[4], r[5], unknown ? null : r[6], unknown ? "Yes" : "No",
                     r[8] == null ? "Present" : r[8], endReason(r[9]), r[10], r[11], sourceLabel(r[12]));
         });
-        return t.finish();
-    }
-
-    private int applications(SXSSFWorkbook wb, Styles st, Scope sc) {
-        Table t = new Table(wb, st, "Applications", "Semester", "Student ID", "Last name", "First name", "Company",
-                "Department", "Status", "Applied at", "Reviewed at", "Decline reason");
-        stream("SELECT se.semester, s.student_number, s.lastname, s.firstname, c.name, d.name, a.status, a.created_at, "
-                + "a.reviewed_at, a.decline_reason FROM company_applications a JOIN students s ON s.id = a.student_id "
-                + "LEFT JOIN departments d ON d.id = a.department_id LEFT JOIN companies c ON c.id = d.company_id "
-                + "JOIN semesters se ON se.id = s.semester_id WHERE " + AnalyticsService.where(sc)
-                + " ORDER BY se.id, a.created_at, a.id", sc, r ->
-                t.add(r[0], r[1], r[2], r[3], r[4], r[5], cap(r[6]), r[7], r[8], r[9]));
         return t.finish();
     }
 

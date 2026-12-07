@@ -120,7 +120,8 @@ export interface ActivityData {
   evaluationStatus: Stack[];
   requests: Slice[];
   accepting: boolean;
-  applications: Slice[];
+  /** Batch 19: laging walang laman (wala nang pag-apply); aalisin sa susunod na release */
+  applications?: Slice[];
   /** Batch 16: bilang bawat kalagayan ng account (kapalit ng registrations) */
   accountStatus: Slice[];
 }

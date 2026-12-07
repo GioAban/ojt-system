@@ -7,6 +7,8 @@ import java.time.LocalDateTime;
 /**
  * Aplikasyon ng student (status Approved) sa isang department ng company.
  * Status: PENDING, ACCEPTED, DECLINED, CANCELLED. Kapag ACCEPTED, nagiging Deployed ang student.
+ * Batch 19: inalis na ang pag-apply; ang talaan ay kasaysayan na lang. Ang naiwang PENDING ay naging RETIRED
+ * (RetirePendingApplications). Walang binubura.
  */
 @Entity
 @Table(name = "company_applications",
@@ -20,6 +22,8 @@ public class CompanyApplication {
     public static final String ACCEPTED = "ACCEPTED";
     public static final String DECLINED = "DECLINED";
     public static final String CANCELLED = "CANCELLED";
+    /** Batch 19: isinara nang alisin ang pag-apply (walang na-deploy) */
+    public static final String RETIRED = "RETIRED";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

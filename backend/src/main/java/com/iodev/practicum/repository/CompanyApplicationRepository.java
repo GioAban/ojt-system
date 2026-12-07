@@ -17,6 +17,9 @@ public interface CompanyApplicationRepository extends JpaRepository<CompanyAppli
 
     List<CompanyApplication> findByStudentIdAndStatus(Long studentId, String status);
 
+    /** Batch 19: lahat ng may ganitong status (para sa isang beses na pagsasara ng PENDING) */
+    List<CompanyApplication> findByStatusOrderByIdAsc(String status);
+
     @Query("select a from CompanyApplication a where a.studentId in "
             + "(select s.id from Student s where s.coordinator.id = :coordinatorId and s.semester.id = :semesterId) "
             + "order by case when a.status = 'PENDING' then 0 else 1 end, a.createdAt desc")

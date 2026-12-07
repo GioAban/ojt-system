@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Building2, ClipboardCheck, Send, UserPlus } from "lucide-react";
+import { Building2, ClipboardCheck, UserPlus } from "lucide-react";
 import api from "@/lib/api";
 import { useOnRefresh } from "@/lib/refresh";
 import { useStreamHint } from "@/lib/eventStream";
@@ -10,7 +10,8 @@ interface Todo {
   forChecking: number;
   notSetUp: number;
   notSetUpExpiringSoon: number;
-  pendingApplications: number;
+  /** Batch 19: laging 0 (wala nang pag-apply); aalisin sa susunod na release */
+  pendingApplications?: number;
 }
 
 /** "To do" ng coordinator: bawat bilang ay isang pindot papunta sa mismong listahan */
@@ -41,13 +42,12 @@ export function TodoCard({ semesterId }: { semesterId: number }) {
     { metric: "todoNotSetUp", count: todo?.notSetUp, to: "/coordinator/students?account=notsetup", Icon: UserPlus,
       detail: todo && todo.notSetUpExpiringSoon > 0 ? `${todo.notSetUpExpiringSoon} expire within 7 days` : undefined },
     { metric: "todoCompanyRequests", count: requests ?? undefined, to: "/coordinator/host-training-establishments?tab=requests", Icon: Building2 },
-    { metric: "todoApplications", count: todo?.pendingApplications, to: "/coordinator/host-training-establishments?tab=applicants", Icon: Send },
   ];
 
   return (
     <section aria-labelledby="todo-title" className="mb-4 rounded-xl border bg-card p-4">
       <h2 id="todo-title" className="mb-3 text-sm font-semibold">To do</h2>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         {items.map((i) => (
           <KpiCard key={i.metric} metric={i.metric} icon={i.Icon} href={i.to} value={i.count === undefined ? "–" : String(i.count)}
             detail={i.detail}

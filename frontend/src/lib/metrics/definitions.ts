@@ -73,16 +73,6 @@ export const METRICS = {
     scope: "semester",
     alsoSee: { id: "companyRequests", why: "the chart shows every request status" },
   },
-  todoApplications: {
-    label: "Applications to accept",
-    shows: "Student applications to a company department that wait for your answer.",
-    formula: "Applications with status Pending.",
-    includes: YOUR_STUDENTS,
-    excludes: NOT_ARCHIVED,
-    basis: "Live count.",
-    scope: "semester",
-    alsoSee: { id: "applications", why: "the chart shows every application status" },
-  },
 
   // ------------------------------------------------------------------ Dashboard: main numbers
   totalStudents: {
@@ -282,15 +272,6 @@ export const METRICS = {
     formula: "Count of requests per status.",
     includes: "Requests for this semester sent to you.",
     basis: "Current request statuses.",
-    scope: "semester",
-  },
-  applications: {
-    label: "Applications",
-    shows: "Student applications to company departments, by status.",
-    formula: "Count of applications per status.",
-    includes: YOUR_STUDENTS,
-    excludes: NOT_ARCHIVED,
-    basis: "Current application statuses.",
     scope: "semester",
   },
   accountStatus: {

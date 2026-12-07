@@ -46,15 +46,7 @@ public final class StudentProfileDtos {
         }
     }
 
-    public record CompanyDepartment(Long id, String name, int slots, int filled) {}
-
-    /** skills: mga skill na hinahanap ng company (para sa pagtutugma sa skills ng student) */
-    public record CompanyEntry(Long id, String name, String address, String location,
-                               String contactNumber, String nature,
-                               List<CompanyDepartment> departments, List<String> skills) {}
-
-    public record CompaniesResponse(String status, boolean canApply, List<CompanyEntry> companies) {}
-
+    // Batch 19: inalis ang CompanyDepartment, CompanyEntry at CompaniesResponse (listahan para mag-apply)
 
     /** Isang card sa Home: requirement, weekly report o DTR. scope = requirement | weekly | dtr */
     public record WorkCard(String scope, Long id, String title, String subtitle, String type,

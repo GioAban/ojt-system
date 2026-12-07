@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type ElementType, type ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
-import { Building2, CalendarClock, Compass, Layers, RefreshCw, UserRound } from "lucide-react";
+import { ArrowRight, Building2, CalendarClock, Compass, Layers, RefreshCw, UserRound } from "lucide-react";
+import { Link } from "react-router-dom";
 import api from "@/lib/api";
+import { DIRECTORY_ROUTE } from "@/lib/directory";
 import { getErrorMessage } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 import { DashboardLayout } from "@/components/DashboardLayout";
@@ -89,7 +90,6 @@ export default function StudentMyCompany() {
   const [data, setData] = useState<MyCompany | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
-  const navigate = useNavigate();
   const refreshKey = useRefreshKey();
 
   useEffect(() => {
@@ -145,13 +145,17 @@ export default function StudentMyCompany() {
             </span>
             <div className="max-w-sm">
               <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">No company yet</h2>
+              {/* Batch 19: wala nang pag-apply; walang button */}
               <p className="mt-1 text-sm text-muted-foreground">
-                Once your coordinator places you, your company, department and supervisor will show up here.
+                Your coordinator will assign your company. Nothing to do here yet.
               </p>
+              <Link
+                to={DIRECTORY_ROUTE}
+                className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline"
+              >
+                Browse companies <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
             </div>
-            <Button type="button" onClick={() => navigate("/student/companies")}>
-              Browse companies
-            </Button>
           </div>
         )}
 

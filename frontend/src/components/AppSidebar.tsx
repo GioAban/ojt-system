@@ -1,6 +1,4 @@
-import { useEffect, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import api from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { BETA, brand } from "@/config/brand";
 import { LogoTile } from "@/components/brand/Logo";
@@ -32,6 +30,7 @@ import {
   GraduationCap,
   Megaphone,
   Building2,
+  Briefcase,
 } from "lucide-react";
 import { UserMenu } from "@/components/UserMenu";
 
@@ -79,30 +78,24 @@ const coordinatorLinks: SidebarLink[] = [
   },
 ];
 
-function getStudentLinks(hasCompany: boolean): SidebarLink[] {
-  return [
-    { icon: LayoutDashboard, text: "Home", link: "/student/home" },
-    // May company na: "My Company" na lang, wala nang listahan ng ibang company
-    hasCompany
-      ? { icon: Building2, text: "My Company", link: "/student/company" }
-      : { icon: Building, text: "Companies", link: "/student/companies" },
-    { icon: Megaphone, text: "Announcements", link: "/student/announcements" },
-    { icon: TrendingUp, text: "Progress", link: "/student/progress" },
-  ];
-}
+// Batch 19: "My Company" para sa lahat; wala nang listahan ng company (ang coordinator na ang naglalagay)
+const studentLinks: SidebarLink[] = [
+  { icon: LayoutDashboard, text: "Home", link: "/student/home" },
+  // Batch 19: Companies = directory (basa lang); My Company = sariling placement
+  { icon: Building2, text: "Companies", link: "/student/companies" },
+  { icon: Briefcase, text: "My Company", link: "/student/company" },
+  { icon: Megaphone, text: "Announcements", link: "/student/announcements" },
+  { icon: TrendingUp, text: "Progress", link: "/student/progress" },
+];
 
-function getLinksForRole(
-  role: string | null,
-  studentHasCompany: boolean,
-): SidebarLink[] {
+function getLinksForRole(role: string | null): SidebarLink[] {
   switch (role) {
     case "ADMIN":
       return adminLinks;
     case "COORDINATOR":
       return coordinatorLinks;
-    case "STUDENT": {
-      return getStudentLinks(studentHasCompany);
-    }
+    case "STUDENT":
+      return studentLinks;
     default:
       return [];
   }
@@ -116,28 +109,7 @@ export function AppSidebar() {
   const location = useLocation();
   const role = localStorage.getItem("role");
 
-  // Student: itinatanong sa server kung may company na, para laging tama ang menu
-  const [studentHasCompany, setStudentHasCompany] = useState(
-    () => localStorage.getItem("has_company") === "true",
-  );
-  useEffect(() => {
-    if (role !== "STUDENT") return;
-    api
-      .get<{ assigned: boolean }>("/student/company/mine")
-      .then((res) => {
-        setStudentHasCompany(res.data.assigned);
-        try {
-          localStorage.setItem("has_company", String(res.data.assigned));
-        } catch {
-          // hindi kritikal
-        }
-      })
-      .catch(() => {
-        // mananatili ang huling alam
-      });
-  }, [role]);
-
-  const menuItems = getLinksForRole(role, studentHasCompany);
+  const menuItems = getLinksForRole(role);
   const { isMobile, setOpenMobile } = useSidebar();
 
   return (

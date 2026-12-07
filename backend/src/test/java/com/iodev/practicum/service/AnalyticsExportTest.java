@@ -30,8 +30,9 @@ import static org.junit.jupiter.api.Assertions.*;
 @Transactional
 class AnalyticsExportTest {
 
+    // Batch 19: inalis ang sheet na "Applications" (wala nang pag-apply ng student)
     static final List<String> SHEETS = List.of("Summary", "Students", "Requirements", "DTR", "Weekly reports",
-            "Evaluations", "Evaluation criteria", "Companies", "Company history", "Applications");
+            "Evaluations", "Evaluation criteria", "Companies", "Company history");
 
     @PersistenceContext private EntityManager em;
     @Autowired private AnalyticsExportService export;

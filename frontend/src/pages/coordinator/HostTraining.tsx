@@ -20,7 +20,6 @@ import { CountBadge } from "@/components/companies/CountBadge";
 import { CompanyDeploymentsDialog } from "@/components/companies/CompanyDeploymentsDialog";
 import { MovedHint } from "@/components/company-info/MovedHint";
 import { RequestsPanel } from "@/components/companies/RequestsPanel";
-import { ApplicationsTab } from "@/components/students/ApplicationsTab";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { PageHeader } from "@/components/PageHeader";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -35,6 +34,7 @@ import { DepartmentFormDialog } from "@/components/companies/DepartmentFormDialo
 import { StatCard } from "@/components/companies/parts";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { OLD_APPLICANTS_TARGET, oldApplicantsTab } from "@/lib/applicationsRemoved";
 import { Input } from "@/components/ui/input";
 import {
   NativeSelect,
@@ -42,7 +42,7 @@ import {
 } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 
-type Tab = "companies" | "listing" | "requests" | "applicants";
+type Tab = "companies" | "listing" | "requests";
 type StatusFilter = "active" | "archived" | "all";
 
 interface ConfirmTarget {
@@ -56,7 +56,6 @@ const TABS: { value: Tab; label: string }[] = [
   { value: "companies", label: "Companies" },
   { value: "listing", label: "Company & department list" },
   { value: "requests", label: "Company requests" },
-  { value: "applicants", label: "Student applicants" },
 ];
 
 const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
@@ -125,27 +124,32 @@ export default function HostTraining() {
   const navigate = useNavigate();
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    // Batch 19: wala nang Student applicants; ang lumang link ay papunta sa Students (hindi pa naka-place)
+    if (oldApplicantsTab(params.get("tab"))) {
+      navigate(OLD_APPLICANTS_TARGET, { replace: true });
+      return;
+    }
     if (params.get("tab") === "company-info") {
       params.set("tab", "company-info");
       navigate(`/coordinator/students?${params.toString()}`, { replace: true });
     }
   }, [navigate]);
-  const [appCount, setAppCount] = useState(0);
   const [tab, setTab] = useState<Tab>(() => {
     try {
       const t = new URLSearchParams(window.location.search).get("tab");
       if (t === "requests") return "requests";
       // Batch 13: may sariling link na ang Company & department list
       if (t === "listing") return "listing";
-      return t === "applicants" || t === "applications"
-        ? "applicants"
-        : "companies";
+      return "companies";
     } catch {
       return "companies";
     }
   });
   // Batch 13: ang tab ay nasa link (?tab=listing); ang "cl_" na filter ng listahan ay inaalis kapag umalis sa tab
-  const [redirecting] = useState(() => new URLSearchParams(window.location.search).get("tab") === "company-info");
+  const [redirecting] = useState(() => {
+    const t = new URLSearchParams(window.location.search).get("tab");
+    return t === "company-info" || oldApplicantsTab(t);
+  });
   useUrlState(redirecting ? {} : { tab }, { tab: "companies" });
   const [searchParams, setSearchParams] = useSearchParams();
   useEffect(() => {
@@ -465,9 +469,6 @@ export default function HostTraining() {
                 {t.value === "requests" && (
                   <CountBadge count={requestsPending} className="ml-2" />
                 )}
-                {t.value === "applicants" && (
-                  <CountBadge count={appCount} className="ml-2" />
-                )}
               </button>
             ))}
           </nav>
@@ -647,14 +648,6 @@ export default function HostTraining() {
               }}
             />
           )}
-          <div className={tab === "applicants" ? undefined : "hidden"}>
-            <ApplicationsTab
-              semesterId={semesterId}
-              visible={tab === "applicants"}
-              onPendingChange={setAppCount}
-              onChanged={() => void refresh()}
-            />
-          </div>
         </>
       )}
 

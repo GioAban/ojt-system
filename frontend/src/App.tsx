@@ -29,11 +29,11 @@ import AccountSetup from "@/pages/AccountSetup";
 import ConfirmEmail from "@/pages/ConfirmEmail";
 import ForgotPassword from "@/pages/ForgotPassword";
 import ResetPassword from "@/pages/ResetPassword";
-import StudentCompanies from "@/pages/student/Companies";
 import ProfilePage from "@/pages/Profile";
 import WorkPage from "@/pages/student/Work";
 import StudentNotifications from "@/pages/student/Notifications";
 import StudentMyCompany from "@/pages/student/Company";
+import StudentCompanyDirectory from "@/pages/student/CompanyDirectory";
 import CoordinatorAnnouncements from "@/pages/coordinator/Announcements";
 import StudentAnnouncements from "@/pages/student/Announcements";
 import StudentProgress from "@/pages/student/Progress";
@@ -88,16 +88,7 @@ const router = createBrowserRouter(
             </ProtectedRoute>
           }
         />
-        <Route
-          path="/student/companies"
-          element={
-            <ProtectedRoute>
-              <RoleRoute roles={["STUDENT"]}>
-                <StudentCompanies />
-              </RoleRoute>
-            </ProtectedRoute>
-          }
-        />
+        {/* Batch 19: wala nang listahan ng company; ang lumang link ay papunta sa My Company */}
         <Route
           path="/profile"
           element={
@@ -324,6 +315,17 @@ const router = createBrowserRouter(
             <ProtectedRoute>
               <RoleRoute roles={["COORDINATOR"]}>
                 <CoordinatorReportEditor />
+              </RoleRoute>
+            </ProtectedRoute>
+          }
+        />
+        {/* Batch 19: Companies directory (basa lang, walang Apply) */}
+        <Route
+          path="/student/companies"
+          element={
+            <ProtectedRoute>
+              <RoleRoute roles={["STUDENT"]}>
+                <StudentCompanyDirectory />
               </RoleRoute>
             </ProtectedRoute>
           }

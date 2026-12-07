@@ -50,7 +50,7 @@ const STATUS_TONE: Record<string, Tone> = {
   NOT_REGISTERED: "neutral",
   DISABLED: "problem",
   ARCHIVED: "neutral",
-  // Company requests at applications
+  // Company requests (Batch 19: wala nang applications)
   pending: "waiting",
   accepted: "good",
   rejected: "problem",

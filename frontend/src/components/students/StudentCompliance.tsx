@@ -40,7 +40,7 @@ function EvaluationChip({ label, state }: { label: string; state: EvaluationStat
 }
 
 /**
- * Buod ng nagawa ng student (iisa para sa Students drawer, Applicants View, Companies at Company information).
+ * Buod ng nagawa ng student (iisa para sa Students drawer, Companies at Company information).
  * Pareho ang bilang sa Progress page ng student.
  */
 export function StudentCompliance({ studentId }: { studentId: number }) {

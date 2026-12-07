@@ -599,9 +599,9 @@ public class AnalyticsService {
 
         List<Slice> requests = slices("SELECT cr.status, COUNT(*) FROM company_requests cr "
                 + "WHERE cr.coordinator_id = :c AND cr.semester_id IN (:sems) GROUP BY 1 ORDER BY 2 DESC", sc);
-        List<Slice> applications = slices("SELECT a.status, COUNT(*) FROM company_applications a "
-                + "JOIN students s ON s.id = a.student_id LEFT JOIN departments d ON d.id = a.department_id "
-                + "WHERE " + where(sc) + " GROUP BY 1 ORDER BY 2 DESC", sc);
+        // Batch 19: wala nang application; laging walang laman para sa lumang naka-cache na app.
+        // TANGGALIN ang field na ito sa susunod na release.
+        List<Slice> applications = List.of();
 
         return new Activity(perRequirement, heatmap(sc), perMonth, dtrStatus, weekly, toSlices(weeklyOverall, STATUS_LABELS),
                 evaluationStatus, requests, accepting, applications, accountStatus(sc));
