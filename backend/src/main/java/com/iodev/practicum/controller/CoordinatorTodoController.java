@@ -23,7 +23,17 @@ import org.springframework.web.bind.annotation.RestController;
 public class CoordinatorTodoController {
 
     /** notSetUpExpiringSoon: sa mga hindi pa naka-set up, ilan ang mag-e-expire sa loob ng 7 araw */
-    public record Todo(long forChecking, long notSetUp, long notSetUpExpiringSoon, long pendingApplications) {}
+    /**
+     * Batch 22: waitingVerification = tapos na ang setup at naghihintay (Email o ikaw); waitingStale (Email mode lang) =
+     * naipadala ang link mahigit 1 araw na, hindi naipadala, o "This isn't me"; waitingStaleList = hanggang 5 pangalan.
+     */
+    public record Todo(long forChecking, long notSetUp, long notSetUpExpiringSoon, long pendingApplications,
+                       long waitingVerification, long waitingStale,
+                       java.util.List<com.iodev.practicum.service.StudentVerificationService.Stale> waitingStaleList) {
+        public Todo(long forChecking, long notSetUp, long notSetUpExpiringSoon, long pendingApplications) {
+            this(forChecking, notSetUp, notSetUpExpiringSoon, pendingApplications, 0, 0, java.util.List.of());
+        }
+    }
 
     @Autowired private CoordinatorRepository coordinatorRepository;
     @Autowired private JdbcTemplate jdbc;
@@ -53,9 +63,20 @@ public class CoordinatorTodoController {
         java.time.LocalDateTime now = java.time.LocalDateTime.now();
         long notSetUp = 0;
         long expiringSoon = 0;
+        long waiting = 0;
+        boolean emailMode = !c.isManualVerification();
+        java.util.List<Student> stale = new java.util.ArrayList<>();
+        java.time.LocalDateTime staleBefore = now.minus(com.iodev.practicum.service.StudentVerificationService.STALE_AFTER);
         for (Student s : students.findForManagement(cid, semesterId)) {
             if (Boolean.TRUE.equals(s.getIsArchived())) continue;
             String state = s.accountDisplay(now);
+            // Batch 22: hiwalay sa "Not set up yet" (tapos na ang setup nila)
+            if (Student.VERIFY_EMAIL.equals(state) || Student.AWAITING_APPROVAL.equals(state)) {
+                waiting++;
+                if (emailMode && (s.getVerifyLinkProblem() != null || s.getVerifyLinkSentAt() == null
+                        || s.getVerifyLinkSentAt().isBefore(staleBefore))) stale.add(s);
+                continue;
+            }
             if (!Student.IMPORTED.equals(state) && !Student.TEMPORARY.equals(state) && !Student.EXPIRED.equals(state)) continue;
             notSetUp++;
             java.time.LocalDateTime exp = s.getDefaultPasswordExpiresAt();
@@ -63,7 +84,16 @@ public class CoordinatorTodoController {
         }
         // Batch 19: wala nang application; laging 0 para sa lumang naka-cache na app.
         // TANGGALIN ang pendingApplications sa susunod na release.
-        return ResponseEntity.ok(new Todo(requirements + weekly + dtr, notSetUp, expiringSoon, 0));
+        stale.sort(java.util.Comparator.comparing((Student s) -> s.getVerifyLinkSentAt(),
+                java.util.Comparator.nullsFirst(java.util.Comparator.naturalOrder())));
+        java.util.List<com.iodev.practicum.service.StudentVerificationService.Stale> staleList = stale.stream().limit(5)
+                .map(s -> new com.iodev.practicum.service.StudentVerificationService.Stale(s.getId(),
+                        s.getLastname() + ", " + s.getFirstname(),
+                        s.getVerifyLinkSentAt() == null ? null : s.getVerifyLinkSentAt().withNano(0).toString(),
+                        s.getVerifyLinkProblem()))
+                .toList();
+        return ResponseEntity.ok(new Todo(requirements + weekly + dtr, notSetUp, expiringSoon, 0,
+                waiting, stale.size(), staleList));
     }
 
     private long count(String sql, Object... args) {

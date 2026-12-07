@@ -302,12 +302,46 @@ class Batch21EqualityTest {
         }
         assertTrue(Files.exists(BASELINE), "baseline missing: record it on the code before Batch 21");
         JsonNode before = json.readTree(Files.readString(BASELINE, StandardCharsets.UTF_8));
-        JsonNode after = json.readTree(pretty);
+        JsonNode after = withoutBatch22Slices(json.readTree(pretty));
         assertEquals(sorted(before.propertyNames()), sorted(after.propertyNames()), "same outputs captured");
         for (String k : before.propertyNames()) {
             assertEquals(json.writerWithDefaultPrettyPrinter().writeValueAsString(before.get(k)),
                     json.writerWithDefaultPrettyPrinter().writeValueAsString(withoutNewFields(after.get(k), before.get(k))), k);
         }
+    }
+
+    /**
+     * Batch 22: dalawang bagong hiwa ng Account status (Waiting for email / your verification) at tatlong bagong
+     * field ng To do. Sa mundong ito ay 0 sila; inaalis bago ikumpara (ang iba ay dapat kapareho pa rin). Ang Batch22EqualityTest ang sumusuri sa kanila.
+     */
+    JsonNode withoutBatch22Slices(JsonNode n) {
+        if (n.isObject()) {
+            ObjectNode o = json.createObjectNode();
+            for (String name : n.propertyNames()) {
+                JsonNode v = n.get(name);
+                // Batch 22: bagong field ng To do (0 / walang laman sa mundong ito)
+                if ((name.equals("waitingVerification") || name.equals("waitingStale")) && v.asLong() == 0) continue;
+                if (name.equals("waitingStaleList") && v.isArray() && v.isEmpty()) continue;
+                if (name.equals("accountStatus") && v.isArray()) {
+                    ArrayNode a = json.createArrayNode();
+                    for (JsonNode s : v) {
+                        String key = s.path("key").asString();
+                        if ((key.equals("VERIFY_EMAIL") || key.equals("AWAITING_APPROVAL")) && s.path("value").asDouble() == 0) continue;
+                        a.add(s);
+                    }
+                    o.set(name, a);
+                } else {
+                    o.set(name, withoutBatch22Slices(v));
+                }
+            }
+            return o;
+        }
+        if (n.isArray()) {
+            ArrayNode a = json.createArrayNode();
+            for (JsonNode x : n) a.add(withoutBatch22Slices(x));
+            return a;
+        }
+        return n;
     }
 
     /** Mga bagong field ng Batch 21 lang ang puwedeng madagdag; ang iba ay dapat kapareho ng dati */

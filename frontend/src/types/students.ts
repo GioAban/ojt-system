@@ -42,13 +42,29 @@ export interface StudentRow {
   requirementsTotal?: number | null;
   moaState?: "none" | "valid" | "expiring" | "expired" | null;
   moaDaysLeft?: number | null;
+  /** Batch 22: pag-verify pagkatapos ng setup; null kapag hindi kailanman tinanong */
+  verification?: Verification | null;
 }
 
 /**
  * Batch 14 + 16: REGISTERED, NOT_REGISTERED, IMPORTED (first login
  * pending), TEMPORARY (temporary password), EXPIRED (temporary password expired), DISABLED.
  */
-export type AccountState = "REGISTERED" | "NOT_REGISTERED" | "IMPORTED" | "TEMPORARY" | "EXPIRED" | "DISABLED";
+export type AccountState = "REGISTERED" | "NOT_REGISTERED" | "IMPORTED" | "TEMPORARY" | "EXPIRED" | "DISABLED"
+  /** Batch 22: tapos na ang setup; naghihintay ng link (email) o ng coordinator */
+  | "VERIFY_EMAIL" | "AWAITING_APPROVAL";
+
+/** Batch 22 */
+export type VerificationStatus = "WAITING_EMAIL" | "WAITING_YOU" | "VERIFIED";
+
+export interface Verification {
+  status: VerificationStatus | null;
+  verifiedAt: string | null;
+  /** "Email", "You", o pangalan ng ibang coordinator */
+  verifiedBy: string | null;
+  linkSentAt: string | null;
+  linkProblem: "NOT_SENT" | "NOT_ME" | null;
+}
 
 /** Batch 16: sagot ng Reset password / Give login: ang tuntunin, hindi ang password */
 export interface AccountResult {

@@ -40,6 +40,26 @@ public class MailService {
 
     @Autowired private MailTemplates templates;
 
+    /** Batch 22: MAIL_SES_SANDBOX (true/false/blangko) */
+    @Value("${app.mail.ses-sandbox:}") private String sesSandbox;
+
+    /** Batch 22: kalagayan ng padala: YES = limitado, NO = maayos, UNKNOWN = hindi masabi (walang tinatanong na AWS API) */
+    public enum Delivery { YES, NO, UNKNOWN }
+
+    /** Limitado ba ang padala? Ang "log" na provider ay laging limitado (console lang). */
+    public Delivery limited() {
+        String v = sesSandbox == null ? "" : sesSandbox.trim().toLowerCase(Locale.ROOT);
+        if (provider instanceof LogMailProvider) return Delivery.YES;
+        if (v.equals("true")) return Delivery.YES;
+        if (v.equals("false")) return Delivery.NO;
+        return Delivery.UNKNOWN;
+    }
+
+    /** May totoong provider (hindi "log") */
+    public boolean configured() {
+        return !(provider instanceof LogMailProvider);
+    }
+
     private MailProvider provider;
     private String fromHeader;
     private ThreadPoolExecutor executor;

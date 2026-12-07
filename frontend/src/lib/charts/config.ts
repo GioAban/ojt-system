@@ -47,6 +47,9 @@ const STATUS_TONE: Record<string, Tone> = {
   IMPORTED: "waiting",
   TEMPORARY: "waiting",
   EXPIRED: "problem",
+  // Batch 22: tapos na ang setup, naghihintay ng verification
+  VERIFY_EMAIL: "waiting",
+  AWAITING_APPROVAL: "waiting",
   NOT_REGISTERED: "neutral",
   DISABLED: "problem",
   ARCHIVED: "neutral",

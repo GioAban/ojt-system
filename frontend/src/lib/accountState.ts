@@ -8,6 +8,8 @@ export const ACCOUNT_STATE_LABEL: Record<AccountState, string> = {
   TEMPORARY: "Temporary password",
   EXPIRED: "Password expired",
   DISABLED: "Disabled",
+  VERIFY_EMAIL: "Waiting for email verification",
+  AWAITING_APPROVAL: "Waiting for your verification",
 };
 
 export const ACCOUNT_STATE_HELP: Record<AccountState, string> = {
@@ -17,7 +19,14 @@ export const ACCOUNT_STATE_HELP: Record<AccountState, string> = {
   TEMPORARY: "Their password was reset. They sign in with the temporary password and choose a new one.",
   EXPIRED: "The temporary password expired (30 days). Reset the password to give them a new one.",
   DISABLED: "Can't sign in until you enable the account. Nothing is deleted.",
+  VERIFY_EMAIL: "Finished setting up. They open their account with the link we emailed. You can also verify them yourself.",
+  AWAITING_APPROVAL: "Finished setting up. They can sign in once you verify them.",
 };
+
+/** Batch 22: tapos na ang setup at naghihintay ng verification (hiwalay sa "Not set up yet") */
+export function waitingVerification(state: AccountState) {
+  return state === "VERIFY_EMAIL" || state === "AWAITING_APPROVAL";
+}
 
 /** Batch 16: "Not set up yet" = may pansamantalang password pa (kasama ang expired) */
 export function notSetUp(state: AccountState) {

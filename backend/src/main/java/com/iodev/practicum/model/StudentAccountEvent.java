@@ -29,6 +29,15 @@ public class StudentAccountEvent {
     /** Binago ng student ang sariling Course code; detail = "luma → bago" lang */
     public static final String COURSE_CODE_CHANGED = "COURSE_CODE_CHANGED";
     public static final String RECORD_FROM_REGISTRATION = "RECORD_FROM_REGISTRATION";
+    // Batch 22: pag-verify pagkatapos ng setup
+    public static final String VERIFY_LINK_SENT = "VERIFY_LINK_SENT";
+    public static final String VERIFY_RESENT = "VERIFY_RESENT";
+    public static final String VERIFY_LINK_FAILED = "VERIFY_LINK_FAILED";
+    public static final String EMAIL_VERIFIED = "EMAIL_VERIFIED";
+    public static final String VERIFIED_MANUALLY = "VERIFIED_MANUALLY";
+    public static final String VERIFY_EMAIL_CHANGED = "VERIFY_EMAIL_CHANGED";
+    public static final String VERIFY_NOT_ME = "VERIFY_NOT_ME";
+    public static final String VERIFY_MODE_SWITCHED = "VERIFY_MODE_SWITCHED";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

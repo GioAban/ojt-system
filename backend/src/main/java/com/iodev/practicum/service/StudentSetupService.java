@@ -39,11 +39,13 @@ public class StudentSetupService {
     private final AccountEvents events;
     private final CoordinatorNotifier notifier;
     private final RateLimiter limiter;
+    private final StudentVerificationService verification;
 
     public StudentSetupService(JwtUtil jwt, StudentRepository students, PasswordEncoder encoder,
                                StudentProfileService profiles, AccountEmailService accountEmails,
                                PrivacySettings privacy, AccountEvents events, CoordinatorNotifier notifier,
-                               RateLimiter limiter) {
+                               RateLimiter limiter, StudentVerificationService verification) {
+        this.verification = verification;
         this.jwt = jwt;
         this.students = students;
         this.encoder = encoder;
@@ -59,9 +61,10 @@ public class StudentSetupService {
     public record Needs(boolean email, boolean contact, boolean privacy) {}
 
     /** contacts: Batch 16, ang mga numerong nasa listahan na (hal. mula sa import), pang-umpisang laman */
+    /** verifyAfter: Batch 22, EMAIL o MANUAL kapag may verification pagkatapos ng setup; null kapag wala */
     public record Info(String firstName, String lastName, String studentNumber, String kind, String email,
                        String contact, Needs needs, String privacyVersion, String coordinatorName,
-                       List<String> contacts) {}
+                       List<String> contacts, String verifyAfter) {}
 
     /** contacts: Batch 16, hanggang 3 numero (opsyonal); kapag null, ang contact lang */
     public record Submit(String newPassword, String confirmPassword, String email, String contact,
@@ -72,14 +75,19 @@ public class StudentSetupService {
         }
     }
 
-    /** Ang nagawang session (kapareho ng sagot ng login) */
-    public record Done(String token, String email, String fullname) {}
+    /** Ang nagawang session (kapareho ng sagot ng login); Batch 22: o, kapag na-import, ang paghihintay (walang session) */
+    public record Done(String token, String email, String fullname, StudentVerificationService.Waiting waiting) {
+        public Done(String token, String email, String fullname) {
+            this(token, email, fullname, null);
+        }
+    }
 
     /** Ang student ng setup token; 401 kapag mali, expired, luma (bago ang huling reset), o tapos na ang setup */
     @Transactional(readOnly = true)
     public Student resolve(String token) {
         JwtUtil.SetupClaims c = token == null ? null : jwt.parseSetupToken(token);
-        if (c == null) throw new ActionException(401, SESSION_ENDED);
+        // Batch 22: ang waiting token ay hindi pambukas ng setup
+        if (c == null || !JwtUtil.PURPOSE_SETUP.equals(c.purpose())) throw new ActionException(401, SESSION_ENDED);
         Student s = students.findById(c.studentId()).orElse(null);
         if (s == null || Boolean.TRUE.equals(s.getIsArchived()) || s.isDisabled() || !s.hasTemporaryPassword()
                 || s.temporaryPasswordExpired(LocalDateTime.now())) {
@@ -106,7 +114,9 @@ public class StudentSetupService {
         return new Info(s.getFirstname(), s.getLastname(), s.getStudentNumber(),
                 Student.IMPORTED.equals(s.effectiveAccountState()) ? "IMPORTED" : "TEMPORARY",
                 s.getEmail(), s.getContact(), needs(s), privacy.getNoticeVersion(), coordinatorName,
-                ContactNumbers.of(s));
+                ContactNumbers.of(s),
+                Student.IMPORTED.equals(s.effectiveAccountState()) && Boolean.TRUE.equals(s.getVerifyAfterSetup())
+                        ? StudentVerificationService.modeOf(s.getCoordinator()) : null);
     }
 
     @Transactional
@@ -181,22 +191,30 @@ public class StudentSetupService {
         // Batch 16 (Q5): wala nang sapilitang "Complete your profile"; ang Home Alert ang nagpapaalala
         s.setProfileRequired(false);
         boolean wasImported = Student.IMPORTED.equals(s.effectiveAccountState());
+        // Batch 22: ang na-import lang (verify_after_setup) ang naghihintay ng verification pagkatapos nito
+        boolean verify = wasImported && Boolean.TRUE.equals(s.getVerifyAfterSetup());
         s.setAccountState(Student.REGISTERED);
         if (s.getRegisteredAt() == null) s.setRegisteredAt(now);
         s.setSetupCompletedAt(now);
         students.save(s);
 
         boolean differs = wasImported && listEmail != null && !listEmail.isBlank() && emailChanged;
+        String waitNote = !verify ? "" : StudentVerificationService.modeOf(s.getCoordinator()).equals(
+                com.iodev.practicum.model.Coordinator.VERIFY_MANUAL) ? " · waiting for your verification" : " · waiting for email verification";
         events.byStudent(s, StudentAccountEvent.SETUP_COMPLETED,
-                "Email " + MailService.mask(email) + (differs ? " (different from the list)" : ""), ip);
+                "Email " + MailService.mask(email) + (differs ? " (different from the list)" : "") + waitNote, ip);
         if (s.getCoordinator() != null) {
             String name = s.getLastname() + ", " + s.getFirstname();
             notifier.quietToCoordinator(s.getCoordinator().getId(), "account",
-                    (differs ? "Check this account: " : "Finished first sign-in: ") + name,
+                    (differs ? "Check this account: " : "Finished first sign-in: ") + name + waitNote,
                     s.getStudentNumber() + " set up their account with " + MailService.mask(email) + "."
                             + (differs ? " This email is different from your class list ("
                             + MailService.mask(listEmail) + "). If that's wrong, reset their password." : ""),
                     "/coordinator/students?student=" + s.getId());
+        }
+        if (verify) {
+            // Walang session: naghihintay ng link (Email) o ng coordinator (Manual)
+            return new Done(null, null, null, verification.afterSetup(s, ip));
         }
         return new Done(jwt.generateToken(email), email, s.getFirstname() + " " + s.getLastname());
     }

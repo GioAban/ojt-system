@@ -266,6 +266,7 @@ class AnalyticsServiceTest {
                 .setParameter("c", a.getId()).setParameter("s", sem.getId()).getSingleResult();
         assertEquals((double) all, act.accountStatus().stream().mapToDouble(x -> x.value()).sum());
         assertEquals(List.of("Not registered", "Imported, first login pending", "Temporary password", "Password expired",
+                "Waiting for email verification", "Waiting for your verification",
                 "Registered", "Disabled", "Archived"), act.accountStatus().stream().map(x -> x.label()).toList());
     }
 

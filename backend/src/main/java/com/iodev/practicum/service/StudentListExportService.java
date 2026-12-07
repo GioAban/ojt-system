@@ -54,6 +54,15 @@ public class StudentListExportService {
         COLUMNS.put("setupCompletedAt", new Column("Account set up on", 18, false, (i, r) -> dayOf(r.setupCompletedAt())));
         COLUMNS.put("passwordExpiresAt", new Column("Temporary password expires", 18, false,
                 (i, r) -> dayOf(r.passwordExpiresAt())));
+        // Batch 22: pag-verify pagkatapos ng setup (kapareho ng lib/verification.ts)
+        COLUMNS.put("verificationStatus", new Column("Verification status", 22, false,
+                (i, r) -> r.verification() == null ? null : verificationLabel(r.verification().status())));
+        COLUMNS.put("verifiedAt", new Column("Verified on", 18, false,
+                (i, r) -> r.verification() == null ? null : dayOf(r.verification().verifiedAt())));
+        COLUMNS.put("verifiedBy", new Column("Verified by", 20, false,
+                (i, r) -> r.verification() == null ? null : r.verification().verifiedBy()));
+        COLUMNS.put("verifyLinkSentAt", new Column("Link sent on", 18, false,
+                (i, r) -> r.verification() == null ? null : dayOf(r.verification().linkSentAt())));
         COLUMNS.put("startDate", new Column("Training start", 18, false, (i, r) -> TrainingDatesService.parseStored(r.startDate())));
         COLUMNS.put("endDate", new Column("Training end", 18, false, (i, r) -> TrainingDatesService.parseStored(r.endDate())));
         COLUMNS.put("deployedAt", new Column("Deployed on", 18, false, (i, r) -> TrainingDatesService.parseStored(r.deployedAt())));
@@ -136,7 +145,20 @@ public class StudentListExportService {
             case "TEMPORARY" -> "Temporary password";
             case "EXPIRED" -> "Password expired";
             case "DISABLED" -> "Disabled";
+            case "VERIFY_EMAIL" -> "Waiting for email verification";
+            case "AWAITING_APPROVAL" -> "Waiting for your verification";
             default -> state;
+        };
+    }
+
+    /** Batch 22: kapareho ng VERIFICATION_LABEL sa lib/verification.ts */
+    static String verificationLabel(String status) {
+        if (status == null) return null;
+        return switch (status) {
+            case "WAITING_EMAIL" -> "Waiting: email";
+            case "WAITING_YOU" -> "Waiting: you";
+            case "VERIFIED" -> "Verified";
+            default -> status;
         };
     }
 

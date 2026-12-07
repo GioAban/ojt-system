@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Archive, ArchiveRestore, Ban, History, KeyRound, UserRoundPlus, UserRoundCheck } from "lucide-react";
+import { Archive, ArchiveRestore, Ban, BadgeCheck, History, KeyRound, Mail, MailPlus, TriangleAlert, UserRoundPlus, UserRoundCheck } from "lucide-react";
 import api from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { notify } from "@/lib/notify";
@@ -11,6 +11,9 @@ import { CredentialsCard } from "@/components/students/CredentialsCard";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { FormField } from "@/components/forms/FormField";
+import { maskEmail, verifyConfirmText } from "@/lib/verification";
 
 const BASE = "/coordinator/student-management";
 
@@ -28,6 +31,15 @@ const EVENT_LABEL: Record<string, string> = {
   COURSE_CODE_CHANGED: "Changed their course code",
   EMAIL_CONFIRMED: "Confirmed their email",
   RECORD_FROM_REGISTRATION: "Created from a registration",
+  // Batch 22
+  VERIFY_LINK_SENT: "Verification link sent",
+  VERIFY_RESENT: "Verification link sent again",
+  VERIFY_LINK_FAILED: "Email couldn't be sent",
+  EMAIL_VERIFIED: "Verified by email",
+  VERIFIED_MANUALLY: "Verified by coordinator",
+  VERIFY_EMAIL_CHANGED: "Email changed while waiting",
+  VERIFY_NOT_ME: "Someone said the email isn't theirs",
+  VERIFY_MODE_SWITCHED: "Verification setting changed",
 };
 
 /** Mga inisyal para sa paliwanag ("Student ID + J + D"), hindi ang password */
@@ -36,7 +48,7 @@ function initials(s: StudentRow) {
   return `Student ID + ${first(s.firstname)} + ${first(s.lastname)}`;
 }
 
-type Confirm = null | "reset" | "give" | "disable" | "archive" | "unarchive";
+type Confirm = null | "reset" | "give" | "disable" | "archive" | "unarchive" | "verify" | "resend" | "email";
 
 /**
  * Batch 16: ang Account section ng drawer (phone at desktop): badge, kalagayan, mga gawa (Reset password o Give
@@ -55,6 +67,12 @@ export function AccountPanel({ student, onRowChange }: { student: StudentRow; on
   const name = `${student.firstname} ${student.lastname}`.trim();
   const left = daysLeft(student.passwordExpiresAt);
   const noLogin = state === "NOT_REGISTERED";
+  // Batch 22: tapos na ang setup, naghihintay ng verification
+  const waiting = state === "VERIFY_EMAIL" || state === "AWAITING_APPROVAL";
+  const v = student.verification ?? null;
+  const [newEmail, setNewEmail] = useState("");
+  const [sendLink, setSendLink] = useState(true);
+  const [emailError, setEmailError] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -64,10 +82,33 @@ export function AccountPanel({ student, onRowChange }: { student: StudentRow; on
     return () => { cancelled = true; };
   }, [student.id, version]);
 
+  async function refreshRow() {
+    const row = await api.get<{ student: StudentRow }>(`${BASE}/${student.id}`);
+    onRowChange(row.data.student);
+  }
+
   async function run(action: Exclude<Confirm, null>) {
+    if (action === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail.trim())) {
+      setEmailError("Email doesn't look right (example: juan@gmail.com).");
+      return;
+    }
     setSaving(true);
     try {
-      if (action === "reset" || action === "give") {
+      if (action === "verify") {
+        await api.post(`${BASE}/${student.id}/verify`);
+        await refreshRow();
+        notify.success(`${name} is verified and can sign in.`);
+      } else if (action === "resend") {
+        await api.post(`${BASE}/${student.id}/verify-link`);
+        await refreshRow();
+        notify.success(`A new link was sent to ${maskEmail(student.email)}.`);
+      } else if (action === "email") {
+        const res = await api.patch<{ email: string; linkSent: boolean }>(`${BASE}/${student.id}/verify-email`,
+          { email: newEmail.trim(), sendLink: state === "VERIFY_EMAIL" && sendLink });
+        await refreshRow();
+        notify.success(res.data.linkSent ? `Email changed. A new link was sent to ${res.data.email}.` : "Email changed.");
+        setNewEmail("");
+      } else if (action === "reset" || action === "give") {
         const res = await api.post<AccountResult>(`${BASE}/${student.id}/${action === "reset" ? "reset-password" : "create-account"}`, {});
         setResult(res.data);
         const row = await api.get<{ student: StudentRow }>(`${BASE}/${student.id}`);
@@ -86,7 +127,9 @@ export function AccountPanel({ student, onRowChange }: { student: StudentRow; on
       setReason("");
       setVersion((v) => v + 1);
     } catch (err) {
-      notify.error(getErrorMessage(err, "Couldn't save. Please try again."));
+      const text = getErrorMessage(err, "Couldn't save. Please try again.");
+      if (action === "email") setEmailError(text);
+      else notify.error(text);
     } finally {
       setSaving(false);
     }
@@ -111,7 +154,10 @@ export function AccountPanel({ student, onRowChange }: { student: StudentRow; on
       : state === "REGISTERED" ? (student.setupCompletedAt ? `Set up on ${formatDateTime(student.setupCompletedAt)}.` : "Can sign in.")
         : state === "IMPORTED" || state === "TEMPORARY" ? `Temporary password${left !== null ? ` · ${left} ${left === 1 ? "day" : "days"} left` : ""}.`
           : state === "EXPIRED" ? "The temporary password expired. Reset the password to give a new one."
-            : "No login yet.";
+            : state === "VERIFY_EMAIL" ? `Set up${student.setupCompletedAt ? ` on ${formatDateTime(student.setupCompletedAt)}` : ""}. Waiting for them to open the link in their email.`
+              : state === "AWAITING_APPROVAL" ? `Set up${student.setupCompletedAt ? ` on ${formatDateTime(student.setupCompletedAt)}` : ""}. Waiting for you to verify them.`
+                : "No login yet.";
+  const verifyText = verifyConfirmText([`${student.lastname}, ${student.firstname}`], 0);
 
   const dialogs: Record<Exclude<Confirm, null>, { title: string; description: string; label: string }> = {
     reset: {
@@ -139,6 +185,17 @@ export function AccountPanel({ student, onRowChange }: { student: StudentRow; on
       description: "They show in your lists again and can sign in if they have a login.",
       label: "Restore",
     },
+    verify: { title: verifyText.title, description: verifyText.body, label: "Verify" },
+    resend: {
+      title: `Send a new link to ${name}?`,
+      description: `We'll email a new verification link to ${maskEmail(student.email)}. The old link stops working. Up to 5 per email per day.`,
+      label: "Send link",
+    },
+    email: {
+      title: `Change ${name}'s email?`,
+      description: "Use this when the student typed the wrong email. The old link stops working, and the new email isn't confirmed until they open a link.",
+      label: "Change email",
+    },
   };
 
   return (
@@ -150,6 +207,43 @@ export function AccountPanel({ student, onRowChange }: { student: StudentRow; on
       <p className="mb-3 text-xs text-muted-foreground">{status}</p>
       {result && (
         <div className="mb-3"><CredentialsCard result={result} onDone={() => setResult(null)} /></div>
+      )}
+      {/* Batch 22: ang pag-verify pagkatapos ng setup */}
+      {waiting && !student.archived && (
+        <div className="mb-3 flex flex-col gap-2 rounded-lg border p-3">
+          {state === "VERIFY_EMAIL" && (
+            <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+              <Mail className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+              {v?.linkSentAt ? `Link sent to ${maskEmail(student.email)} on ${formatDateTime(v.linkSentAt)}.` : `No link sent yet to ${maskEmail(student.email)}.`}
+            </p>
+          )}
+          {v?.linkProblem && (
+            <p className="flex items-start gap-1.5 text-xs font-medium text-destructive">
+              <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+              {v.linkProblem === "NOT_SENT" ? "The email couldn't be sent." : "Someone said this email isn't theirs. Check it or verify them yourself."}
+            </p>
+          )}
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            <Button type="button" size="sm" disabled={saving} onClick={() => setConfirm("verify")}>
+              <BadgeCheck className="h-4 w-4" /> Verify now
+            </Button>
+            {state === "VERIFY_EMAIL" && (
+              <Button type="button" size="sm" variant="outline" disabled={saving} onClick={() => setConfirm("resend")}>
+                <MailPlus className="h-4 w-4" /> Resend link
+              </Button>
+            )}
+            <Button type="button" size="sm" variant="outline" disabled={saving}
+              onClick={() => { setEmailError(""); setNewEmail(""); setSendLink(true); setConfirm("email"); }}>
+              <Mail className="h-4 w-4" /> Change email
+            </Button>
+          </div>
+        </div>
+      )}
+      {v?.status === "VERIFIED" && v.verifiedAt && (
+        <p className="mb-3 flex items-center gap-1.5 text-xs text-muted-foreground">
+          <BadgeCheck className="h-3.5 w-3.5 text-emerald-600" aria-hidden />
+          Verified on {formatDateTime(v.verifiedAt)}{v.verifiedBy ? ` · ${v.verifiedBy === "Email" ? "by email" : v.verifiedBy === "You" ? "by you" : `by ${v.verifiedBy}`}` : ""}
+        </p>
       )}
       <div className="flex flex-wrap gap-2">
         {!student.archived && (noLogin ? (
@@ -210,6 +304,21 @@ export function AccountPanel({ student, onRowChange }: { student: StudentRow; on
           onConfirm={() => void run(confirm)}
           onCancel={() => { setConfirm(null); setReason(""); }}
         >
+          {confirm === "email" && (
+            <div className="flex flex-col gap-2">
+              <FormField id="verify-new-email" label="New email" required error={emailError}>
+                <Input id="verify-new-email" type="email" inputMode="email" maxLength={255} value={newEmail} autoFocus
+                  onChange={(e) => { setNewEmail(e.target.value); setEmailError(""); }} aria-invalid={emailError ? true : undefined} />
+              </FormField>
+              {state === "VERIFY_EMAIL" && (
+                <label className="flex items-start gap-2 text-sm">
+                  <input type="checkbox" className="mt-0.5 h-4 w-4 accent-primary" checked={sendLink}
+                    onChange={(e) => setSendLink(e.target.checked)} />
+                  <span>Send a new link to this email</span>
+                </label>
+              )}
+            </div>
+          )}
           {confirm === "disable" && (
             <label className="flex flex-col gap-1 text-sm">
               <span className="font-medium">Reason <span className="font-normal text-muted-foreground">(optional, shown to the student)</span></span>

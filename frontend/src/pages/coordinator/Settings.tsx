@@ -8,6 +8,7 @@ import { downloadFile } from "@/lib/download";
 import { useConnection } from "@/offline/connection";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { RequiredHoursCard } from "@/components/settings/RequiredHoursCard";
+import { VerificationCard } from "@/components/settings/VerificationCard";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -148,6 +149,8 @@ export default function CoordinatorSettingsPage() {
           </ul>
         )}
       </section>
+
+      <VerificationCard />
 
       <RequiredHoursCard />
 

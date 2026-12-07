@@ -35,6 +35,7 @@ public class StudentSetupController {
                                       HttpServletRequest http) {
         try {
             StudentSetupService.Done d = setup.complete(bearer(http), body, http.getRemoteAddr());
+            if (d.waiting() != null) return ResponseEntity.ok(d.waiting());
             return ResponseEntity.ok(new AuthResponse(d.token(), d.email(), d.fullname(), "STUDENT", null));
         } catch (StudentSetupService.FieldErrorsException e) {
             return e.errors().toResponse();

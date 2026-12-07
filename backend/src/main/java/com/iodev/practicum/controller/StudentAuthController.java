@@ -63,6 +63,9 @@ public class StudentAuthController {
     @Autowired(required = false)
     private AccountEvents accountEvents;
 
+    @Autowired
+    private com.iodev.practicum.service.StudentVerificationService verification;
+
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody LoginRequest request, HttpServletRequest http) {
         String password = request.getPassword() == null ? "" : request.getPassword();
@@ -89,8 +92,9 @@ public class StudentAuthController {
         }
 
         // Batch 16: ang default password na nagamit na sa setup (baka ibang tao ang nag-setup)
+        // Batch 22: pati ang naghihintay ng verification (tapos na rin ang setup nila)
         for (Student s : candidates) {
-            if (s.isRegistered() && !s.hasTemporaryPassword() && s.getSetupCompletedAt() != null
+            if ((s.isRegistered() || s.isWaitingVerification()) && !s.hasTemporaryPassword() && s.getSetupCompletedAt() != null
                     && DefaultPassword.isDefaultOf(s, password)) {
                 return ResponseEntity.status(403).body(ALREADY_USED);
             }
@@ -135,6 +139,10 @@ public class StudentAuthController {
         }
         if (s.getEmail() == null || s.getEmail().isBlank()) {
             return ResponseEntity.status(401).body(INVALID);
+        }
+        // Batch 22: tapos na ang setup pero hindi pa verified: ang screen ng paghihintay lang (walang session)
+        if (s.isWaitingVerification()) {
+            return ResponseEntity.ok(verification.atSignIn(s.getId()));
         }
 
         String token = jwtUtil.generateToken(s.getEmail());

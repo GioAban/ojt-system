@@ -64,6 +64,19 @@ public class MailTemplates {
                 "This link expires in 24 hours and works once. If you didn't ask for this, you can ignore this email.");
     }
 
+    /** Batch 22: pagkatapos ng setup ng na-import na student (ito ang verification email ng address) */
+    public static MailContent verifyAccount(String college, String firstName, String url) {
+        String c = college(college);
+        return new MailContent(c, "Verify your OJT account", "Verify your account",
+                List.of(greeting(firstName),
+                        "You finished setting up your OJT System account for " + c + ". "
+                                + "Open this link to verify your email and open your account."),
+                "Verify my account", url,
+                "The link works once and for 48 hours. If it expired, sign in and press \"Send a new link\", "
+                        + "or ask your coordinator. Didn't set up an account? Open the link and choose "
+                        + "\"This isn't me\", or ignore this email. Nothing happens unless the link is used.");
+    }
+
     /** Sa LUMANG address (na-verify na), pagkatapos mapalitan */
     public static MailContent emailChanged(String college, String firstName, String newEmailMasked, String whoToContact) {
         String c = college(college);

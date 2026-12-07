@@ -41,6 +41,7 @@ public class StudentBulkController {
     @Autowired private StudentProfileService profiles;
     @Autowired private AccountEvents events;
     @Autowired private RateLimiter limiter;
+    @Autowired private com.iodev.practicum.service.StudentVerificationService verification;
     @Autowired private PlatformTransactionManager transactionManager;
 
     private interface Action {
@@ -88,6 +89,24 @@ public class StudentBulkController {
                 return "ACTIVE";
             };
             case "fields" -> fields(r);
+            // Batch 22: ang hindi naghihintay ay nilalaktawan ("Already verified." atbp.), hindi mali
+            case "verify" -> (co, id, b) -> {
+                try {
+                    return verification.verify(co, id, b).state();
+                } catch (ActionException e) {
+                    if (e.getStatus() == 409) throw new Skip(e.getMessage());
+                    throw e;
+                }
+            };
+            case "resend-link" -> (co, id, b) -> {
+                try {
+                    verification.resendByCoordinator(co, id, b);
+                    return "LINK_SENT";
+                } catch (ActionException e) {
+                    if (e.getStatus() == 409 || e.getStatus() == 429) throw new Skip(e.getMessage());
+                    throw e;
+                }
+            };
             default -> null;
         };
         if (a == null) return ResponseEntity.notFound().build();

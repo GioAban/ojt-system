@@ -10,6 +10,8 @@ import { startSession, type AuthData } from "@/lib/authSession";
 import { markPasswordOk, markProfileOk } from "@/lib/studentSession";
 import { markPrivacyOk } from "@/lib/privacy";
 import { clearSetupSession, loadSetupSession } from "@/lib/setupSession";
+import { isWaitingResponse, type WaitingResponse } from "@/lib/verification";
+import { saveWaitingSession } from "@/lib/waitingSession";
 import { clearSetupDraft, loadSetupDraft, saveSetupDraft, SETUP_DRAFT_MINUTES } from "@/lib/setupDraft";
 import { passwordStrength } from "@/lib/passwordStrength";
 import { useConnection } from "@/offline/connection";
@@ -34,6 +36,8 @@ interface SetupInfo {
   contacts?: string[];
   privacyVersion: string;
   coordinatorName: string | null;
+  /** Batch 22: EMAIL o MANUAL kapag may verification pagkatapos ng setup */
+  verifyAfter?: "EMAIL" | "MANUAL" | null;
 }
 
 interface Form {
@@ -170,7 +174,7 @@ export default function AccountSetup() {
     }
     setSaving(true);
     try {
-      const res = await setupApi.post<AuthData>("/auth/student/setup", {
+      const res = await setupApi.post<AuthData | WaitingResponse>("/auth/student/setup", {
         newPassword: form.newPassword,
         confirmPassword: form.confirmPassword,
         email: info.needs.email ? form.email.trim() : null,
@@ -180,6 +184,13 @@ export default function AccountSetup() {
       }, auth);
       clearSetupDraft(info.studentNumber);
       clearSetupSession();
+      // Batch 22: na-import: walang session pa; naghihintay ng link (Email) o ng coordinator (Manual)
+      if (isWaitingResponse(res.data)) {
+        const d = res.data;
+        saveWaitingSession({ token: d.waitingToken, mode: d.mode, email: d.email, firstName: d.firstName ?? "", linkSent: d.linkSent === true });
+        navigate("/waiting", { replace: true });
+        return;
+      }
       startSession(res.data, session?.shared ?? false);
       markPasswordOk();
       markPrivacyOk();
@@ -311,7 +322,11 @@ export default function AccountSetup() {
             <h2 id="setup-step-contact" className="text-sm font-semibold">{contactStep}. How we reach you</h2>
             {info.needs.email && (
               <FormField id="setup-email" label="Email" required error={errors.email}
-                hint="You can also sign in with it. Your coordinator sees it.">
+                hint={info.verifyAfter === "EMAIL"
+                  ? "We'll send a link to this email. Your account opens when you click it. You can also sign in with it."
+                  : info.verifyAfter === "MANUAL"
+                    ? "You can also sign in with it. Your coordinator verifies your account after this step."
+                    : "You can also sign in with it. Your coordinator sees it."}>
                 <Input id="setup-email" type="email" inputMode="email" autoComplete="email" maxLength={255}
                   value={form.email} onChange={(e) => set("email", e.target.value)} {...describe("email")} />
               </FormField>

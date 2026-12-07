@@ -29,6 +29,7 @@ public class StudentProfileService {
 
     @Autowired private StudentManagementRepository repository;
     @Autowired private AccountEmailService accountEmails;
+    @Autowired private EmailTokenService emailTokens;
 
     // ---------------------------------------------------------------------
     // Mga validator (ibinabalik ang nilinis na halaga o naghahagis ng ActionException 400)
@@ -267,6 +268,14 @@ public class StudentProfileService {
                 set = v -> {
                     s.setEmail(v);
                     s.setEmailVerifiedAt(null);
+                    // Batch 22: ang link na naipadala sa lumang email ay hindi na gagana
+                    if (s.isWaitingVerification()) {
+                        emailTokens.closeAll(com.iodev.practicum.model.EmailToken.STUDENT, s.getId(),
+                                com.iodev.practicum.model.EmailToken.VERIFY_SETUP);
+                        s.bumpVerifyEpoch();
+                        s.setVerifyLinkProblem(null);
+                        s.setVerifyLinkProblemAt(null);
+                    }
                 };
             }
             case "birthday" -> { next = sensitive(s, raw, validBirthday(raw)); set = s::setBirthday; }

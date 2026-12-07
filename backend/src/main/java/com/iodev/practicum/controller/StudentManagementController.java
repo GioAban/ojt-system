@@ -212,6 +212,8 @@ public class StudentManagementController {
                 s.setPassword(passwordEncoder.encode(DefaultPassword.of(s)));
                 s.setMustChangePassword(true);
                 s.setAccountState(Student.IMPORTED);
+                // Batch 22: ginawa ng coordinator mismo, kaya walang verification pagkatapos ng setup
+                s.setVerifyAfterSetup(false);
                 s.setDefaultPasswordExpiresAt(expires);
             }
             repository.save(s);
@@ -426,6 +428,9 @@ public class StudentManagementController {
         // Batch 16: walang pansamantalang password na naiiwan
         s.setDefaultPasswordExpiresAt(null);
         s.setEmailVerifiedAt(null);
+        // Batch 22: walang naiiwang verify link o waiting token
+        s.setVerifyAfterSetup(false);
+        accounts.closeVerification(s);
         repository.save(s);
         accountEvents.byCoordinator(s, StudentAccountEvent.EDITED, coordinator, "Account reset to Not registered", null);
         return ResponseEntity.ok(toRow(s));
@@ -604,7 +609,30 @@ public class StudentManagementController {
                 d == null ? null : com.iodev.practicum.service.DeployDates.display(s),
                 required, com.iodev.practicum.service.RequiredHoursService.sourceOf(s),
                 com.iodev.practicum.service.RequiredHoursService.programHours(s.getCoordinator()),
-                rendered, hoursProgress(required, rendered), reqDone, reqTotal, moa, moaDays);
+                rendered, hoursProgress(required, rendered), reqDone, reqTotal, moa, moaDays, verificationOf(s));
+    }
+
+    @Autowired private com.iodev.practicum.repository.UserRepository userRepository;
+
+    /** Batch 22: ang pag-verify ng student (null kapag hindi kailanman tinanong at hindi naghihintay) */
+    private com.iodev.practicum.dto.StudentManagementDtos.Verification verificationOf(Student s) {
+        String state = s.effectiveAccountState();
+        String status = Student.VERIFY_EMAIL.equals(state) ? "WAITING_EMAIL"
+                : Student.AWAITING_APPROVAL.equals(state) ? "WAITING_YOU"
+                : s.getVerifiedAt() != null && s.isRegistered() ? "VERIFIED" : null;
+        if (status == null && s.getVerifyLinkSentAt() == null) return null;
+        String by = null;
+        if (s.getVerifiedAt() != null) {
+            if (Student.METHOD_EMAIL.equals(s.getVerificationMethod())) {
+                by = "Email";
+            } else if (s.getVerifiedBy() != null) {
+                Long mine = s.getCoordinator() == null || s.getCoordinator().getUser() == null ? null : s.getCoordinator().getUser().getId();
+                by = s.getVerifiedBy().equals(mine) ? "You"
+                        : userRepository.findById(s.getVerifiedBy()).map(u -> u.getFullname()).orElse("Another coordinator");
+            }
+        }
+        return new com.iodev.practicum.dto.StudentManagementDtos.Verification(status, str(s.getVerifiedAt()), by,
+                str(s.getVerifyLinkSentAt()), status != null && status.startsWith("WAITING") ? s.getVerifyLinkProblem() : null);
     }
 
     /** % ng required hours (0-100), gaya ng Company information at ng Dashboard; null kapag walang required */

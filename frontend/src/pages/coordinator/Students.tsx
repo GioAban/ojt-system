@@ -3,7 +3,9 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Archive,
   Building2,
+  Hourglass,
   KeyRound,
+  TriangleAlert,
   Plus,
   Search,
   Upload,
@@ -24,7 +26,9 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { DataTablePagination } from "@/components/DataTablePagination";
 import { StatCard } from "@/components/companies/parts";
 import { AddStudentPanel } from "@/components/students/AddStudentPanel";
-import { accountStateOf, notSetUp } from "@/lib/accountState";
+import { accountStateOf, notSetUp, waitingVerification } from "@/lib/accountState";
+import { matchesWaiting } from "@/lib/verification";
+import { useVerificationSettings } from "@/hooks/useVerificationSettings";
 import { StudentBulkBar } from "@/components/students/StudentBulkBar";
 import { CompanyInformationTable } from "@/components/company-info/CompanyInformationTable";
 import { StudentsTable, type StudentField } from "@/components/students/StudentsTable";
@@ -56,7 +60,9 @@ const BASE = "/coordinator/student-management";
 type StatusFilter = "active" | "archived" | "all";
 type PlacementFilter = "all" | "placed" | "unplaced";
 /** Batch 16: mga kalagayan ng account (ang Archived ay ang Status na Archived) */
-type AccountFilter = "all" | "registered" | "imported" | "temporary" | "notsetup" | "expired" | "notregistered" | "disabled";
+type AccountFilter = "all" | "registered" | "imported" | "temporary" | "notsetup" | "expired" | "notregistered" | "disabled"
+  /** Batch 22: tapos na ang setup, naghihintay ng verification (pareho, email, o ikaw) */
+  | "waiting" | "waitingemail" | "waitingyou";
 
 const ACCOUNT_FILTERS: { value: AccountFilter; label: string }[] = [
   { value: "all", label: "Any account" },
@@ -67,6 +73,9 @@ const ACCOUNT_FILTERS: { value: AccountFilter; label: string }[] = [
   { value: "expired", label: "Password expired" },
   { value: "notregistered", label: "Not registered" },
   { value: "disabled", label: "Disabled" },
+  { value: "waiting", label: "Waiting for verification" },
+  { value: "waitingemail", label: "Waiting for email verification" },
+  { value: "waitingyou", label: "Waiting for your verification" },
 ];
 
 function placementFrom(v: string | null): PlacementFilter {
@@ -216,6 +225,10 @@ export default function Students() {
   const registered = active.filter((s) => accountStateOf(s) === "REGISTERED").length;
   // kapareho ng filter na "Not set up yet" at ng To do sa Dashboard
   const waitingSetup = active.filter((s) => notSetUp(accountStateOf(s))).length;
+  // Batch 22: tapos na ang setup, naghihintay ng verification (hiwalay sa "not set up yet")
+  const waitingVerify = active.filter((s) => waitingVerification(accountStateOf(s))).length;
+  const verifySettings = useVerificationSettings().settings;
+  const mailLimited = verifySettings?.mode === "EMAIL" && verifySettings.mail.limited === "YES";
   const filtered = useMemo(() => {
     return students.filter((s) => {
       if (status === "active" && s.archived) return false;
@@ -236,6 +249,7 @@ export default function Students() {
       if (account === "expired" && state !== "EXPIRED") return false;
       if (account === "notregistered" && state !== "NOT_REGISTERED") return false;
       if (account === "disabled" && state !== "DISABLED") return false;
+      if ((account === "waiting" || account === "waitingemail" || account === "waitingyou") && !matchesWaiting(account, state)) return false;
       // Batch 18: ang dating mga field, at ang teksto ng mga nakikitang column
       return matchesSearch(s, q, shownKey.split(",") as typeof shown);
     });
@@ -427,7 +441,7 @@ export default function Students() {
                 icon={KeyRound}
                 label="Accounts set up"
                 value={`${registered}/${active.length}`}
-                hint={`${waitingSetup} not set up yet`}
+                hint={`${waitingSetup} not set up yet${waitingVerify > 0 ? ` · ${waitingVerify} waiting` : ""}`}
               />
               <StatCard
                 icon={Archive}
@@ -577,6 +591,27 @@ export default function Students() {
                 ))}
               </div>
             </div>
+
+            {/* Batch 22: mabilis na filter ng naghihintay ng verification, at babala kapag limitado ang email */}
+            {(waitingVerify > 0 || account === "waiting") && (
+              <div className="mb-3 flex flex-wrap items-center gap-2">
+                <button type="button" aria-pressed={account === "waiting"}
+                  onClick={() => { setAccount(account === "waiting" ? "all" : "waiting"); setPage(1); }}
+                  className={cn("inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-colors",
+                    account === "waiting" ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted")}>
+                  <Hourglass className="h-4 w-4" aria-hidden />
+                  Waiting for verification ({waitingVerify})
+                </button>
+              </div>
+            )}
+            {mailLimited && (account === "waiting" || account === "waitingemail" || waitingVerify > 0) && (
+              <Alert className="mb-3">
+                <TriangleAlert aria-hidden />
+                <AlertDescription>
+                  Email delivery is limited right now. Some students may not get the link. You can verify them yourself.
+                </AlertDescription>
+              </Alert>
+            )}
 
             {loading && (
               <div className="flex flex-col gap-2">

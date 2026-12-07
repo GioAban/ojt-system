@@ -632,6 +632,8 @@ public class StudentImportService {
         s.setIsArchived(false);
         s.setIsVerified(false);
         s.setAccountState(Student.IMPORTED);
+        // Batch 22: ang na-import lang ang kailangang ma-verify pagkatapos ng setup
+        s.setVerifyAfterSetup(true);
         s.setMustChangePassword(true);
         s.setPassword(encoder.encode(DefaultPassword.of(s)));
         s.setDefaultPasswordExpiresAt(expires);

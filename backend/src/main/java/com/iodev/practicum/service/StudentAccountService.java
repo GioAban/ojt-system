@@ -1,6 +1,7 @@
 package com.iodev.practicum.service;
 
 import com.iodev.practicum.model.Coordinator;
+import com.iodev.practicum.model.EmailToken;
 import com.iodev.practicum.model.Student;
 import com.iodev.practicum.model.StudentAccountEvent;
 import com.iodev.practicum.repository.StudentManagementRepository;
@@ -32,12 +33,24 @@ public class StudentAccountService {
     private final PasswordEncoder encoder;
     private final AccountEmailService accountEmails;
     private final AccountEvents events;
+    private final EmailTokenService emailTokens;
 
-    public StudentAccountService(StudentManagementRepository students, PasswordEncoder encoder, AccountEmailService accountEmails, AccountEvents events) {
+    public StudentAccountService(StudentManagementRepository students, PasswordEncoder encoder, AccountEmailService accountEmails,
+                                 AccountEvents events, EmailTokenService emailTokens) {
         this.students = students;
         this.encoder = encoder;
         this.accountEmails = accountEmails;
         this.events = events;
+        this.emailTokens = emailTokens;
+    }
+
+    /**
+     * Batch 22: isinasara ang verify link at pinapatay ang waiting token (reset, disable, archive, pagpalit ng email).
+     * Hindi binabago ang state.
+     */
+    public void closeVerification(Student s) {
+        emailTokens.closeAll(EmailToken.STUDENT, s.getId(), EmailToken.VERIFY_SETUP);
+        s.bumpVerifyEpoch();
     }
 
     /** Ang student ng coordinator na ito; 404 kapag wala, 403 kapag sa iba (hindi pinapangalanan) */
@@ -84,6 +97,14 @@ public class StudentAccountService {
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime expires = now.plusDays(VALID_DAYS);
         temporaryPassword(s, now, expires);
+        // Batch 22: ang naghihintay ay babalik sa setup; ni-reset ng coordinator kaya wala nang verification (Q11)
+        if (s.isWaitingVerification()) {
+            s.setAccountState(Student.IMPORTED);
+            s.setVerifyLinkProblem(null);
+            s.setVerifyLinkProblemAt(null);
+        }
+        s.setVerifyAfterSetup(false);
+        closeVerification(s);
         students.save(s);
         events.byCoordinator(s, StudentAccountEvent.PASSWORD_RESET, coordinator, null, bulkId);
         return result(s, expires);
@@ -113,6 +134,8 @@ public class StudentAccountService {
         LocalDateTime expires = now.plusDays(VALID_DAYS);
         temporaryPassword(s, now, expires);
         s.setAccountState(Student.IMPORTED);
+        // Batch 22: ginawa ng coordinator mismo, kaya walang verification pagkatapos ng setup
+        s.setVerifyAfterSetup(false);
         s.setIsVerified(false);
         students.save(s);
         events.byCoordinator(s, StudentAccountEvent.LOGIN_GIVEN, coordinator, null, null);
@@ -130,6 +153,7 @@ public class StudentAccountService {
         s.setDisabledBy(coordinator.getUser() == null ? null : coordinator.getUser().getId());
         s.setDisabledReason(reason.isEmpty() ? null : reason);
         s.setPasswordChangedAt(now);
+        closeVerification(s);
         students.save(s);
         events.byCoordinator(s, StudentAccountEvent.DISABLED, coordinator, reason.isEmpty() ? null : reason, bulkId);
         return true;
@@ -158,6 +182,7 @@ public class StudentAccountService {
         s.setIsArchived(archived);
         if (archived) {
             s.setPasswordChangedAt(LocalDateTime.now());
+            closeVerification(s);
         } else if (s.getAccessRevokedAt() != null) {
             s.setAccessRevokedAt(null);
             s.setAccessRevokeReason(null);

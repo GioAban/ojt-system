@@ -37,7 +37,8 @@ public class LoginIdentifierResolver {
         if (value.isEmpty()) return List.of();
         List<Student> found = value.contains("@") ? students.findByEmail(value) : students.findSignInCandidates(value);
         return found.stream()
-                .filter(s -> s.isRegistered() || Student.IMPORTED.equals(s.effectiveAccountState()))
+                .filter(s -> s.isRegistered() || Student.IMPORTED.equals(s.effectiveAccountState())
+                        || s.isWaitingVerification()) // Batch 22
                 .limit(5)
                 .toList();
     }

@@ -787,6 +787,9 @@ public class AnalyticsService {
         ACCOUNT_LABELS.put(Student.IMPORTED, "Imported, first login pending");
         ACCOUNT_LABELS.put(Student.TEMPORARY, "Temporary password");
         ACCOUNT_LABELS.put(Student.EXPIRED, "Password expired");
+        // Batch 22: tapos na ang setup, naghihintay ng verification
+        ACCOUNT_LABELS.put(Student.VERIFY_EMAIL, "Waiting for email verification");
+        ACCOUNT_LABELS.put(Student.AWAITING_APPROVAL, "Waiting for your verification");
         ACCOUNT_LABELS.put(Student.REGISTERED, "Registered");
         ACCOUNT_LABELS.put(Student.DISABLED, "Disabled");
         ACCOUNT_LABELS.put("ARCHIVED", "Archived");

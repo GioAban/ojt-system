@@ -60,6 +60,8 @@ services:
       MAIL_REPLY_TO: ${MAIL_REPLY_TO:-}
       MAIL_SES_REGION: ${MAIL_SES_REGION:-ap-southeast-1}
       MAIL_SES_CONFIGURATION_SET: ${MAIL_SES_CONFIGURATION_SET:-}
+      # Batch 22: true = limitado ang padala (SES sandbox): may babala sa coordinator at student; false = wala; blangko = hindi alam
+      MAIL_SES_SANDBOX: ${MAIL_SES_SANDBOX:-}
       APP_WEB_URL: ${APP_WEB_URL:-http://localhost}
       # "Continue with Google": walang laman = naka-off (walang button). Tingnan ang google-setup-guide.
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}

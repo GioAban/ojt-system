@@ -64,6 +64,16 @@ export const METRICS = {
     scope: "semester",
     alsoSee: { id: "accountStatus", why: "the chart shows every account state" },
   },
+  todoWaitingVerification: {
+    label: "Waiting for verification",
+    shows: "Imported students who finished setting up their account and are waiting: for the link in their email, or for you. Opens Students filtered to them.",
+    formula: "Students with the account state Waiting for email verification or Waiting for your verification. They are not counted in Not set up yet.",
+    includes: YOUR_STUDENTS,
+    excludes: `${NOT_ARCHIVED} Disabled students.`,
+    basis: "Live count, the same rule as the badge in Students. In Verify by email, the names below are links sent more than a day ago, links that couldn't be sent, or emails someone said aren't theirs.",
+    scope: "semester",
+    alsoSee: { id: "accountStatus", why: "the chart shows every account state" },
+  },
   todoCompanyRequests: {
     label: "Company requests",
     shows: "Requests from students to add a company that are still pending.",
@@ -276,7 +286,7 @@ export const METRICS = {
   },
   accountStatus: {
     label: "Account status",
-    shows: "How many of your students can sign in, still have to set up their account, or are disabled or archived.",
+    shows: "How many of your students can sign in, still have to set up their account, are waiting for verification, or are disabled or archived.",
     formula: "One count per account state, the same as the badge in Students. Archived students are counted only as Archived.",
     includes: `${YOUR_STUDENTS} Archived students too, as their own bar.`,
     basis: "Current account states.",

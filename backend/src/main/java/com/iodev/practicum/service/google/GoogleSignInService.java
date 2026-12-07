@@ -56,7 +56,7 @@ public class GoogleSignInService {
     public Student signIn(GoogleIdentity id) {
         Student s = students.findByGoogleSub(id.sub()).orElse(null);
         // Batch 14: ang Not registered ay hindi makaka-login (kahit may naiwang Google link)
-        if (s != null && !s.isRegistered() && !Student.IMPORTED.equals(s.effectiveAccountState())) {
+        if (s != null && !s.isRegistered() && !Student.IMPORTED.equals(s.effectiveAccountState()) && !s.isWaitingVerification()) {
             s = null;
         }
         if (s != null) {
@@ -69,7 +69,7 @@ public class GoogleSignInService {
         // Batch 16: ayon sa email LAMANG kapag napatunayang sa student ang email (hindi itinype lang ng coordinator o
         // sa setup); kung hindi, puwedeng makapasok ang may-ari ng maling email na itinype
         List<Student> byEmail = students.findByEmail(id.email()).stream()
-                .filter(x -> x.isRegistered() || Student.IMPORTED.equals(x.effectiveAccountState()))
+                .filter(x -> x.isRegistered() || Student.IMPORTED.equals(x.effectiveAccountState()) || x.isWaitingVerification())
                 .toList();
         if (!byEmail.isEmpty()) {
             Student match = byEmail.get(0);
@@ -91,6 +91,9 @@ public class GoogleSignInService {
     }
 
     public static final String SETUP_FIRST = "Sign in with your Student ID and temporary password first.";
+    /** Batch 22: naghihintay ng verification (hindi kailanman nagbubukas ng session ang Google dito) */
+    public static final String VERIFY_FIRST = "Finish verifying your account first. Sign in with your Student ID and password.";
+    public static final String COORDINATOR_FIRST = "Your coordinator hasn't verified your account yet.";
 
     private static void checkActive(Student s) {
         if (!Boolean.TRUE.equals(s.getIsArchived())) {
@@ -101,6 +104,11 @@ public class GoogleSignInService {
             }
             if (s.hasTemporaryPassword()) {
                 throw new GoogleAuthException(403, GoogleAuthException.BLOCKED, SETUP_FIRST);
+            }
+            if (s.isWaitingVerification()) {
+                boolean manual = com.iodev.practicum.service.StudentVerificationService.modeOf(s.getCoordinator())
+                        .equals(com.iodev.practicum.model.Coordinator.VERIFY_MANUAL);
+                throw new GoogleAuthException(403, GoogleAuthException.BLOCKED, manual ? COORDINATOR_FIRST : VERIFY_FIRST);
             }
             return;
         }

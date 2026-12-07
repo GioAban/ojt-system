@@ -6,6 +6,7 @@ import { departmentText } from "@/lib/companyDepartments";
 import { formatLongDate } from "@/lib/dates";
 import { formatHoursValue } from "@/lib/requiredHours";
 import { moaLabel } from "@/lib/moa";
+import { VERIFICATION_LABEL } from "@/lib/verification";
 import { STUDENT_COLUMNS, STUDENT_LOCKED, studentColumn, type StudentColumnKey } from "@/components/students/listColumns";
 
 /**
@@ -40,6 +41,15 @@ export function cellText(s: StudentRow, key: StudentColumnKey): string {
     case "setupCompletedAt": return s.setupCompletedAt ? formatLongDate(s.setupCompletedAt) : "";
     case "passwordExpiresAt": return s.passwordExpiresAt ? formatLongDate(s.passwordExpiresAt) : "";
     case "archived": return s.archived ? "Archived" : "";
+    case "verificationStatus": return s.verification?.status ? VERIFICATION_LABEL[s.verification.status] : "";
+    case "verifiedAt": return s.verification?.verifiedAt ? formatLongDate(s.verification.verifiedAt) : "";
+    case "verifiedBy": return s.verification?.verifiedBy ?? "";
+    case "verifyLinkSentAt": {
+      const v = s.verification;
+      if (!v?.linkSentAt) return v?.linkProblem === "NOT_SENT" ? "Couldn't be sent" : "";
+      const problem = v.linkProblem === "NOT_SENT" ? " · couldn't be sent" : v.linkProblem === "NOT_ME" ? " · not their email" : "";
+      return formatLongDate(v.linkSentAt) + problem;
+    }
     case "startDate": return s.startDate ? formatLongDate(s.startDate) : "";
     case "endDate": return s.endDate ? formatLongDate(s.endDate) : "";
     case "deployedAt": return s.deployedAt ? formatLongDate(s.deployedAt) : "";
@@ -58,6 +68,8 @@ export function sortValue(s: StudentRow, key: StudentColumnKey): string | number
     case "birthday": return iso(s.birthday);
     case "setupCompletedAt": return iso(s.setupCompletedAt);
     case "passwordExpiresAt": return iso(s.passwordExpiresAt);
+    case "verifiedAt": return iso(s.verification?.verifiedAt);
+    case "verifyLinkSentAt": return s.verification?.linkSentAt ? s.verification.linkSentAt.slice(0, 16) : null;
     case "startDate": return iso(s.startDate);
     case "endDate": return iso(s.endDate);
     case "deployedAt": return s.deployedAt ? s.deployedAt.slice(0, 16) : null;

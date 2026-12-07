@@ -26,6 +26,8 @@ import CompanyRequestPublic from "@/pages/CompanyRequestPublic";
 import PrivacyNotice from "@/pages/PrivacyNotice";
 import ChangePassword from "@/pages/ChangePassword";
 import AccountSetup from "@/pages/AccountSetup";
+import WaitingVerification from "@/pages/WaitingVerification";
+import VerifyAccount from "@/pages/VerifyAccount";
 import ConfirmEmail from "@/pages/ConfirmEmail";
 import ForgotPassword from "@/pages/ForgotPassword";
 import ResetPassword from "@/pages/ResetPassword";
@@ -351,6 +353,9 @@ const router = createBrowserRouter(
       <Route path="/privacy" element={<PrivacyNotice />} />
       <Route path="/change-password" element={<ChangePassword />} />
       <Route path="/setup" element={<AccountSetup />} />
+      {/* Batch 22: tapos na ang setup, naghihintay ng verification; at ang link sa email */}
+      <Route path="/waiting" element={<WaitingVerification />} />
+      <Route path="/verify-account" element={<VerifyAccount />} />
       <Route path="*" element={<Navigate to="/login" replace />} />
     </>,
   ),

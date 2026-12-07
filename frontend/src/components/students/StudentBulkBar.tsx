@@ -1,6 +1,8 @@
 import { useState } from "react";
 import axios from "axios";
-import { Archive, ArchiveRestore, Ban, KeyRound, ListChecks, Pencil, UserRoundCheck, X } from "lucide-react";
+import { Archive, ArchiveRestore, Ban, BadgeCheck, KeyRound, ListChecks, MailPlus, Pencil, UserRoundCheck, X } from "lucide-react";
+import { accountStateOf, waitingVerification } from "@/lib/accountState";
+import { verifyConfirmText } from "@/lib/verification";
 import api from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { notify } from "@/lib/notify";
@@ -20,7 +22,7 @@ import {
 
 export const BULK_MAX = 500;
 
-type Action = "reset-password" | "disable" | "enable" | "archive" | "unarchive" | "fields";
+type Action = "reset-password" | "disable" | "enable" | "archive" | "unarchive" | "fields" | "verify" | "resend-link";
 
 const LABEL: Record<Action, string> = {
   "reset-password": "Reset password",
@@ -29,6 +31,8 @@ const LABEL: Record<Action, string> = {
   archive: "Archive",
   unarchive: "Unarchive",
   fields: "Change course code / subject code / year",
+  verify: "Verify",
+  "resend-link": "Resend link",
 };
 
 const DONE: Record<Action, string> = {
@@ -38,6 +42,8 @@ const DONE: Record<Action, string> = {
   archive: "archived",
   unarchive: "restored",
   fields: "updated",
+  verify: "verified",
+  "resend-link": "links sent",
 };
 
 /** "DELA CRUZ, JUAN; PEÑAFLOR, MARIA and 21 more" */
@@ -62,6 +68,8 @@ function describe(action: Action, rows: StudentRow[]) {
       return `Archive ${who}${list}? They're hidden from your lists and can't sign in. You can restore them.${over}`;
     case "unarchive":
       return `Restore ${who}${list}?${over}`;
+    case "resend-link":
+      return `Send a new verification link to ${who}${list}? Only students waiting for email verification get one (up to 5 per email per day). The old links stop working.${over}`;
     default:
       return "";
   }
@@ -84,6 +92,10 @@ export function StudentBulkBar({ selected, onClear, onDone }: {
   const [result, setResult] = useState<{ title: string; doneLabel: string; data: BulkItemsResult } | null>(null);
 
   if (selected.length === 0 && !result) return null;
+
+  // Batch 22: ang naghihintay ng verification sa napili (ang iba ay "Skipped" sa resulta)
+  const waitingRows = selected.filter((s) => waitingVerification(accountStateOf(s)));
+  const verifyText = verifyConfirmText(waitingRows.map((r) => `${r.lastname}, ${r.firstname}`), selected.length - waitingRows.length);
 
   async function run(a: Action) {
     setSaving(true);
@@ -115,6 +127,8 @@ export function StudentBulkBar({ selected, onClear, onDone }: {
     { a: "unarchive", icon: ArchiveRestore },
     { a: "fields", icon: Pencil },
   ];
+  // Batch 22: kapag may naghihintay sa napili
+  if (waitingRows.length > 0) actions.splice(0, 0, { a: "resend-link", icon: MailPlus });
 
   return (
     <>
@@ -122,6 +136,11 @@ export function StudentBulkBar({ selected, onClear, onDone }: {
         <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-background/95 p-3 backdrop-blur md:sticky md:bottom-2 md:mx-0 md:mt-3 md:rounded-xl md:border md:shadow-sm">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-medium" aria-live="polite">{selected.length} selected</span>
+            {waitingRows.length > 0 && (
+              <Button type="button" size="sm" disabled={saving} onClick={() => setAction("verify")}>
+                <BadgeCheck className="h-4 w-4" /> Verify{waitingRows.length !== selected.length ? ` ${waitingRows.length}` : ""}
+              </Button>
+            )}
             <div className="hidden flex-wrap gap-2 md:flex">
               {actions.map(({ a, icon: Icon }) => (
                 <Button key={a} type="button" size="sm" variant="outline" disabled={saving}
@@ -132,8 +151,8 @@ export function StudentBulkBar({ selected, onClear, onDone }: {
             </div>
             <div className="md:hidden">
               <DropdownMenu>
-                <DropdownMenuTrigger render={<Button type="button" size="sm" />}>
-                  <ListChecks className="h-4 w-4" /> Actions
+                <DropdownMenuTrigger render={<Button type="button" size="sm" variant={waitingRows.length > 0 ? "outline" : "default"} />}>
+                  <ListChecks className="h-4 w-4" /> {waitingRows.length > 0 ? "More" : "Actions"}
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start">
                   {actions.map(({ a, icon: Icon }) => (
@@ -151,7 +170,16 @@ export function StudentBulkBar({ selected, onClear, onDone }: {
         </div>
       )}
 
-      {action && action !== "fields" && (
+      {action === "verify" && (
+        <ConfirmDialog open title={verifyText.title} description={verifyText.body}
+          confirmLabel={verifyText.action} loading={saving}
+          onConfirm={() => void run("verify")} onCancel={() => setAction(null)}>
+          {verifyText.names && <p className="text-sm font-medium">{verifyText.names}</p>}
+          {verifyText.skipped && <p className="text-sm text-muted-foreground">{verifyText.skipped}</p>}
+        </ConfirmDialog>
+      )}
+
+      {action && action !== "fields" && action !== "verify" && (
         <ConfirmDialog open title={`${LABEL[action]}?`} description={describe(action, selected)}
           confirmLabel={LABEL[action]} loading={saving}
           onConfirm={() => void run(action)} onCancel={() => { setAction(null); setReason(""); }}>

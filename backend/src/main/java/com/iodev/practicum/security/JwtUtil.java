@@ -41,6 +41,29 @@ public class JwtUtil {
         return Jwts.builder()
                 .subject(SETUP_SUBJECT + studentId)
                 .claim(TYPE_CLAIM, SETUP)
+                .claim(PURPOSE_CLAIM, PURPOSE_SETUP)
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + validForMs))
+                .signWith(getSigningKey())
+                .compact();
+    }
+
+    /**
+     * Batch 22: ang layunin ng setup-type token. "setup" = ang setup page; "waiting" = ang screen ng naghihintay ng
+     * verification. Pareho silang hindi kailanman session (typ = setup). Ang lumang token na walang claim = setup.
+     */
+    public static final String PURPOSE_CLAIM = "pur";
+    public static final String PURPOSE_SETUP = "setup";
+    public static final String PURPOSE_WAITING = "waiting";
+    private static final String EPOCH_CLAIM = "ep";
+
+    /** Token para lang sa /api/auth/student/waiting/** ; namamatay kapag nagbago ang verify_epoch ng student */
+    public String generateWaitingToken(Long studentId, int epoch, long validForMs) {
+        return Jwts.builder()
+                .subject(SETUP_SUBJECT + studentId)
+                .claim(TYPE_CLAIM, SETUP)
+                .claim(PURPOSE_CLAIM, PURPOSE_WAITING)
+                .claim(EPOCH_CLAIM, epoch)
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + validForMs))
                 .signWith(getSigningKey())
@@ -63,13 +86,21 @@ public class JwtUtil {
             if (!SETUP.equals(claims.get(TYPE_CLAIM, String.class))) return null;
             String sub = claims.getSubject();
             if (sub == null || !sub.startsWith(SETUP_SUBJECT)) return null;
-            return new SetupClaims(Long.valueOf(sub.substring(SETUP_SUBJECT.length())), claims.getIssuedAt());
+            String purpose = claims.get(PURPOSE_CLAIM, String.class);
+            Integer epoch = claims.get(EPOCH_CLAIM, Integer.class);
+            return new SetupClaims(Long.valueOf(sub.substring(SETUP_SUBJECT.length())), claims.getIssuedAt(),
+                    purpose == null ? PURPOSE_SETUP : purpose, epoch);
         } catch (Exception e) {
             return null;
         }
     }
 
-    public record SetupClaims(Long studentId, Date issuedAt) {}
+    /** purpose: Batch 22 ("setup" o "waiting"); epoch: verify_epoch ng student sa waiting token (null sa setup) */
+    public record SetupClaims(Long studentId, Date issuedAt, String purpose, Integer epoch) {
+        public SetupClaims(Long studentId, Date issuedAt) {
+            this(studentId, issuedAt, PURPOSE_SETUP, null);
+        }
+    }
 
     public String extractEmail(String token) {
         return extractClaim(token, claims -> claims.getSubject());

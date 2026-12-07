@@ -53,7 +53,15 @@ public class StudentManagementDtos {
             Integer requirementsTotal,
             /* none, valid, expiring, expired (MoaStatus) at ilang araw pa; null kapag hindi naka-place */
             String moaState,
-            Integer moaDaysLeft) {}
+            Integer moaDaysLeft,
+            /* Batch 22: pag-verify pagkatapos ng setup; null kapag hindi kailanman tinanong (hal. dating Registered) */
+            Verification verification) {}
+
+    /**
+     * Batch 22. status: WAITING_EMAIL, WAITING_YOU, VERIFIED; verifiedBy: "Email", "You", o pangalan ng ibang
+     * coordinator; linkProblem: NOT_SENT o NOT_ME.
+     */
+    public record Verification(String status, String verifiedAt, String verifiedBy, String linkSentAt, String linkProblem) {}
 
     /**
      * Batch 18: Export ng Students list. ids = ang mga row na tumutugma sa filter, sa ayos na nasa screen;

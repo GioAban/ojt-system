@@ -7,6 +7,8 @@ import { GoogleButton } from "@/components/auth/GoogleButton";
 import { getErrorMessage } from "@/lib/errors";
 import { homeFor, startSession, type AuthData } from "@/lib/authSession";
 import { saveSetupSession } from "@/lib/setupSession";
+import { isWaitingResponse, type WaitingResponse } from "@/lib/verification";
+import { saveWaitingSession } from "@/lib/waitingSession";
 
 /** Batch 16: pansamantalang password = setup token lang, walang session */
 interface SetupRequired {
@@ -44,15 +46,22 @@ export default function Login() {
 
     for (const endpoint of LOGIN_ENDPOINTS) {
       try {
-        const response = await api.post<AuthData | SetupRequired>(endpoint, { email: identifier, password });
+        const response = await api.post<AuthData | SetupRequired | WaitingResponse>(endpoint, { email: identifier, password });
+        // Batch 22: tapos na ang setup pero hindi pa verified: screen ng paghihintay (walang session)
+        if (isWaitingResponse(response.data)) {
+          const d = response.data;
+          saveWaitingSession({ token: d.waitingToken, mode: d.mode, email: d.email, firstName: d.firstName ?? "", linkSent: false });
+          navigate("/waiting", { replace: true });
+          return;
+        }
         if (isSetup(response.data)) {
           saveSetupSession({ token: response.data.setupToken, firstName: response.data.firstName ?? "", shared });
           navigate("/setup", { replace: true });
           return;
         }
         // Offline mode: "This is a shared computer" = walang itatabi sa device sa session na ito
-        startSession(response.data, shared);
-        navigate(homeFor(response.data.role), { replace: true });
+        startSession(response.data as AuthData, shared);
+        navigate(homeFor((response.data as AuthData).role), { replace: true });
         return;
       } catch (err) {
         if (axios.isAxiosError(err)) {

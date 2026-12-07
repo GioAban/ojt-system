@@ -281,6 +281,46 @@ public class Student {
     @Column(name = "email_verified_at")
     private java.time.LocalDateTime emailVerifiedAt;
 
+    // ---- Batch 22: pag-verify ng account pagkatapos ng unang setup (import lang) ----
+
+    /** Tapos na ang setup; hinihintay na buksan ng student ang link sa email niya */
+    public static final String VERIFY_EMAIL = "VERIFY_EMAIL";
+    /** Tapos na ang setup; hinihintay na i-verify ng coordinator */
+    public static final String AWAITING_APPROVAL = "AWAITING_APPROVAL";
+    public static final String METHOD_EMAIL = "EMAIL";
+    public static final String METHOD_MANUAL = "MANUAL";
+    public static final String LINK_NOT_SENT = "NOT_SENT";
+    public static final String LINK_NOT_ME = "NOT_ME";
+
+    /** 1 = galing sa import kaya kailangang ma-verify pagkatapos ng setup; 0/null = hindi (Add with login, Give login, Reset) */
+    @Column(name = "verify_after_setup")
+    private Boolean verifyAfterSetup;
+
+    @Column(name = "verified_at")
+    private java.time.LocalDateTime verifiedAt;
+
+    /** users.id ng coordinator na nag-verify; null kapag sa email link */
+    @Column(name = "verified_by")
+    private Long verifiedBy;
+
+    /** EMAIL o MANUAL */
+    @Column(name = "verification_method", length = 10)
+    private String verificationMethod;
+
+    @Column(name = "verify_link_sent_at")
+    private java.time.LocalDateTime verifyLinkSentAt;
+
+    /** NOT_SENT (hindi naipadala) o NOT_ME ("This isn't me" sa link); null = walang problema */
+    @Column(name = "verify_link_problem", length = 10)
+    private String verifyLinkProblem;
+
+    @Column(name = "verify_link_problem_at")
+    private java.time.LocalDateTime verifyLinkProblemAt;
+
+    /** Tumataas sa verify, reset, disable, archive at pagpalit ng email ng coordinator: patay ang lumang waiting token */
+    @Column(name = "verify_epoch", nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
+    private Integer verifyEpoch = 0;
+
     @org.hibernate.annotations.CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private Timestamp createdAt;
@@ -460,7 +500,8 @@ public class Student {
      * dating tuntunin na may email = may account. Batch 16: ang IMPORTED ay HINDI kailanman Registered kahit may email.
      */
     public String effectiveAccountState() {
-        if (REGISTERED.equals(accountState) || NOT_REGISTERED.equals(accountState) || IMPORTED.equals(accountState)) {
+        if (REGISTERED.equals(accountState) || NOT_REGISTERED.equals(accountState) || IMPORTED.equals(accountState)
+                || VERIFY_EMAIL.equals(accountState) || AWAITING_APPROVAL.equals(accountState)) {
             return accountState;
         }
         if (accountState != null && !accountState.isBlank()) return NOT_REGISTERED; // hindi kilala: walang login
@@ -493,6 +534,7 @@ public class Student {
         if (isDisabled()) return DISABLED;
         String state = effectiveAccountState();
         if (NOT_REGISTERED.equals(state)) return NOT_REGISTERED;
+        if (VERIFY_EMAIL.equals(state) || AWAITING_APPROVAL.equals(state)) return state;
         if (hasTemporaryPassword()) {
             if (temporaryPasswordExpired(now)) return EXPIRED;
             return IMPORTED.equals(state) ? IMPORTED : TEMPORARY;
@@ -518,6 +560,31 @@ public class Student {
     public void setDisabledReason(String v) { this.disabledReason = v; }
     public java.time.LocalDateTime getEmailVerifiedAt() { return emailVerifiedAt; }
     public void setEmailVerifiedAt(java.time.LocalDateTime v) { this.emailVerifiedAt = v; }
+
+    /** Batch 22: tapos na ang setup at naghihintay ng verification (email o coordinator) */
+    public boolean isWaitingVerification() {
+        String state = effectiveAccountState();
+        return VERIFY_EMAIL.equals(state) || AWAITING_APPROVAL.equals(state);
+    }
+
+    public Boolean getVerifyAfterSetup() { return verifyAfterSetup; }
+    public void setVerifyAfterSetup(Boolean v) { this.verifyAfterSetup = v; }
+    public java.time.LocalDateTime getVerifiedAt() { return verifiedAt; }
+    public void setVerifiedAt(java.time.LocalDateTime v) { this.verifiedAt = v; }
+    public Long getVerifiedBy() { return verifiedBy; }
+    public void setVerifiedBy(Long v) { this.verifiedBy = v; }
+    public String getVerificationMethod() { return verificationMethod; }
+    public void setVerificationMethod(String v) { this.verificationMethod = v; }
+    public java.time.LocalDateTime getVerifyLinkSentAt() { return verifyLinkSentAt; }
+    public void setVerifyLinkSentAt(java.time.LocalDateTime v) { this.verifyLinkSentAt = v; }
+    public String getVerifyLinkProblem() { return verifyLinkProblem; }
+    public void setVerifyLinkProblem(String v) { this.verifyLinkProblem = v; }
+    public java.time.LocalDateTime getVerifyLinkProblemAt() { return verifyLinkProblemAt; }
+    public void setVerifyLinkProblemAt(java.time.LocalDateTime v) { this.verifyLinkProblemAt = v; }
+    public int getVerifyEpoch() { return verifyEpoch == null ? 0 : verifyEpoch; }
+    public void setVerifyEpoch(int v) { this.verifyEpoch = v; }
+    /** Pinapatay ang lahat ng lumang waiting token ng student */
+    public void bumpVerifyEpoch() { this.verifyEpoch = getVerifyEpoch() + 1; }
 
     /** May account at puwedeng mag-login (kung hindi naka-archive) */
     public boolean isRegistered() { return REGISTERED.equals(effectiveAccountState()); }
