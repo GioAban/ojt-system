@@ -77,6 +77,10 @@ public class RequirementReviewService {
         if (EvaluationAccess.isBuiltIn(requirement)) {
             throw ActionException.bad("Use the evaluation status for the Midterm and Final Evaluation.");
         }
+        // Batch 21: hindi binabago ang status kung hindi para sa student ang requirement
+        if (!RequirementAudience.appliesTo(requirement, student)) {
+            throw ActionException.conflict(RequirementAudience.NOT_REQUIRED);
+        }
         String key = rawKey == null ? "" : rawKey.trim().toUpperCase();
         if (!key.equals("CHECKED") && !key.equals("INVALID")) {
             throw ActionException.bad("From a report, a requirement can only be marked Evaluated or Invalid.");

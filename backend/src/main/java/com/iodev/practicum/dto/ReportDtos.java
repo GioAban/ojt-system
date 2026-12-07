@@ -67,7 +67,12 @@ public final class ReportDtos {
     // ---- Datos para sa mga simpleng listahan ----
 
     /** type: initial, pre o post */
-    public record ListRequirement(Long id, String title, String type, boolean builtIn) {}
+    /** appliesTo: Batch 21, "ALL", "FEMALE" o "MALE" */
+    public record ListRequirement(Long id, String title, String type, boolean builtIn, String appliesTo) {
+        public ListRequirement(Long id, String title, String type, boolean builtIn) {
+            this(id, title, type, builtIn, "ALL");
+        }
+    }
 
     /**
      * Mga status: ASSIGNED, FOR_CHECKING, CHECKED o INVALID (pareho sa tracking).
@@ -80,7 +85,19 @@ public final class ReportDtos {
                               String finalStatus, boolean finalOpen, boolean finalStarted, BigDecimal finalScore,
                               Map<Long, String> requirementStatuses,
                               /* Batch 16: Subject code at lahat ng contact number ("a / b"); ang Annex ay contact lang */
-                              String ojtSubjectCode, String contacts) {
+                              String ojtSubjectCode, String contacts,
+                              /* Batch 21: mga requirement na hindi para sa student (N/A sa report, hindi "Missing") */
+                              List<Long> notRequired) {
+        public ListStudent(Long id, String studentNumber, String subjectCode,
+                           BigDecimal renderedHours, BigDecimal requiredHours,
+                           String midtermStatus, boolean midtermOpen, boolean midtermStarted, BigDecimal midtermScore,
+                           String finalStatus, boolean finalOpen, boolean finalStarted, BigDecimal finalScore,
+                           Map<Long, String> requirementStatuses, String ojtSubjectCode, String contacts) {
+            this(id, studentNumber, subjectCode, renderedHours, requiredHours, midtermStatus, midtermOpen,
+                    midtermStarted, midtermScore, finalStatus, finalOpen, finalStarted, finalScore,
+                    requirementStatuses, ojtSubjectCode, contacts, List.of());
+        }
+
         public ListStudent(Long id, String studentNumber, String subjectCode,
                            BigDecimal renderedHours, BigDecimal requiredHours,
                            String midtermStatus, boolean midtermOpen, boolean midtermStarted, BigDecimal midtermScore,

@@ -38,8 +38,11 @@ public class CoordinatorTodoController {
 
         String mine = " from students s where s.coordinator_id = ? and s.semester_id = ? and s.is_archived = 0";
         // Isang student + gawain = isa (kahit maraming file)
+        // Batch 21: hindi to-do ang naiwang file ng student na hindi na kailangan ang requirement
         long requirements = count("select count(distinct a.student_id, a.document_requirement_id) from document_requirement_attachments a"
-                + " where a.status = 'For Checking' and a.student_id in (select s.id" + mine + ")", cid, semesterId);
+                + " join document_requirements r on r.id = a.document_requirement_id join students sa on sa.id = a.student_id"
+                + " where a.status = 'For Checking' and a.student_id in (select s.id" + mine + ")"
+                + " and " + com.iodev.practicum.service.RequirementAudience.sqlApplies("r", "sa"), cid, semesterId);
         // Hindi kasama ang naka-archive na linggo o buwan (nakatago rin sila sa Tracking)
         long weekly = count("select count(*) from signed_weekly_reports w join monthly_weekly_reports m on m.id = w.monthly_weekly_report_id"
                 + " where w.status = 'For Checking' and m.is_archived = 0"

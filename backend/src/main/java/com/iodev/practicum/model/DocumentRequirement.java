@@ -42,6 +42,14 @@ public class DocumentRequirement {
     @Column(name = "system_key", length = 40)
     private String systemKey;
 
+    /**
+     * Batch 21: para kanino ang requirement: ALL (lahat, default), FEMALE o MALE. Tingnan ang RequirementAudience.
+     * May DEFAULT 'ALL' sa database para ang lumang bersyon ng app (rollback) ay makapag-save pa rin.
+     */
+    @Column(name = "applies_to", length = 10, nullable = false,
+            columnDefinition = "varchar(10) not null default 'ALL'")
+    private String appliesTo = "ALL";
+
     @org.hibernate.annotations.CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private Timestamp createdAt;
@@ -81,6 +89,9 @@ public class DocumentRequirement {
 
     public String getSystemKey() { return systemKey; }
     public void setSystemKey(String systemKey) { this.systemKey = systemKey; }
+
+    public String getAppliesTo() { return appliesTo; }
+    public void setAppliesTo(String appliesTo) { this.appliesTo = appliesTo; }
 
     public Timestamp getCreatedAt() { return createdAt; }
     public void setCreatedAt(Timestamp createdAt) { this.createdAt = createdAt; }

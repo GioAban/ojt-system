@@ -14,6 +14,8 @@ import { formatFullDate, formatShortDate, isPastDue } from "@/lib/dates";
 import { useFilePreview } from "@/hooks/useFilePreview";
 import type { MaterialItem, RequirementStats } from "@/types/requirements";
 import { MaterialChip } from "@/components/requirements/MaterialChip";
+import { AudienceBadge } from "@/components/requirements/AudienceBadge";
+import { appliesToText, audienceOf, noGenderText } from "@/lib/audience";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -54,6 +56,11 @@ interface ItemCardProps {
   builtIn?: boolean;
   /** Ipinapakita kapag walang bilang ang stats */
   emptyStatsText?: string;
+  /** Batch 21: "Who needs this?"; walang ipinapakita para sa Everyone */
+  appliesTo?: string;
+  applicableCount?: number;
+  classSize?: number;
+  noGenderCount?: number;
 }
 
 export function ItemCard({
@@ -73,7 +80,12 @@ export function ItemCard({
   onOpenTracking,
   builtIn = false,
   emptyStatsText = "No students in this semester yet.",
+  appliesTo,
+  applicableCount,
+  classSize,
+  noGenderCount = 0,
 }: ItemCardProps) {
+  const restricted = audienceOf(appliesTo) !== "ALL";
   const [open, setOpen] = useState(false);
   const preview = useFilePreview();
   const [loaded, setLoaded] = useState<{
@@ -156,6 +168,7 @@ export function ItemCard({
                 Built-in
               </Badge>
             )}
+            <AudienceBadge value={appliesTo} className="shrink-0" />
           </span>
 
           <span className="hidden shrink-0 flex-col items-end gap-0.5 text-xs sm:flex">
@@ -218,6 +231,12 @@ export function ItemCard({
 
       {open && (
         <div className="border-t px-4 py-4 sm:pl-16">
+          {restricted && applicableCount !== undefined && classSize !== undefined && (
+            <p className="mb-3 text-sm text-muted-foreground">
+              {appliesToText(applicableCount, classSize)}
+              {noGenderCount > 0 && <> · {noGenderText(noGenderCount)}</>}
+            </p>
+          )}
           {dueDate && (
             <p className="mb-3 text-sm">
               <span className="text-muted-foreground">Due </span>

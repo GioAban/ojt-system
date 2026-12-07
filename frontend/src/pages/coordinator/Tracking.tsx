@@ -54,6 +54,9 @@ import {
 } from "@/components/tracking/PlacementStatusCell";
 import { ReviewDialog } from "@/components/tracking/ReviewDialog";
 import { ReviewStatusCell } from "@/components/tracking/ReviewStatusCell";
+import { NotRequiredCell } from "@/components/tracking/NotRequiredCell";
+import { NOT_REQUIRED_CONFIG } from "@/components/tracking/statusConfig";
+import { NOT_REQUIRED, audienceBadge, hasLiveStatus } from "@/lib/audience";
 import { StudentSummarySheet } from "@/components/students/StudentSummarySheet";
 import { CompanyInformationTable } from "@/components/company-info/CompanyInformationTable";
 import {
@@ -93,9 +96,14 @@ type OjtFilter = "all" | "completed" | "pending";
 type NeedFilter = "all" | "checking" | "invalid";
 type Density = "comfortable" | "compact";
 
-/** May requirement ba ng student na nasa status na ito */
+/** Batch 21: hindi para sa student ang requirement (N/A) */
+function isNotRequired(s: TrackingStudent, requirementId: number) {
+  return s.notRequired?.includes(requirementId) ?? false;
+}
+
+/** May requirement ba ng student na nasa status na ito (hindi kasama ang N/A) */
 function hasStatus(s: TrackingStudent, status: TrackingStatus) {
-  return Object.values(s.statuses).includes(status);
+  return hasLiveStatus(s.statuses, s.notRequired, status);
 }
 
 // Dito lumalabas ang Weekly reports at DTR (gawing "post" para ilipat sa Post-deployment)
@@ -1047,6 +1055,17 @@ export default function Tracking() {
                 </span>
               );
             })}
+            {data?.requirements.some((r) => audienceBadge(r.appliesTo)) && (
+              <span
+                title={NOT_REQUIRED_CONFIG.title}
+                className={cn(
+                  "inline-flex h-5 items-center rounded-md border px-1.5 text-[11px] font-medium",
+                  NOT_REQUIRED_CONFIG.chipClass,
+                )}
+              >
+                N/A = not required for this student
+              </span>
+            )}
             <span className="text-muted-foreground/70">
               · Use the dropdown in each cell to change a status. Choose
               Assigned to reset it.
@@ -1233,6 +1252,11 @@ export default function Tracking() {
                             <span className="block text-[11px] font-medium leading-tight">
                               {r.title}
                             </span>
+                            {audienceBadge(r.appliesTo) && (
+                              <span className="mt-0.5 block text-[10px] font-normal text-muted-foreground">
+                                {audienceBadge(r.appliesTo)}
+                              </span>
+                            )}
                           </HeaderLink>
                         </TableHead>
                       ))}
@@ -1365,6 +1389,13 @@ export default function Tracking() {
 
                           {visibleRequirements.map((r) => (
                             <TableCell key={r.id} className="px-1 py-1">
+                              {isNotRequired(s, r.id) ? (
+                                <NotRequiredCell
+                                  title={r.title}
+                                  hasWork={(s.statuses[String(r.id)] ?? "ASSIGNED") !== "ASSIGNED"}
+                                  onView={() => setReviewTarget({ student: s, requirement: r })}
+                                />
+                              ) : (
                               <ReviewStatusCell
                                 status={s.statuses[String(r.id)] ?? "ASSIGNED"}
                                 title={r.title}
@@ -1376,6 +1407,7 @@ export default function Tracking() {
                                   setReviewTarget({ student: s, requirement: r })
                                 }
                               />
+                              )}
                             </TableCell>
                           ))}
 
@@ -1798,6 +1830,11 @@ export default function Tracking() {
           initialStatus={
             reviewTarget.student.statuses[String(reviewTarget.requirement.id)] ??
             "ASSIGNED"
+          }
+          readOnly={
+            isNotRequired(reviewTarget.student, reviewTarget.requirement.id)
+              ? `${NOT_REQUIRED}. The work turned in earlier is kept, and its status can't be changed.`
+              : undefined
           }
           onOpenChange={(open) => {
             if (!open) setReviewTarget(null);

@@ -237,6 +237,8 @@ public class CoordinatorDashboardController {
         for (String type : StudentProgressService.REQ_TYPES) {
             for (DocumentRequirement r : snap.reqs().getOrDefault(type, List.of())) {
                 if (EvaluationAccess.isClosed(s, r)) continue;
+                // Batch 21: hindi dahilan ang requirement na hindi para sa student
+                if (!com.iodev.practicum.service.RequirementAudience.appliesTo(r, s)) continue;
                 String st = snap.status().getOrDefault(s.getId() + "-" + r.getId(), "ASSIGNED");
                 if (st.equals("INVALID")) invalid++;
                 if (!st.equals("CHECKED")) unchecked++;

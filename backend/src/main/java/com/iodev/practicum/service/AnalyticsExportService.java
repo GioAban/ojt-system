@@ -58,6 +58,8 @@ public class AnalyticsExportService {
                 + " WHEN 'INVALID' THEN 3 WHEN 'FOR_CHECKING' THEN 2 WHEN 'CHECKED' THEN 1 ELSE 0 END)";
     }
 
+    /** Batch 21: may naiwang file pero hindi na para sa student ang requirement */
+    static final String NOT_REQUIRED = "Not required for this student";
     static final String[] RANK_LABEL = {"Not submitted", "Checked", "For checking", "Needs revision"};
     public static final String PRIVACY_NOTE = "Contains personal data of your students. Handle according to the Data "
             + "Privacy Act of 2012 (RA 10173). Contact details (contact number, home address, birthday, parent/guardian) "
@@ -228,12 +230,16 @@ public class AnalyticsExportService {
     private int requirements(SXSSFWorkbook wb, Styles st, Scope sc) {
         Table t = new Table(wb, st, "Requirements", "Semester", "Student ID", "Last name", "First name", "Requirement",
                 "Type", "Due date", "Status", "First upload", "Last upload", "On time / late", "Files");
+        // Batch 21: ang hindi para sa student ay wala sa sheet, maliban kung may naiwang file ("Not required for this student")
+        String applies = RequirementAudience.sqlApplies("r", "s");
         stream("SELECT se.semester, s.student_number, s.lastname, s.firstname, r.title, r.type, r.due_date, a.rk, "
-                + "f.first_at, f.last_at, f.files, a.updated_at "
+                + "f.first_at, f.last_at, f.files, a.updated_at, CASE WHEN " + applies + " THEN 1 ELSE 0 END "
                 + "FROM students s LEFT JOIN departments d ON d.id = s.department_id JOIN semesters se ON se.id = s.semester_id "
                 + "JOIN document_requirements r ON r.coordinator_id = s.coordinator_id AND r.semester_id = s.semester_id "
                 + "AND COALESCE(r.is_archived, 0) = 0 AND r.system_key IS NULL "
                 + "AND (LOWER(COALESCE(r.type, '')) NOT LIKE 'post%' OR " + DEPLOYED + ") "
+                + "AND (" + applies + " OR EXISTS (SELECT 1 FROM submission_files z WHERE z.student_id = s.id "
+                + "AND z.scope = 'requirement' AND z.ref_id = r.id)) "
                 + "LEFT JOIN (SELECT x.student_id, x.document_requirement_id, " + rank("x.status") + " rk, MAX(x.updated_at) updated_at "
                 + "FROM document_requirement_attachments x JOIN students xs ON xs.id = x.student_id "
                 + "WHERE xs.coordinator_id = :c GROUP BY 1, 2) a ON a.student_id = s.id AND a.document_requirement_id = r.id "
@@ -244,8 +250,9 @@ public class AnalyticsExportService {
                 + "WHERE " + AnalyticsService.where(sc) + " ORDER BY se.id, r.created_at, r.id, s.lastname, s.firstname", sc, r -> {
             int rk = r[7] == null ? 0 : ((Number) r[7]).intValue();
             Object last = r[9] != null ? r[9] : r[11];
-            t.add(r[0], r[1], r[2], r[3], r[4], typeLabel(r[5]), r[6], RANK_LABEL[rk], r[8], r[9],
-                    timing(rk == 1 || rk == 2, r[6], last), r[10] == null ? 0L : r[10]);
+            boolean required = ((Number) r[12]).intValue() == 1;
+            t.add(r[0], r[1], r[2], r[3], r[4], typeLabel(r[5]), r[6], required ? RANK_LABEL[rk] : NOT_REQUIRED, r[8], r[9],
+                    required ? timing(rk == 1 || rk == 2, r[6], last) : "", r[10] == null ? 0L : r[10]);
         });
         return t.finish();
     }

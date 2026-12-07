@@ -105,6 +105,8 @@ public class StudentProgressService {
         for (DocumentRequirement r : list) {
             // Ang saradong evaluation ay hindi binibilang hanggang mabuksan
             if (EvaluationAccess.isClosed(s, r)) continue;
+            // Batch 21: hindi binibilang kung hindi para sa student (N/A)
+            if (!RequirementAudience.appliesTo(r, s)) continue;
             total++;
             String st = snap.status().getOrDefault(s.getId() + "-" + r.getId(), "ASSIGNED");
             if (st.equals("CHECKED")) done++;

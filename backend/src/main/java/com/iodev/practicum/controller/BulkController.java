@@ -262,9 +262,15 @@ public class BulkController {
 
         for (Student s : scope.students()) {
             boolean applied = false;
+            boolean notRequired = false;
 
             for (DocumentRequirement r : requirements) {
                 if (!s.getSemester().getId().equals(r.getSemester().getId())) continue;
+                // Batch 21: nilalaktawan ang requirement na hindi para sa student (hindi binabago ang status)
+                if (!com.iodev.practicum.service.RequirementAudience.appliesTo(r, s)) {
+                    notRequired = true;
+                    continue;
+                }
                 applied = true;
 
                 List<DocumentRequirementAttachment> rows =
@@ -290,6 +296,7 @@ public class BulkController {
             }
 
             if (applied) tally.ok();
+            else if (notRequired) tally.skip("don't need this requirement");
             else tally.skip("belong to a different semester");
         }
 

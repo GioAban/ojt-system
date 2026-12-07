@@ -454,6 +454,8 @@ function requirementField(source: ReportSource, studentId: number, requirementId
   const e = ix.extra.get(studentId);
   const r = source.lists.requirements.find((x) => x.id === requirementId);
   if (!s || !e || !r) return { locked: REGENERATE };
+  // Batch 21: hindi para sa student: N/A, walang mababago mula sa report
+  if (e.notRequired?.includes(requirementId)) return { locked: "Not required for this student (N/A)." };
   const live = (e.requirementStatuses[String(requirementId)] ?? "ASSIGNED") as TrackingStatus;
   if (live === "CHECKED") return { locked: "Evaluated in the system. Correct it on the review screen." };
   if (live === "ASSIGNED") return { locked: "Missing in the system. It changes when the student submits." };

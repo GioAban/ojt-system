@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import api from "@/lib/api";
 import { postBulk } from "@/lib/bulk";
+import { NOT_REQUIRED, audienceBadge } from "@/lib/audience";
 import { BulkHoursDialog } from "@/components/tracking/BulkHoursDialog";
 import { formatFullDate, formatPeriod } from "@/lib/dates";
 import { getErrorMessage } from "@/lib/errors";
@@ -171,10 +172,18 @@ function isTurnedIn(_kind: RequirementKind, s: SubmissionStudent) {
   return s.status !== "ASSIGNED" || s.files.length > 0;
 }
 
+/** Batch 21: kailangan ba ito ng student (ang N/A ay wala sa bilang at sa mga filter) */
+function isRequired(s: SubmissionStudent) {
+  return s.required !== false;
+}
+
 function display(
   kind: RequirementKind,
   s: SubmissionStudent,
 ): { label: string; className: string } {
+  if (!isRequired(s)) {
+    return { label: `N/A${s.files.length > 0 ? " · work kept" : ""}`, className: "text-muted-foreground" };
+  }
   const base = STATUS[s.status];
   let detail = "";
   if (kind === "dtr" && s.hours != null) {
@@ -187,7 +196,9 @@ function display(
 
 function filterOptions(
   kind: RequirementKind,
+  notRequired = 0,
 ): { value: string; label: string }[] {
+  const extra = notRequired > 0 ? [{ value: "notRequired", label: `Not required (${notRequired})` }] : [];
   return [
     {
       value: "all",
@@ -198,10 +209,14 @@ function filterOptions(
     { value: "FOR_CHECKING", label: "For checking" },
     { value: "CHECKED", label: "Checked" },
     { value: "INVALID", label: "Invalid" },
+    ...extra,
   ];
 }
 
 function matches(kind: RequirementKind, s: SubmissionStudent, filter: string) {
+  // Batch 21: ang N/A ay nasa sarili nitong filter lang
+  if (filter === "notRequired") return !isRequired(s);
+  if (!isRequired(s)) return false;
   switch (filter) {
     case "all":
       return true;
@@ -468,11 +483,14 @@ export default function RequirementSubmissions({
     });
   }, [data, kind, search, filter]);
 
-  const students = data?.students ?? [];
+  const allStudents = data?.students ?? [];
+  // Batch 21: ang bilang ay para lang sa mga kailangan nito
+  const students = allStudents.filter(isRequired);
+  const notRequiredCount = allStudents.length - students.length;
   const total = students.length;
   const turnedIn = students.filter((s) => isTurnedIn(kind, s)).length;
   const done = students.filter((s) => isDone(kind, s)).length;
-  const selected = students.find((s) => s.studentId === selectedId) ?? null;
+  const selected = allStudents.find((s) => s.studentId === selectedId) ?? null;
 
   const heading = data
     ? kind === "weekly" && data.dateFrom && data.dateTo
@@ -485,6 +503,7 @@ export default function RequirementSubmissions({
       (data.dueDate
         ? ` · Due ${formatFullDate(data.dueDate)}`
         : " · No due date") +
+      (audienceBadge(data.appliesTo) ? ` · ${audienceBadge(data.appliesTo)}` : "") +
       (data.archived ? " · Archived" : "")
     : "";
 
@@ -969,7 +988,7 @@ export default function RequirementSubmissions({
                   value={filter}
                   onChange={(e) => setFilter(e.target.value)}
                 >
-                  {filterOptions(kind).map((o) => (
+                  {filterOptions(kind, notRequiredCount).map((o) => (
                     <NativeSelectOption key={o.value} value={o.value}>
                       {o.label}
                     </NativeSelectOption>
@@ -1251,7 +1270,7 @@ export default function RequirementSubmissions({
                     <NativeSelect
                       aria-label="Status"
                       value={selected.status}
-                      disabled={pendingId === selected.studentId}
+                      disabled={pendingId === selected.studentId || !isRequired(selected)}
                       onChange={async (e) => {
                         const next = e.target.value as TrackingStatus;
                         // Ang mga iwinasto muna, para hindi mawala kapag naging Checked (naka-lock) na ito
@@ -1273,6 +1292,12 @@ export default function RequirementSubmissions({
                       ))}
                     </NativeSelect>
                   </div>
+
+                  {!isRequired(selected) && (
+                    <p role="note" className="w-full rounded-md border border-dashed bg-muted/40 p-3 text-sm text-muted-foreground">
+                      {NOT_REQUIRED}. The work turned in earlier is kept, and its status can&apos;t be changed.
+                    </p>
+                  )}
 
                   {kind === "weekly" && (
                     <div className="flex items-center gap-2">

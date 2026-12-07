@@ -45,6 +45,8 @@ interface Props {
   onSaved: (result: CellResult) => void;
   /** Paglipat sa ibang student sa parehong ayos ng table (Previous / Next, ← / →) */
   nav?: ReviewNav;
+  /** Batch 21: hindi para sa student ang requirement: mababasa lang ang ipinasa, hindi mababago ang status */
+  readOnly?: string;
 }
 
 export interface ReviewNav {
@@ -78,6 +80,7 @@ export function ReviewDialog({
   onOpenChange,
   onSaved,
   nav,
+  readOnly,
 }: Props) {
   // Pagkatapos mag-save: buksan ang susunod na naghihintay ng checking (naaalala sa device na ito)
   const [autoNext, setAutoNext] = useState(() => localStorage.getItem(AUTO_NEXT_KEY) === "1");
@@ -272,7 +275,12 @@ export function ReviewDialog({
           )}
 
           <div className="flex min-w-0 flex-col gap-4">
-          {kind === "dtr" && (
+          {readOnly && (
+            <p role="note" className="rounded-md border border-dashed bg-muted/40 p-3 text-sm text-muted-foreground">
+              {readOnly}
+            </p>
+          )}
+          {!readOnly && kind === "dtr" && (
             <section className="flex flex-col gap-1.5">
               <label htmlFor="review-hours" className="text-sm font-medium">
                 Hours rendered
@@ -329,7 +337,7 @@ export function ReviewDialog({
             </section>
           )}
 
-          <section className="flex flex-col gap-1.5">
+          <section className="flex flex-col gap-1.5" hidden={!!readOnly}>
             <h3 className="text-sm font-medium">Status</h3>
             <div className={cn("grid grid-cols-2 gap-1.5 sm:grid-cols-4", !evaluation && "md:grid-cols-2")}>
               {STATUS_ORDER.map((option) => {
@@ -384,10 +392,12 @@ export function ReviewDialog({
         </div>
 
         <DialogFooter>
-          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button type="button" disabled={saving || loading} onClick={() => void save()}>
-            {saving ? "Saving..." : "Save"}
-          </Button>
+          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>{readOnly ? "Close" : "Cancel"}</Button>
+          {!readOnly && (
+            <Button type="button" disabled={saving || loading} onClick={() => void save()}>
+              {saving ? "Saving..." : "Save"}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

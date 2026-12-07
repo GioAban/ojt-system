@@ -94,7 +94,8 @@ public class TrackingController {
         }
 
         List<TrackingResponse.RequirementColumn> columns = requirements.stream()
-                .map(r -> new TrackingResponse.RequirementColumn(r.getId(), r.getTitle(), r.getDueDate()))
+                .map(r -> new TrackingResponse.RequirementColumn(r.getId(), r.getTitle(), r.getDueDate(),
+                        com.iodev.practicum.service.RequirementAudience.audience(r)))
                 .toList();
 
         List<TrackingResponse.StudentRow> rows = new ArrayList<>();
@@ -103,8 +104,11 @@ public class TrackingController {
                 .filter(x -> x.getDepartment() != null).map(x -> x.getDepartment().getCompany().getId()).toList());
         for (Student s : students) {
             Map<Long, String> statuses = new LinkedHashMap<>();
+            List<Long> notRequired = new ArrayList<>();
             for (DocumentRequirement r : requirements) {
                 statuses.put(r.getId(), statusByKey.getOrDefault(s.getId() + "-" + r.getId(), "ASSIGNED"));
+                // Batch 21: N/A sa screen; hindi binibilang
+                if (!com.iodev.practicum.service.RequirementAudience.appliesTo(r, s)) notRequired.add(r.getId());
             }
 
         Department d = s.getDepartment();
@@ -128,7 +132,7 @@ public class TrackingController {
                 s.getStartTrainingDate() == null || s.getStartTrainingDate().isBlank() ? null
                         : s.getStartTrainingDate().substring(0, Math.min(10, s.getStartTrainingDate().length())),
                 s.getEndTrainingDate() == null ? null : s.getEndTrainingDate().toString(),
-                s.accountDisplay(java.time.LocalDateTime.now()), s.getOjtSubjectCode()));
+                s.accountDisplay(java.time.LocalDateTime.now()), s.getOjtSubjectCode(), notRequired));
         }
 
         return ResponseEntity.ok(new TrackingResponse(semesterId, normalizedType, columns, rows));
@@ -209,6 +213,10 @@ public class TrackingController {
         DocumentRequirement requirement = documentRequirementRepository.findById(request.getRequirementId()).orElse(null);
         if (student == null || requirement == null) {
             return ResponseEntity.notFound().build();
+        }
+        // Batch 21: hindi binabago ang status kung hindi para sa student ang requirement
+        if (!com.iodev.practicum.service.RequirementAudience.appliesTo(requirement, student)) {
+            return ResponseEntity.status(409).body(com.iodev.practicum.service.RequirementAudience.NOT_REQUIRED);
         }
 
         boolean ownsStudent = student.getCoordinator().getId().equals(coordinator.getId());

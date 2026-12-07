@@ -6,6 +6,10 @@ public class RequirementCreateRequest {
     private String title;
     private String instructions;
     private String dueDate; // "yyyy-MM-dd"
+    private String appliesTo; // Batch 21: "ALL" (o wala), "FEMALE", "MALE"
+
+    public String getAppliesTo() { return appliesTo; }
+    public void setAppliesTo(String appliesTo) { this.appliesTo = appliesTo; }
 
     public Long getSemesterId() { return semesterId; }
     public void setSemesterId(Long semesterId) { this.semesterId = semesterId; }

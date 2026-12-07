@@ -118,6 +118,8 @@ public class StudentWorkService {
             // Ang mga built-in ay nakikita ng lahat ng student: ang open/closed ang nagpapasya, hindi ang status
             if (initialOnly && !type.equals("initial") && !EvaluationAccess.isBuiltIn(r)) continue;
             if (!deployed && type.startsWith("post")) continue;
+            // Batch 21: hindi ipinapakita (at 404 sa lahat ng endpoint, dahil dito rin dumadaan ang find) kung hindi para sa kanya
+            if (!RequirementAudience.appliesTo(r, s)) continue;
             DocumentRequirementAttachment a = att.get(r.getId());
             String statusKey = a == null ? "ASSIGNED" : SubmissionStatus.key(a.getStatus());
             boolean closed = EvaluationAccess.isClosed(s, r);

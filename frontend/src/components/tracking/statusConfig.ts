@@ -65,3 +65,10 @@ export const RATING_ORDER: ReviewRating[] = [
   "GOOD",
   "POOR",
 ];
+
+/** Batch 21: hindi para sa student ang requirement (N/A). Hindi ito status: wala sa bilang at sa mga filter. */
+export const NOT_REQUIRED_CONFIG = {
+  label: "N/A",
+  title: "Not required for this student",
+  chipClass: "border-dashed bg-muted/40 text-muted-foreground",
+};

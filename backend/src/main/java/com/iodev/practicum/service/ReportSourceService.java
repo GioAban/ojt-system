@@ -221,8 +221,11 @@ public class ReportSourceService {
         List<ListStudent> rows = new ArrayList<>();
         for (Student s : students) {
             Map<Long, String> perRequirement = new LinkedHashMap<>();
+            List<Long> notRequired = new ArrayList<>();
             for (DocumentRequirement r : requirements) {
                 perRequirement.put(r.getId(), statuses.getOrDefault(s.getId() + "-" + r.getId(), "ASSIGNED"));
+                // Batch 21: N/A sa report (hindi "Missing")
+                if (!RequirementAudience.appliesTo(r, s)) notRequired.add(r.getId());
             }
             String midtermKey = s.getId() + "-" + midtermId;
             String finalKey = s.getId() + "-" + finalId;
@@ -234,11 +237,11 @@ public class ReportSourceService {
                     "CHECKED".equals(midterm) ? scores.get(midtermKey) : null,
                     fin, EvaluationAccess.isOpen(s, EvaluationAccess.FINAL), started.contains(finalKey),
                     "CHECKED".equals(fin) ? scores.get(finalKey) : null,
-                    perRequirement, nz(s.getOjtSubjectCode()), nz(ContactNumbers.joined(s))));
+                    perRequirement, nz(s.getOjtSubjectCode()), nz(ContactNumbers.joined(s)), notRequired));
         }
         List<ListRequirement> columns = requirements.stream()
                 .map(r -> new ListRequirement(r.getId(), nz(r.getTitle()), nz(r.getType()).toLowerCase(),
-                        EvaluationAccess.isBuiltIn(r)))
+                        EvaluationAccess.isBuiltIn(r), RequirementAudience.audience(r)))
                 .toList();
         // Mga section na ginagamit na (para sa dropdown; walang bagong section mula sa report)
         List<String> sections = students.stream()

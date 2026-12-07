@@ -11,7 +11,8 @@ public record TrackingResponse(
         List<RequirementColumn> requirements,
         List<StudentRow> students) {
 
-    public record RequirementColumn(Long id, String title, Timestamp dueDate) {}
+    /** appliesTo: Batch 21, "ALL", "FEMALE" o "MALE" */
+    public record RequirementColumn(Long id, String title, Timestamp dueDate, String appliesTo) {}
 
     public record StudentRow(
             Long id,
@@ -41,5 +42,7 @@ public record TrackingResponse(
             /* Batch 16: Student.accountDisplay */
             String accountState,
             /* Batch 16: Subject code */
-            String ojtSubjectCode) {}
+            String ojtSubjectCode,
+            /* Batch 21: mga requirement na hindi para sa student na ito (N/A; may naiwang status kung may file) */
+            List<Long> notRequired) {}
 }

@@ -529,6 +529,10 @@ export default function Requirements() {
                     instructions={i.instructions}
                     requirementId={i.id}
                     refreshKey={refreshKey}
+                    appliesTo={i.appliesTo}
+                    applicableCount={i.applicableCount}
+                    classSize={i.classSize}
+                    noGenderCount={i.noGenderCount}
                     onOpenSubmissions={() =>
                       navigate(
                         `/coordinator/document-requirements/${i.id}/submissions`,

@@ -58,6 +58,12 @@ public class CoordinatorRequirementController {
             return ResponseEntity.badRequest().body("Title is too long (max 255 characters).");
         }
 
+        // Batch 21: "Who needs this?" ay opsyonal; wala = Everyone
+        String appliesTo = com.iodev.practicum.service.RequirementAudience.parse(request.getAppliesTo());
+        if (appliesTo == null) {
+            return ResponseEntity.badRequest().body("Choose Everyone, Female students only or Male students only.");
+        }
+
         String instructions = request.getInstructions() == null ? "" : request.getInstructions().trim();
         if (instructions.length() > 5000) {
             return ResponseEntity.badRequest().body("Instructions are too long (max 5000 characters).");
@@ -99,10 +105,12 @@ public class CoordinatorRequirementController {
         requirement.setInstructions(instructions.isEmpty() ? null : instructions);
         requirement.setDueDate(dueDate);
         requirement.setIsArchived(false);
+        requirement.setAppliesTo(appliesTo);
 
         DocumentRequirement saved = documentRequirementRepository.save(requirement);
 
         return ResponseEntity.ok(
-                new TrackingResponse.RequirementColumn(saved.getId(), saved.getTitle(), saved.getDueDate()));
+                new TrackingResponse.RequirementColumn(saved.getId(), saved.getTitle(), saved.getDueDate(),
+                        com.iodev.practicum.service.RequirementAudience.audience(saved)));
     }
 }

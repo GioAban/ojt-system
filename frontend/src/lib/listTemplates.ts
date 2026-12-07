@@ -124,7 +124,9 @@ function studentCells(source: ReportSource) {
 
 const refsOf = (s: ReportStudent) => ({ studentId: s.id, departmentId: s.departmentId });
 
-function requirementResult(status: TrackingStatus, type: string, placement: string): string {
+export function requirementResult(status: TrackingStatus, type: string, placement: string, notRequired = false): string {
+  // Batch 21: hindi para sa student: N/A (hindi "Missing", kahit may naiwang ipinasa)
+  if (notRequired) return "N/A";
   switch (status) {
     case "CHECKED": return "Evaluated";
     case "FOR_CHECKING": return "Submitted";
@@ -210,9 +212,10 @@ const TEMPLATES: Record<ListTemplate, TemplateDef> = {
         const requirement = `${REQUIREMENT_TYPE[r.type] ?? r.type}: ${r.title}`;
         for (const s of source.data.students) {
           const status = extra.get(s.id)?.requirementStatuses[String(r.id)] ?? "ASSIGNED";
+          const notRequired = extra.get(s.id)?.notRequired?.includes(r.id) ?? false;
           rows.push({
             id: `${s.id}-${r.id}`, group: requirement, groupOrder: order, refs: refsOf(s),
-            cells: { ...cells(s), requirement, result: requirementResult(status, r.type, s.status) },
+            cells: { ...cells(s), requirement, result: requirementResult(status, r.type, s.status, notRequired) },
           });
         }
       });

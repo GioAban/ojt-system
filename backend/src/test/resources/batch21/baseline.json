@@ -1,0 +1,4573 @@
+{
+  "tracking.initial" : {
+    "body" : {
+      "requirements" : [ {
+        "dueDate" : "<date>",
+        "id" : "REQ_I1",
+        "title" : "B21 Demo I1"
+      }, {
+        "dueDate" : "<date>",
+        "id" : "REQ_I2",
+        "title" : "B21 Demo I2"
+      }, {
+        "dueDate" : null,
+        "id" : "REQ_I3",
+        "title" : "B21 Demo I3"
+      } ],
+      "semesterId" : "SEM",
+      "students" : [ {
+        "accountState" : "REGISTERED",
+        "companyName" : null,
+        "completedDate" : null,
+        "departmentName" : null,
+        "deployedAt" : null,
+        "employabilityLevel" : null,
+        "endTrainingDate" : null,
+        "firstname" : "Demo F1",
+        "hiredDate" : null,
+        "id" : "STU_F1",
+        "jobRelated" : null,
+        "lastname" : "Batch21 F1",
+        "middleInitial" : null,
+        "moaStatus" : null,
+        "ojtSubjectCode" : null,
+        "predictedAt" : null,
+        "predictedLevel" : null,
+        "predictionConfidence" : null,
+        "startTrainingDate" : null,
+        "status" : "For Approval",
+        "statuses" : {
+          "REQ_I1" : "CHECKED",
+          "REQ_I2" : "FOR_CHECKING",
+          "REQ_I3" : "ASSIGNED"
+        },
+        "studentNumber" : "B21-F1-<tag>",
+        "subjectCode" : "X",
+        "trainingFrom" : null,
+        "trainingTo" : null
+      }, {
+        "accountState" : "REGISTERED",
+        "companyName" : "B21 Demo Company",
+        "completedDate" : null,
+        "departmentName" : "B21 Demo Department",
+        "deployedAt" : null,
+        "employabilityLevel" : null,
+        "endTrainingDate" : null,
+        "firstname" : "Demo F2",
+        "hiredDate" : null,
+        "id" : "STU_F2",
+        "jobRelated" : null,
+        "lastname" : "Batch21 F2",
+        "middleInitial" : null,
+        "moaStatus" : null,
+        "ojtSubjectCode" : null,
+        "predictedAt" : null,
+        "predictedLevel" : null,
+        "predictionConfidence" : null,
+        "startTrainingDate" : null,
+        "status" : "Approved",
+        "statuses" : {
+          "REQ_I1" : "INVALID",
+          "REQ_I2" : "ASSIGNED",
+          "REQ_I3" : "ASSIGNED"
+        },
+        "studentNumber" : "B21-F2-<tag>",
+        "subjectCode" : "X",
+        "trainingFrom" : null,
+        "trainingTo" : null
+      }, {
+        "accountState" : "REGISTERED",
+        "companyName" : "B21 Demo Company",
+        "completedDate" : null,
+        "departmentName" : "B21 Demo Department",
+        "deployedAt" : null,
+        "employabilityLevel" : null,
+        "endTrainingDate" : null,
+        "firstname" : "Demo F3",
+        "hiredDate" : null,
+        "id" : "STU_F3",
+        "jobRelated" : null,
+        "lastname" : "Batch21 F3",
+        "middleInitial" : null,
+        "moaStatus" : null,
+        "ojtSubjectCode" : null,
+        "predictedAt" : null,
+        "predictedLevel" : null,
+        "predictionConfidence" : null,
+        "startTrainingDate" : null,
+        "status" : "Deployed",
+        "statuses" : {
+          "REQ_I1" : "CHECKED",
+          "REQ_I2" : "ASSIGNED",
+          "REQ_I3" : "ASSIGNED"
+        },
+        "studentNumber" : "B21-F3-<tag>",
+        "subjectCode" : "X",
+        "trainingFrom" : null,
+        "trainingTo" : null
+      }, {
+        "accountState" : "REGISTERED",
+        "companyName" : "B21 Demo Company",
+        "completedDate" : null,
+        "departmentName" : "B21 Demo Department",
+        "deployedAt" : null,
+        "employabilityLevel" : null,
+        "endTrainingDate" : null,
+        "firstname" : "Demo F4",
+        "hiredDate" : null,
+        "id" : "STU_F4",
+        "jobRelated" : null,
+        "lastname" : "Batch21 F4",
+        "middleInitial" : null,
+        "moaStatus" : null,
+        "ojtSubjectCode" : null,
+        "predictedAt" : null,
+        "predictedLevel" : null,
+        "predictionConfidence" : null,
+        "startTrainingDate" : null,
+        "status" : "Completed",
+        "statuses" : {
+          "REQ_I1" : "ASSIGNED",
+          "REQ_I2" : "ASSIGNED",
+          "REQ_I3" : "ASSIGNED"
+        },
+        "studentNumber" : "B21-F4-<tag>",
+        "subjectCode" : "X",
+        "trainingFrom" : null,
+        "trainingTo" : null
+      }, {
+        "accountState" : "REGISTERED",
+        "companyName" : "B21 Demo Company",
+        "completedDate" : null,
+        "departmentName" : "B21 Demo Department",
+        "deployedAt" : null,
+        "employabilityLevel" : null,
+        "endTrainingDate" : null,
+        "firstname" : "Demo M1",
+        "hiredDate" : null,
+        "id" : "STU_M1",
+        "jobRelated" : null,
+        "lastname" : "Batch21 M1",
+        "middleInitial" : null,
+        "moaStatus" : null,
+        "ojtSubjectCode" : null,
+        "predictedAt" : null,
+        "predictedLevel" : null,
+        "predictionConfidence" : null,
+        "startTrainingDate" : null,
+        "status" : "Deployed",
+        "statuses" : {
+          "REQ_I1" : "FOR_CHECKING",
+          "REQ_I2" : "ASSIGNED",
+          "REQ_I3" : "ASSIGNED"
+        },
+        "studentNumber" : "B21-M1-<tag>",
+        "subjectCode" : "X",
+        "trainingFrom" : null,
+        "trainingTo" : null
+      }, {
+        "accountState" : "REGISTERED",
+        "companyName" : "B21 Demo Company",
+        "completedDate" : null,
+        "departmentName" : "B21 Demo Department",
+        "deployedAt" : null,
+        "employabilityLevel" : null,
+        "endTrainingDate" : null,
+        "firstname" : "Demo M2",
+        "hiredDate" : null,
+        "id" : "STU_M2",
+        "jobRelated" : null,
+        "lastname" : "Batch21 M2",
+        "middleInitial" : null,
+        "moaStatus" : null,
+        "ojtSubjectCode" : null,
+        "predictedAt" : null,
+        "predictedLevel" : null,
+        "predictionConfidence" : null,
+        "startTrainingDate" : null,
+        "status" : "Completed",
+        "statuses" : {
+          "REQ_I1" : "ASSIGNED",
+          "REQ_I2" : "ASSIGNED",
+          "REQ_I3" : "CHECKED"
+        },
+        "studentNumber" : "B21-M2-<tag>",
+        "subjectCode" : "X",
+        "trainingFrom" : null,
+        "trainingTo" : null
+      }, {
+        "accountState" : "REGISTERED",
+        "companyName" : null,
+        "completedDate" : null,
+        "departmentName" : null,
+        "deployedAt" : null,
+        "employabilityLevel" : null,
+        "endTrainingDate" : null,
+        "firstname" : "Demo M3",
+        "hiredDate" : null,
+        "id" : "STU_M3",
+        "jobRelated" : null,
+        "lastname" : "Batch21 M3",
+        "middleInitial" : null,
+        "moaStatus" : null,
+        "ojtSubjectCode" : null,
+        "predictedAt" : null,
+        "predictedLevel" : null,
+        "predictionConfidence" : null,
+        "startTrainingDate" : null,
+        "status" : "For Approval",
+        "statuses" : {
+          "REQ_I1" : "ASSIGNED",
+          "REQ_I2" : "ASSIGNED",
+          "REQ_I3" : "ASSIGNED"
+        },
+        "studentNumber" : "B21-M3-<tag>",
+        "subjectCode" : "X",
+        "trainingFrom" : null,
+        "trainingTo" : null
+      } ],
+      "type" : "initial"
+    },
+    "status" : 200
+  },
+  "requirements.initial" : {
+    "body" : [ {
+      "archived" : false,
+      "createdAt" : "<date>",
+      "dueDate" : "<date>",
+      "id" : "REQ_I1",
+      "instructions" : "Demo instructions I1",
+      "openCount" : null,
+      "stats" : {
+        "checked" : 2,
+        "forChecking" : 1,
+        "invalid" : 1,
+        "total" : 7
+      },
+      "studentCount" : null,
+      "systemKey" : null,
+      "title" : "B21 Demo I1"
+    }, {
+      "archived" : false,
+      "createdAt" : "<date>",
+      "dueDate" : "<date>",
+      "id" : "REQ_I2",
+      "instructions" : "Demo instructions I2",
+      "openCount" : null,
+      "stats" : {
+        "checked" : 0,
+        "forChecking" : 1,
+        "invalid" : 0,
+        "total" : 7
+      },
+      "studentCount" : null,
+      "systemKey" : null,
+      "title" : "B21 Demo I2"
+    }, {
+      "archived" : false,
+      "createdAt" : "<date>",
+      "dueDate" : null,
+      "id" : "REQ_I3",
+      "instructions" : "Demo instructions I3",
+      "openCount" : null,
+      "stats" : {
+        "checked" : 1,
+        "forChecking" : 0,
+        "invalid" : 0,
+        "total" : 7
+      },
+      "studentCount" : null,
+      "systemKey" : null,
+      "title" : "B21 Demo I3"
+    } ],
+    "status" : 200
+  },
+  "tracking.pre" : {
+    "body" : {
+      "requirements" : [ {
+        "dueDate" : "<date>",
+        "id" : "REQ_P1",
+        "title" : "B21 Demo P1"
+      }, {
+        "dueDate" : "<date>",
+        "id" : "REQ_P2",
+        "title" : "B21 Demo P2"
+      } ],
+      "semesterId" : "SEM",
+      "students" : [ {
+        "accountState" : "REGISTERED",
+        "companyName" : null,
+        "completedDate" : null,
+        "departmentName" : null,
+        "deployedAt" : null,
+        "employabilityLevel" : null,
+        "endTrainingDate" : null,
+        "firstname" : "Demo F1",
+        "hiredDate" : null,
+        "id" : "STU_F1",
+        "jobRelated" : null,
+        "lastname" : "Batch21 F1",
+        "middleInitial" : null,
+        "moaStatus" : null,
+        "ojtSubjectCode" : null,
+        "predictedAt" : null,
+        "predictedLevel" : null,
+        "predictionConfidence" : null,
+        "startTrainingDate" : null,
+        "status" : "For Approval",
+        "statuses" : {
+          "REQ_P1" : "ASSIGNED",
+          "REQ_P2" : "ASSIGNED"
+        },
+        "studentNumber" : "B21-F1-<tag>",
+        "subjectCode" : "X",
+        "trainingFrom" : null,
+        "trainingTo" : null
+      }, {
+        "accountState" : "REGISTERED",
+        "companyName" : "B21 Demo Company",
+        "completedDate" : null,
+        "departmentName" : "B21 Demo Department",
+        "deployedAt" : null,
+        "employabilityLevel" : null,
+        "endTrainingDate" : null,
+        "firstname" : "Demo F2",
+        "hiredDate" : null,
+        "id" : "STU_F2",
+        "jobRelated" : null,
+        "lastname" : "Batch21 F2",
+        "middleInitial" : null,
+        "moaStatus" : null,
+        "ojtSubjectCode" : null,
+        "predictedAt" : null,
+        "predictedLevel" : null,
+        "predictionConfidence" : null,
+        "startTrainingDate" : null,
+        "status" : "Approved",
+        "statuses" : {
+          "REQ_P1" : "FOR_CHECKING",
+          "REQ_P2" : "ASSIGNED"
+        },
+        "studentNumber" : "B21-F2-<tag>",
+        "subjectCode" : "X",
+        "trainingFrom" : null,
+        "trainingTo" : null
+      }, {
+        "accountState" : "REGISTERED",
+        "companyName" : "B21 Demo Company",
+        "completedDate" : null,
+        "departmentName" : "B21 Demo Department",
+        "deployedAt" : null,
+        "employabilityLevel" : null,
+        "endTrainingDate" : null,
+        "firstname" : "Demo F3",
+        "hiredDate" : null,
+        "id" : "STU_F3",
+        "jobRelated" : null,
+        "lastname" : "Batch21 F3",
+        "middleInitial" : null,
+        "moaStatus" : null,
+        "ojtSubjectCode" : null,
+        "predictedAt" : null,
+        "predictedLevel" : null,
+        "predictionConfidence" : null,
+        "startTrainingDate" : null,
+        "status" : "Deployed",
+        "statuses" : {
+          "REQ_P1" : "CHECKED",
+          "REQ_P2" : "ASSIGNED"
+        },
+        "studentNumber" : "B21-F3-<tag>",
+        "subjectCode" : "X",
+        "trainingFrom" : null,
+        "trainingTo" : null
+      }, {
+        "accountState" : "REGISTERED",
+        "companyName" : "B21 Demo Company",
+        "completedDate" : null,
+        "departmentName" : "B21 Demo Department",
+        "deployedAt" : null,
+        "employabilityLevel" : null,
+        "endTrainingDate" : null,
+        "firstname" : "Demo F4",
+        "hiredDate" : null,
+        "id" : "STU_F4",
+        "jobRelated" : null,
+        "lastname" : "Batch21 F4",
+        "middleInitial" : null,
+        "moaStatus" : null,
+        "ojtSubjectCode" : null,
+        "predictedAt" : null,
+        "predictedLevel" : null,
+        "predictionConfidence" : null,
+        "startTrainingDate" : null,
+        "status" : "Completed",
+        "statuses" : {
+          "REQ_P1" : "ASSIGNED",
+          "REQ_P2" : "INVALID"
+        },
+        "studentNumber" : "B21-F4-<tag>",
+        "subjectCode" : "X",
+        "trainingFrom" : null,
+        "trainingTo" : null
+      }, {
+        "accountState" : "REGISTERED",
+        "companyName" : "B21 Demo Company",
+        "completedDate" : null,
+        "departmentName" : "B21 Demo Department",
+        "deployedAt" : null,
+        "employabilityLevel" : null,
+        "endTrainingDate" : null,
+        "firstname" : "Demo M1",
+        "hiredDate" : null,
+        "id" : "STU_M1",
+        "jobRelated" : null,
+        "lastname" : "Batch21 M1",
+        "middleInitial" : null,
+        "moaStatus" : null,
+        "ojtSubjectCode" : null,
+        "predictedAt" : null,
+        "predictedLevel" : null,
+        "predictionConfidence" : null,
+        "startTrainingDate" : null,
+        "status" : "Deployed",
+        "statuses" : {
+          "REQ_P1" : "CHECKED",
+          "REQ_P2" : "ASSIGNED"
+        },
+        "studentNumber" : "B21-M1-<tag>",
+        "subjectCode" : "X",
+        "trainingFrom" : null,
+        "trainingTo" : null
+      }, {
+        "accountState" : "REGISTERED",
+        "companyName" : "B21 Demo Company",
+        "completedDate" : null,
+        "departmentName" : "B21 Demo Department",
+        "deployedAt" : null,
+        "employabilityLevel" : null,
+        "endTrainingDate" : null,
+        "firstname" : "Demo M2",
+        "hiredDate" : null,
+        "id" : "STU_M2",
+        "jobRelated" : null,
+        "lastname" : "Batch21 M2",
+        "middleInitial" : null,
+        "moaStatus" : null,
+        "ojtSubjectCode" : null,
+        "predictedAt" : null,
+        "predictedLevel" : null,
+        "predictionConfidence" : null,
+        "startTrainingDate" : null,
+        "status" : "Completed",
+        "statuses" : {
+          "REQ_P1" : "ASSIGNED",
+          "REQ_P2" : "ASSIGNED"
+        },
+        "studentNumber" : "B21-M2-<tag>",
+        "subjectCode" : "X",
+        "trainingFrom" : null,
+        "trainingTo" : null
+      }, {
+        "accountState" : "REGISTERED",
+        "companyName" : null,
+        "completedDate" : null,
+        "departmentName" : null,
+        "deployedAt" : null,
+        "employabilityLevel" : null,
+        "endTrainingDate" : null,
+        "firstname" : "Demo M3",
+        "hiredDate" : null,
+        "id" : "STU_M3",
+        "jobRelated" : null,
+        "lastname" : "Batch21 M3",
+        "middleInitial" : null,
+        "moaStatus" : null,
+        "ojtSubjectCode" : null,
+        "predictedAt" : null,
+        "predictedLevel" : null,
+        "predictionConfidence" : null,
+        "startTrainingDate" : null,
+        "status" : "For Approval",
+        "statuses" : {
+          "REQ_P1" : "ASSIGNED",
+          "REQ_P2" : "ASSIGNED"
+        },
+        "studentNumber" : "B21-M3-<tag>",
+        "subjectCode" : "X",
+        "trainingFrom" : null,
+        "trainingTo" : null
+      } ],
+      "type" : "pre"
+    },
+    "status" : 200
+  },
+  "requirements.pre" : {
+    "body" : [ {
+      "archived" : false,
+      "createdAt" : "<date>",
+      "dueDate" : "<date>",
+      "id" : "REQ_P1",
+      "instructions" : "Demo instructions P1",
+      "openCount" : null,
+      "stats" : {
+        "checked" : 2,
+        "forChecking" : 1,
+        "invalid" : 0,
+        "total" : 7
+      },
+      "studentCount" : null,
+      "systemKey" : null,
+      "title" : "B21 Demo P1"
+    }, {
+      "archived" : false,
+      "createdAt" : "<date>",
+      "dueDate" : "<date>",
+      "id" : "REQ_P2",
+      "instructions" : "Demo instructions P2",
+      "openCount" : null,
+      "stats" : {
+        "checked" : 0,
+        "forChecking" : 0,
+        "invalid" : 1,
+        "total" : 7
+      },
+      "studentCount" : null,
+      "systemKey" : null,
+      "title" : "B21 Demo P2"
+    } ],
+    "status" : 200
+  },
+  "tracking.post" : {
+    "body" : {
+      "requirements" : [ {
+        "dueDate" : "<date>",
+        "id" : "REQ_Q1",
+        "title" : "B21 Demo Q1"
+      }, {
+        "dueDate" : "<date>",
+        "id" : "REQ_Q2",
+        "title" : "B21 Demo Q2"
+      } ],
+      "semesterId" : "SEM",
+      "students" : [ {
+        "accountState" : "REGISTERED",
+        "companyName" : null,
+        "completedDate" : null,
+        "departmentName" : null,
+        "deployedAt" : null,
+        "employabilityLevel" : null,
+        "endTrainingDate" : null,
+        "firstname" : "Demo F1",
+        "hiredDate" : null,
+        "id" : "STU_F1",
+        "jobRelated" : null,
+        "lastname" : "Batch21 F1",
+        "middleInitial" : null,
+        "moaStatus" : null,
+        "ojtSubjectCode" : null,
+        "predictedAt" : null,
+        "predictedLevel" : null,
+        "predictionConfidence" : null,
+        "startTrainingDate" : null,
+        "status" : "For Approval",
+        "statuses" : {
+          "REQ_Q1" : "ASSIGNED",
+          "REQ_Q2" : "ASSIGNED"
+        },
+        "studentNumber" : "B21-F1-<tag>",
+        "subjectCode" : "X",
+        "trainingFrom" : null,
+        "trainingTo" : null
+      }, {
+        "accountState" : "REGISTERED",
+        "companyName" : "B21 Demo Company",
+        "completedDate" : null,
+        "departmentName" : "B21 Demo Department",
+        "deployedAt" : null,
+        "employabilityLevel" : null,
+        "endTrainingDate" : null,
+        "firstname" : "Demo F2",
+        "hiredDate" : null,
+        "id" : "STU_F2",
+        "jobRelated" : null,
+        "lastname" : "Batch21 F2",
+        "middleInitial" : null,
+        "moaStatus" : null,
+        "ojtSubjectCode" : null,
+        "predictedAt" : null,
+        "predictedLevel" : null,
+        "predictionConfidence" : null,
+        "startTrainingDate" : null,
+        "status" : "Approved",
+        "statuses" : {
+          "REQ_Q1" : "ASSIGNED",
+          "REQ_Q2" : "ASSIGNED"
+        },
+        "studentNumber" : "B21-F2-<tag>",
+        "subjectCode" : "X",
+        "trainingFrom" : null,
+        "trainingTo" : null
+      }, {
+        "accountState" : "REGISTERED",
+        "companyName" : "B21 Demo Company",
+        "completedDate" : null,
+        "departmentName" : "B21 Demo Department",
+        "deployedAt" : null,
+        "employabilityLevel" : null,
+        "endTrainingDate" : null,
+        "firstname" : "Demo F3",
+        "hiredDate" : null,
+        "id" : "STU_F3",
+        "jobRelated" : null,
+        "lastname" : "Batch21 F3",
+        "middleInitial" : null,
+        "moaStatus" : null,
+        "ojtSubjectCode" : null,
+        "predictedAt" : null,
+        "predictedLevel" : null,
+        "predictionConfidence" : null,
+        "startTrainingDate" : null,
+        "status" : "Deployed",
+        "statuses" : {
+          "REQ_Q1" : "FOR_CHECKING",
+          "REQ_Q2" : "ASSIGNED"
+        },
+        "studentNumber" : "B21-F3-<tag>",
+        "subjectCode" : "X",
+        "trainingFrom" : null,
+        "trainingTo" : null
+      }, {
+        "accountState" : "REGISTERED",
+        "companyName" : "B21 Demo Company",
+        "completedDate" : null,
+        "departmentName" : "B21 Demo Department",
+        "deployedAt" : null,
+        "employabilityLevel" : null,
+        "endTrainingDate" : null,
+        "firstname" : "Demo F4",
+        "hiredDate" : null,
+        "id" : "STU_F4",
+        "jobRelated" : null,
+        "lastname" : "Batch21 F4",
+        "middleInitial" : null,
+        "moaStatus" : null,
+        "ojtSubjectCode" : null,
+        "predictedAt" : null,
+        "predictedLevel" : null,
+        "predictionConfidence" : null,
+        "startTrainingDate" : null,
+        "status" : "Completed",
+        "statuses" : {
+          "REQ_Q1" : "CHECKED",
+          "REQ_Q2" : "ASSIGNED"
+        },
+        "studentNumber" : "B21-F4-<tag>",
+        "subjectCode" : "X",
+        "trainingFrom" : null,
+        "trainingTo" : null
+      }, {
+        "accountState" : "REGISTERED",
+        "companyName" : "B21 Demo Company",
+        "completedDate" : null,
+        "departmentName" : "B21 Demo Department",
+        "deployedAt" : null,
+        "employabilityLevel" : null,
+        "endTrainingDate" : null,
+        "firstname" : "Demo M1",
+        "hiredDate" : null,
+        "id" : "STU_M1",
+        "jobRelated" : null,
+        "lastname" : "Batch21 M1",
+        "middleInitial" : null,
+        "moaStatus" : null,
+        "ojtSubjectCode" : null,
+        "predictedAt" : null,
+        "predictedLevel" : null,
+        "predictionConfidence" : null,
+        "startTrainingDate" : null,
+        "status" : "Deployed",
+        "statuses" : {
+          "REQ_Q1" : "INVALID",
+          "REQ_Q2" : "ASSIGNED"
+        },
+        "studentNumber" : "B21-M1-<tag>",
+        "subjectCode" : "X",
+        "trainingFrom" : null,
+        "trainingTo" : null
+      }, {
+        "accountState" : "REGISTERED",
+        "companyName" : "B21 Demo Company",
+        "completedDate" : null,
+        "departmentName" : "B21 Demo Department",
+        "deployedAt" : null,
+        "employabilityLevel" : null,
+        "endTrainingDate" : null,
+        "firstname" : "Demo M2",
+        "hiredDate" : null,
+        "id" : "STU_M2",
+        "jobRelated" : null,
+        "lastname" : "Batch21 M2",
+        "middleInitial" : null,
+        "moaStatus" : null,
+        "ojtSubjectCode" : null,
+        "predictedAt" : null,
+        "predictedLevel" : null,
+        "predictionConfidence" : null,
+        "startTrainingDate" : null,
+        "status" : "Completed",
+        "statuses" : {
+          "REQ_Q1" : "ASSIGNED",
+          "REQ_Q2" : "FOR_CHECKING"
+        },
+        "studentNumber" : "B21-M2-<tag>",
+        "subjectCode" : "X",
+        "trainingFrom" : null,
+        "trainingTo" : null
+      }, {
+        "accountState" : "REGISTERED",
+        "companyName" : null,
+        "completedDate" : null,
+        "departmentName" : null,
+        "deployedAt" : null,
+        "employabilityLevel" : null,
+        "endTrainingDate" : null,
+        "firstname" : "Demo M3",
+        "hiredDate" : null,
+        "id" : "STU_M3",
+        "jobRelated" : null,
+        "lastname" : "Batch21 M3",
+        "middleInitial" : null,
+        "moaStatus" : null,
+        "ojtSubjectCode" : null,
+        "predictedAt" : null,
+        "predictedLevel" : null,
+        "predictionConfidence" : null,
+        "startTrainingDate" : null,
+        "status" : "For Approval",
+        "statuses" : {
+          "REQ_Q1" : "ASSIGNED",
+          "REQ_Q2" : "ASSIGNED"
+        },
+        "studentNumber" : "B21-M3-<tag>",
+        "subjectCode" : "X",
+        "trainingFrom" : null,
+        "trainingTo" : null
+      } ],
+      "type" : "post"
+    },
+    "status" : 200
+  },
+  "requirements.post" : {
+    "body" : [ {
+      "archived" : false,
+      "createdAt" : "<date>",
+      "dueDate" : "<date>",
+      "id" : "REQ_Q1",
+      "instructions" : "Demo instructions Q1",
+      "openCount" : null,
+      "stats" : {
+        "checked" : 1,
+        "forChecking" : 1,
+        "invalid" : 1,
+        "total" : 7
+      },
+      "studentCount" : null,
+      "systemKey" : null,
+      "title" : "B21 Demo Q1"
+    }, {
+      "archived" : false,
+      "createdAt" : "<date>",
+      "dueDate" : "<date>",
+      "id" : "REQ_Q2",
+      "instructions" : "Demo instructions Q2",
+      "openCount" : null,
+      "stats" : {
+        "checked" : 0,
+        "forChecking" : 1,
+        "invalid" : 0,
+        "total" : 7
+      },
+      "studentCount" : null,
+      "systemKey" : null,
+      "title" : "B21 Demo Q2"
+    } ],
+    "status" : 200
+  },
+  "submissions.REQ_I1" : {
+    "body" : {
+      "archived" : false,
+      "dueDate" : "<date>",
+      "instructions" : "Demo instructions I1",
+      "materials" : [ ],
+      "requirementId" : "REQ_I1",
+      "students" : [ {
+        "files" : [ {
+          "id" : "-FILE_F1_I1",
+          "kind" : "FILE",
+          "name" : "demo-F1-I1.pdf",
+          "url" : null
+        } ],
+        "firstname" : "Demo F1",
+        "lastname" : "Batch21 F1",
+        "middleInitial" : null,
+        "status" : "CHECKED",
+        "studentId" : "STU_F1",
+        "studentNumber" : "B21-F1-<tag>"
+      }, {
+        "files" : [ {
+          "id" : "-FILE_F2_I1",
+          "kind" : "FILE",
+          "name" : "demo-F2-I1.pdf",
+          "url" : null
+        } ],
+        "firstname" : "Demo F2",
+        "lastname" : "Batch21 F2",
+        "middleInitial" : null,
+        "status" : "INVALID",
+        "studentId" : "STU_F2",
+        "studentNumber" : "B21-F2-<tag>"
+      }, {
+        "files" : [ {
+          "id" : "-FILE_F3_I1",
+          "kind" : "FILE",
+          "name" : "demo-F3-I1.pdf",
+          "url" : null
+        } ],
+        "firstname" : "Demo F3",
+        "lastname" : "Batch21 F3",
+        "middleInitial" : null,
+        "status" : "CHECKED",
+        "studentId" : "STU_F3",
+        "studentNumber" : "B21-F3-<tag>"
+      }, {
+        "files" : [ ],
+        "firstname" : "Demo F4",
+        "lastname" : "Batch21 F4",
+        "middleInitial" : null,
+        "status" : "ASSIGNED",
+        "studentId" : "STU_F4",
+        "studentNumber" : "B21-F4-<tag>"
+      }, {
+        "files" : [ {
+          "id" : "-FILE_M1_I1",
+          "kind" : "FILE",
+          "name" : "demo-M1-I1.pdf",
+          "url" : null
+        } ],
+        "firstname" : "Demo M1",
+        "lastname" : "Batch21 M1",
+        "middleInitial" : null,
+        "status" : "FOR_CHECKING",
+        "studentId" : "STU_M1",
+        "studentNumber" : "B21-M1-<tag>"
+      }, {
+        "files" : [ ],
+        "firstname" : "Demo M2",
+        "lastname" : "Batch21 M2",
+        "middleInitial" : null,
+        "status" : "ASSIGNED",
+        "studentId" : "STU_M2",
+        "studentNumber" : "B21-M2-<tag>"
+      }, {
+        "files" : [ {
+          "id" : "-FILE_M3_I1",
+          "kind" : "FILE",
+          "name" : "demo-M3-I1.pdf",
+          "url" : null
+        } ],
+        "firstname" : "Demo M3",
+        "lastname" : "Batch21 M3",
+        "middleInitial" : null,
+        "status" : "ASSIGNED",
+        "studentId" : "STU_M3",
+        "studentNumber" : "B21-M3-<tag>"
+      } ],
+      "systemKey" : null,
+      "title" : "B21 Demo I1",
+      "type" : "initial"
+    },
+    "status" : 200
+  },
+  "submissions.REQ_I2" : {
+    "body" : {
+      "archived" : false,
+      "dueDate" : "<date>",
+      "instructions" : "Demo instructions I2",
+      "materials" : [ ],
+      "requirementId" : "REQ_I2",
+      "students" : [ {
+        "files" : [ {
+          "id" : "-FILE_F1_I2",
+          "kind" : "FILE",
+          "name" : "demo-F1-I2.pdf",
+          "url" : null
+        } ],
+        "firstname" : "Demo F1",
+        "lastname" : "Batch21 F1",
+        "middleInitial" : null,
+        "status" : "FOR_CHECKING",
+        "studentId" : "STU_F1",
+        "studentNumber" : "B21-F1-<tag>"
+      }, {
+        "files" : [ ],
+        "firstname" : "Demo F2",
+        "lastname" : "Batch21 F2",
+        "middleInitial" : null,
+        "status" : "ASSIGNED",
+        "studentId" : "STU_F2",
+        "studentNumber" : "B21-F2-<tag>"
+      }, {
+        "files" : [ ],
+        "firstname" : "Demo F3",
+        "lastname" : "Batch21 F3",
+        "middleInitial" : null,
+        "status" : "ASSIGNED",
+        "studentId" : "STU_F3",
+        "studentNumber" : "B21-F3-<tag>"
+      }, {
+        "files" : [ ],
+        "firstname" : "Demo F4",
+        "lastname" : "Batch21 F4",
+        "middleInitial" : null,
+        "status" : "ASSIGNED",
+        "studentId" : "STU_F4",
+        "studentNumber" : "B21-F4-<tag>"
+      }, {
+        "files" : [ ],
+        "firstname" : "Demo M1",
+        "lastname" : "Batch21 M1",
+        "middleInitial" : null,
+        "status" : "ASSIGNED",
+        "studentId" : "STU_M1",
+        "studentNumber" : "B21-M1-<tag>"
+      }, {
+        "files" : [ ],
+        "firstname" : "Demo M2",
+        "lastname" : "Batch21 M2",
+        "middleInitial" : null,
+        "status" : "ASSIGNED",
+        "studentId" : "STU_M2",
+        "studentNumber" : "B21-M2-<tag>"
+      }, {
+        "files" : [ ],
+        "firstname" : "Demo M3",
+        "lastname" : "Batch21 M3",
+        "middleInitial" : null,
+        "status" : "ASSIGNED",
+        "studentId" : "STU_M3",
+        "studentNumber" : "B21-M3-<tag>"
+      } ],
+      "systemKey" : null,
+      "title" : "B21 Demo I2",
+      "type" : "initial"
+    },
+    "status" : 200
+  },
+  "submissions.REQ_I3" : {
+    "body" : {
+      "archived" : false,
+      "dueDate" : null,
+      "instructions" : "Demo instructions I3",
+      "materials" : [ ],
+      "requirementId" : "REQ_I3",
+      "students" : [ {
+        "files" : [ ],
+        "firstname" : "Demo F1",
+        "lastname" : "Batch21 F1",
+        "middleInitial" : null,
+        "status" : "ASSIGNED",
+        "studentId" : "STU_F1",
+        "studentNumber" : "B21-F1-<tag>"
+      }, {
+        "files" : [ ],
+        "firstname" : "Demo F2",
+        "lastname" : "Batch21 F2",
+        "middleInitial" : null,
+        "status" : "ASSIGNED",
+        "studentId" : "STU_F2",
+        "studentNumber" : "B21-F2-<tag>"
+      }, {
+        "files" : [ ],
+        "firstname" : "Demo F3",
+        "lastname" : "Batch21 F3",
+        "middleInitial" : null,
+        "status" : "ASSIGNED",
+        "studentId" : "STU_F3",
+        "studentNumber" : "B21-F3-<tag>"
+      }, {
+        "files" : [ ],
+        "firstname" : "Demo F4",
+        "lastname" : "Batch21 F4",
+        "middleInitial" : null,
+        "status" : "ASSIGNED",
+        "studentId" : "STU_F4",
+        "studentNumber" : "B21-F4-<tag>"
+      }, {
+        "files" : [ ],
+        "firstname" : "Demo M1",
+        "lastname" : "Batch21 M1",
+        "middleInitial" : null,
+        "status" : "ASSIGNED",
+        "studentId" : "STU_M1",
+        "studentNumber" : "B21-M1-<tag>"
+      }, {
+        "files" : [ ],
+        "firstname" : "Demo M2",
+        "lastname" : "Batch21 M2",
+        "middleInitial" : null,
+        "status" : "CHECKED",
+        "studentId" : "STU_M2",
+        "studentNumber" : "B21-M2-<tag>"
+      }, {
+        "files" : [ ],
+        "firstname" : "Demo M3",
+        "lastname" : "Batch21 M3",
+        "middleInitial" : null,
+        "status" : "ASSIGNED",
+        "studentId" : "STU_M3",
+        "studentNumber" : "B21-M3-<tag>"
+      } ],
+      "systemKey" : null,
+      "title" : "B21 Demo I3",
+      "type" : "initial"
+    },
+    "status" : 200
+  },
+  "submissions.REQ_P1" : {
+    "body" : {
+      "archived" : false,
+      "dueDate" : "<date>",
+      "instructions" : "Demo instructions P1",
+      "materials" : [ ],
+      "requirementId" : "REQ_P1",
+      "students" : [ {
+        "files" : [ ],
+        "firstname" : "Demo F1",
+        "lastname" : "Batch21 F1",
+        "middleInitial" : null,
+        "status" : "ASSIGNED",
+        "studentId" : "STU_F1",
+        "studentNumber" : "B21-F1-<tag>"
+      }, {
+        "files" : [ {
+          "id" : "-FILE_F2_P1",
+          "kind" : "FILE",
+          "name" : "demo-F2-P1.pdf",
+          "url" : null
+        } ],
+        "firstname" : "Demo F2",
+        "lastname" : "Batch21 F2",
+        "middleInitial" : null,
+        "status" : "FOR_CHECKING",
+        "studentId" : "STU_F2",
+        "studentNumber" : "B21-F2-<tag>"
+      }, {
+        "files" : [ {
+          "id" : "-FILE_F3_P1",
+          "kind" : "FILE",
+          "name" : "demo-F3-P1.pdf",
+          "url" : null
+        } ],
+        "firstname" : "Demo F3",
+        "lastname" : "Batch21 F3",
+        "middleInitial" : null,
+        "status" : "CHECKED",
+        "studentId" : "STU_F3",
+        "studentNumber" : "B21-F3-<tag>"
+      }, {
+        "files" : [ ],
+        "firstname" : "Demo F4",
+        "lastname" : "Batch21 F4",
+        "middleInitial" : null,
+        "status" : "ASSIGNED",
+        "studentId" : "STU_F4",
+        "studentNumber" : "B21-F4-<tag>"
+      }, {
+        "files" : [ {
+          "id" : "-FILE_M1_P1",
+          "kind" : "FILE",
+          "name" : "demo-M1-P1.pdf",
+          "url" : null
+        } ],
+        "firstname" : "Demo M1",
+        "lastname" : "Batch21 M1",
+        "middleInitial" : null,
+        "status" : "CHECKED",
+        "studentId" : "STU_M1",
+        "studentNumber" : "B21-M1-<tag>"
+      }, {
+        "files" : [ ],
+        "firstname" : "Demo M2",
+        "lastname" : "Batch21 M2",
+        "middleInitial" : null,
+        "status" : "ASSIGNED",
+        "studentId" : "STU_M2",
+        "studentNumber" : "B21-M2-<tag>"
+      }, {
+        "files" : [ ],
+        "firstname" : "Demo M3",
+        "lastname" : "Batch21 M3",
+        "middleInitial" : null,
+        "status" : "ASSIGNED",
+        "studentId" : "STU_M3",
+        "studentNumber" : "B21-M3-<tag>"
+      } ],
+      "systemKey" : null,
+      "title" : "B21 Demo P1",
+      "type" : "pre"
+    },
+    "status" : 200
+  },
+  "submissions.REQ_P2" : {
+    "body" : {
+      "archived" : false,
+      "dueDate" : "<date>",
+      "instructions" : "Demo instructions P2",
+      "materials" : [ ],
+      "requirementId" : "REQ_P2",
+      "students" : [ {
+        "files" : [ ],
+        "firstname" : "Demo F1",
+        "lastname" : "Batch21 F1",
+        "middleInitial" : null,
+        "status" : "ASSIGNED",
+        "studentId" : "STU_F1",
+        "studentNumber" : "B21-F1-<tag>"
+      }, {
+        "files" : [ ],
+        "firstname" : "Demo F2",
+        "lastname" : "Batch21 F2",
+        "middleInitial" : null,
+        "status" : "ASSIGNED",
+        "studentId" : "STU_F2",
+        "studentNumber" : "B21-F2-<tag>"
+      }, {
+        "files" : [ ],
+        "firstname" : "Demo F3",
+        "lastname" : "Batch21 F3",
+        "middleInitial" : null,
+        "status" : "ASSIGNED",
+        "studentId" : "STU_F3",
+        "studentNumber" : "B21-F3-<tag>"
+      }, {
+        "files" : [ ],
+        "firstname" : "Demo F4",
+        "lastname" : "Batch21 F4",
+        "middleInitial" : null,
+        "status" : "INVALID",
+        "studentId" : "STU_F4",
+        "studentNumber" : "B21-F4-<tag>"
+      }, {
+        "files" : [ ],
+        "firstname" : "Demo M1",
+        "lastname" : "Batch21 M1",
+        "middleInitial" : null,
+        "status" : "ASSIGNED",
+        "studentId" : "STU_M1",
+        "studentNumber" : "B21-M1-<tag>"
+      }, {
+        "files" : [ ],
+        "firstname" : "Demo M2",
+        "lastname" : "Batch21 M2",
+        "middleInitial" : null,
+        "status" : "ASSIGNED",
+        "studentId" : "STU_M2",
+        "studentNumber" : "B21-M2-<tag>"
+      }, {
+        "files" : [ ],
+        "firstname" : "Demo M3",
+        "lastname" : "Batch21 M3",
+        "middleInitial" : null,
+        "status" : "ASSIGNED",
+        "studentId" : "STU_M3",
+        "studentNumber" : "B21-M3-<tag>"
+      } ],
+      "systemKey" : null,
+      "title" : "B21 Demo P2",
+      "type" : "pre"
+    },
+    "status" : 200
+  },
+  "submissions.REQ_Q1" : {
+    "body" : {
+      "archived" : false,
+      "dueDate" : "<date>",
+      "instructions" : "Demo instructions Q1",
+      "materials" : [ ],
+      "requirementId" : "REQ_Q1",
+      "students" : [ {
+        "files" : [ ],
+        "firstname" : "Demo F1",
+        "lastname" : "Batch21 F1",
+        "middleInitial" : null,
+        "status" : "ASSIGNED",
+        "studentId" : "STU_F1",
+        "studentNumber" : "B21-F1-<tag>"
+      }, {
+        "files" : [ ],
+        "firstname" : "Demo F2",
+        "lastname" : "Batch21 F2",
+        "middleInitial" : null,
+        "status" : "ASSIGNED",
+        "studentId" : "STU_F2",
+        "studentNumber" : "B21-F2-<tag>"
+      }, {
+        "files" : [ {
+          "id" : "-FILE_F3_Q1",
+          "kind" : "FILE",
+          "name" : "demo-F3-Q1.pdf",
+          "url" : null
+        } ],
+        "firstname" : "Demo F3",
+        "lastname" : "Batch21 F3",
+        "middleInitial" : null,
+        "status" : "FOR_CHECKING",
+        "studentId" : "STU_F3",
+        "studentNumber" : "B21-F3-<tag>"
+      }, {
+        "files" : [ {
+          "id" : "-FILE_F4_Q1",
+          "kind" : "FILE",
+          "name" : "demo-F4-Q1.pdf",
+          "url" : null
+        } ],
+        "firstname" : "Demo F4",
+        "lastname" : "Batch21 F4",
+        "middleInitial" : null,
+        "status" : "CHECKED",
+        "studentId" : "STU_F4",
+        "studentNumber" : "B21-F4-<tag>"
+      }, {
+        "files" : [ {
+          "id" : "-FILE_M1_Q1",
+          "kind" : "FILE",
+          "name" : "demo-M1-Q1.pdf",
+          "url" : null
+        } ],
+        "firstname" : "Demo M1",
+        "lastname" : "Batch21 M1",
+        "middleInitial" : null,
+        "status" : "INVALID",
+        "studentId" : "STU_M1",
+        "studentNumber" : "B21-M1-<tag>"
+      }, {
+        "files" : [ ],
+        "firstname" : "Demo M2",
+        "lastname" : "Batch21 M2",
+        "middleInitial" : null,
+        "status" : "ASSIGNED",
+        "studentId" : "STU_M2",
+        "studentNumber" : "B21-M2-<tag>"
+      }, {
+        "files" : [ ],
+        "firstname" : "Demo M3",
+        "lastname" : "Batch21 M3",
+        "middleInitial" : null,
+        "status" : "ASSIGNED",
+        "studentId" : "STU_M3",
+        "studentNumber" : "B21-M3-<tag>"
+      } ],
+      "systemKey" : null,
+      "title" : "B21 Demo Q1",
+      "type" : "post"
+    },
+    "status" : 200
+  },
+  "submissions.REQ_Q2" : {
+    "body" : {
+      "archived" : false,
+      "dueDate" : "<date>",
+      "instructions" : "Demo instructions Q2",
+      "materials" : [ ],
+      "requirementId" : "REQ_Q2",
+      "students" : [ {
+        "files" : [ ],
+        "firstname" : "Demo F1",
+        "lastname" : "Batch21 F1",
+        "middleInitial" : null,
+        "status" : "ASSIGNED",
+        "studentId" : "STU_F1",
+        "studentNumber" : "B21-F1-<tag>"
+      }, {
+        "files" : [ ],
+        "firstname" : "Demo F2",
+        "lastname" : "Batch21 F2",
+        "middleInitial" : null,
+        "status" : "ASSIGNED",
+        "studentId" : "STU_F2",
+        "studentNumber" : "B21-F2-<tag>"
+      }, {
+        "files" : [ ],
+        "firstname" : "Demo F3",
+        "lastname" : "Batch21 F3",
+        "middleInitial" : null,
+        "status" : "ASSIGNED",
+        "studentId" : "STU_F3",
+        "studentNumber" : "B21-F3-<tag>"
+      }, {
+        "files" : [ ],
+        "firstname" : "Demo F4",
+        "lastname" : "Batch21 F4",
+        "middleInitial" : null,
+        "status" : "ASSIGNED",
+        "studentId" : "STU_F4",
+        "studentNumber" : "B21-F4-<tag>"
+      }, {
+        "files" : [ ],
+        "firstname" : "Demo M1",
+        "lastname" : "Batch21 M1",
+        "middleInitial" : null,
+        "status" : "ASSIGNED",
+        "studentId" : "STU_M1",
+        "studentNumber" : "B21-M1-<tag>"
+      }, {
+        "files" : [ {
+          "id" : "-FILE_M2_Q2",
+          "kind" : "FILE",
+          "name" : "demo-M2-Q2.pdf",
+          "url" : null
+        } ],
+        "firstname" : "Demo M2",
+        "lastname" : "Batch21 M2",
+        "middleInitial" : null,
+        "status" : "FOR_CHECKING",
+        "studentId" : "STU_M2",
+        "studentNumber" : "B21-M2-<tag>"
+      }, {
+        "files" : [ ],
+        "firstname" : "Demo M3",
+        "lastname" : "Batch21 M3",
+        "middleInitial" : null,
+        "status" : "ASSIGNED",
+        "studentId" : "STU_M3",
+        "studentNumber" : "B21-M3-<tag>"
+      } ],
+      "systemKey" : null,
+      "title" : "B21 Demo Q2",
+      "type" : "post"
+    },
+    "status" : 200
+  },
+  "dashboard" : {
+    "body" : {
+      "almostDone" : [ ],
+      "almostDoneCount" : 0,
+      "averageProgress" : 9,
+      "deployment" : {
+        "assigned" : 5,
+        "unassigned" : 2
+      },
+      "generatedAt" : "<date>",
+      "hours" : {
+        "rendered" : 7E+2,
+        "required" : 3402,
+        "studentsWithoutDuration" : 0,
+        "withoutDuration" : [ ]
+      },
+      "inactive" : [ ],
+      "inactiveCount" : 0,
+      "needsAttention" : [ {
+        "id" : "STU_M1",
+        "name" : "Batch21 M1, Demo M1",
+        "overall" : 13,
+        "reasons" : [ "0 DTR hours", "1 requirement returned as invalid" ]
+      }, {
+        "id" : "STU_F3",
+        "name" : "Batch21 F3, Demo F3",
+        "overall" : 21,
+        "reasons" : [ "0 DTR hours", "5 requirements not checked yet" ]
+      } ],
+      "needsAttentionCount" : 2,
+      "progressBuckets" : [ {
+        "count" : 7,
+        "label" : "0–25%"
+      }, {
+        "count" : 0,
+        "label" : "26–50%"
+      }, {
+        "count" : 0,
+        "label" : "51–75%"
+      }, {
+        "count" : 0,
+        "label" : "76–100%"
+      } ],
+      "semester" : {
+        "id" : "SEM",
+        "name" : "B21 <tag>"
+      },
+      "status" : [ {
+        "count" : 2,
+        "label" : "For Approval"
+      }, {
+        "count" : 1,
+        "label" : "Approved"
+      }, {
+        "count" : 2,
+        "label" : "Deployed"
+      }, {
+        "count" : 2,
+        "label" : "Completed"
+      } ],
+      "submissions" : {
+        "dtr" : {
+          "late" : 0,
+          "missing" : 0,
+          "notYetDue" : 0,
+          "onTime" : 0
+        },
+        "mostMissing" : [ {
+          "kind" : "requirement",
+          "missing" : 4,
+          "title" : "B21 Demo I1"
+        }, {
+          "kind" : "requirement",
+          "missing" : 4,
+          "title" : "B21 Demo P1"
+        }, {
+          "kind" : "requirement",
+          "missing" : 2,
+          "title" : "B21 Demo Q1"
+        } ],
+        "requirements" : {
+          "late" : 8,
+          "missing" : 10,
+          "notYetDue" : 22,
+          "onTime" : 3
+        }
+      },
+      "totals" : {
+        "companies" : 1,
+        "departments" : 1,
+        "students" : 7
+      },
+      "unassigned" : [ {
+        "id" : "STU_F1",
+        "name" : "Batch21 F1, Demo F1",
+        "status" : "For Approval"
+      }, {
+        "id" : "STU_M3",
+        "name" : "Batch21 M3, Demo M3",
+        "status" : "For Approval"
+      } ]
+    },
+    "status" : 200
+  },
+  "todo" : {
+    "body" : {
+      "forChecking" : 5,
+      "notSetUp" : 0,
+      "notSetUpExpiringSoon" : 0,
+      "pendingApplications" : 0
+    },
+    "status" : 200
+  },
+  "analytics.requirements" : {
+    "dtr" : {
+      "late" : 0,
+      "missing" : 0,
+      "notYetDue" : 0,
+      "onTime" : 0
+    },
+    "requirements" : {
+      "late" : 8,
+      "missing" : 10,
+      "notYetDue" : 22,
+      "onTime" : 3
+    },
+    "timeliness" : [ {
+      "label" : "B21 Demo I1",
+      "values" : {
+        "late" : 3.0,
+        "missing" : 4.0,
+        "notYetDue" : 0.0,
+        "onTime" : 0.0
+      }
+    }, {
+      "label" : "B21 Demo I2",
+      "values" : {
+        "late" : 0.0,
+        "missing" : 0.0,
+        "notYetDue" : 6.0,
+        "onTime" : 1.0
+      }
+    }, {
+      "label" : "B21 Demo I3",
+      "values" : {
+        "late" : 0.0,
+        "missing" : 0.0,
+        "notYetDue" : 6.0,
+        "onTime" : 1.0
+      }
+    }, {
+      "label" : "B21 Demo P1",
+      "values" : {
+        "late" : 3.0,
+        "missing" : 4.0,
+        "notYetDue" : 0.0,
+        "onTime" : 0.0
+      }
+    }, {
+      "label" : "B21 Demo P2",
+      "values" : {
+        "late" : 0.0,
+        "missing" : 0.0,
+        "notYetDue" : 7.0,
+        "onTime" : 0.0
+      }
+    }, {
+      "label" : "B21 Demo Q1",
+      "values" : {
+        "late" : 2.0,
+        "missing" : 2.0,
+        "notYetDue" : 0.0,
+        "onTime" : 0.0
+      }
+    }, {
+      "label" : "B21 Demo Q2",
+      "values" : {
+        "late" : 0.0,
+        "missing" : 0.0,
+        "notYetDue" : 3.0,
+        "onTime" : 1.0
+      }
+    } ]
+  },
+  "analytics.requirementCounts" : [ {
+    "checked" : 2,
+    "due" : "<date>",
+    "expected" : 7,
+    "forChecking" : 1,
+    "id" : "REQ_I1",
+    "invalid" : 1,
+    "missing" : 3,
+    "semesterId" : "SEM",
+    "title" : "B21 Demo I1"
+  }, {
+    "checked" : 0,
+    "due" : "<date>",
+    "expected" : 7,
+    "forChecking" : 1,
+    "id" : "REQ_I2",
+    "invalid" : 0,
+    "missing" : 6,
+    "semesterId" : "SEM",
+    "title" : "B21 Demo I2"
+  }, {
+    "checked" : 1,
+    "due" : null,
+    "expected" : 7,
+    "forChecking" : 0,
+    "id" : "REQ_I3",
+    "invalid" : 0,
+    "missing" : 6,
+    "semesterId" : "SEM",
+    "title" : "B21 Demo I3"
+  }, {
+    "checked" : 2,
+    "due" : "<date>",
+    "expected" : 7,
+    "forChecking" : 1,
+    "id" : "REQ_P1",
+    "invalid" : 0,
+    "missing" : 4,
+    "semesterId" : "SEM",
+    "title" : "B21 Demo P1"
+  }, {
+    "checked" : 0,
+    "due" : "<date>",
+    "expected" : 7,
+    "forChecking" : 0,
+    "id" : "REQ_P2",
+    "invalid" : 1,
+    "missing" : 6,
+    "semesterId" : "SEM",
+    "title" : "B21 Demo P2"
+  }, {
+    "checked" : 1,
+    "due" : "<date>",
+    "expected" : 4,
+    "forChecking" : 1,
+    "id" : "REQ_Q1",
+    "invalid" : 1,
+    "missing" : 1,
+    "semesterId" : "SEM",
+    "title" : "B21 Demo Q1"
+  }, {
+    "checked" : 0,
+    "due" : "<date>",
+    "expected" : 4,
+    "forChecking" : 1,
+    "id" : "REQ_Q2",
+    "invalid" : 0,
+    "missing" : 3,
+    "semesterId" : "SEM",
+    "title" : "B21 Demo Q2"
+  } ],
+  "analytics.activity" : {
+    "accepting" : false,
+    "accountStatus" : [ {
+      "key" : "NOT_REGISTERED",
+      "label" : "Not registered",
+      "value" : 0.0
+    }, {
+      "key" : "IMPORTED",
+      "label" : "Imported, first login pending",
+      "value" : 0.0
+    }, {
+      "key" : "TEMPORARY",
+      "label" : "Temporary password",
+      "value" : 0.0
+    }, {
+      "key" : "EXPIRED",
+      "label" : "Password expired",
+      "value" : 0.0
+    }, {
+      "key" : "REGISTERED",
+      "label" : "Registered",
+      "value" : 7.0
+    }, {
+      "key" : "DISABLED",
+      "label" : "Disabled",
+      "value" : 0.0
+    }, {
+      "key" : "ARCHIVED",
+      "label" : "Archived",
+      "value" : 1.0
+    } ],
+    "applications" : [ ],
+    "dtrStatus" : [ ],
+    "evaluationStatus" : [ {
+      "label" : "Midterm",
+      "values" : {
+        "checked" : 0.0,
+        "forChecking" : 0.0,
+        "invalid" : 0.0,
+        "missing" : 4.0
+      }
+    }, {
+      "label" : "Final",
+      "values" : {
+        "checked" : 0.0,
+        "forChecking" : 0.0,
+        "invalid" : 0.0,
+        "missing" : 4.0
+      }
+    } ],
+    "heatmap" : {
+      "cells" : [ [ 13 ], [ 0 ], [ 0 ], [ 0 ] ],
+      "rows" : [ "Requirements", "Weekly reports", "DTR", "Evaluations" ],
+      "weeks" : [ "<date>" ]
+    },
+    "perMonth" : [ ],
+    "perRequirement" : [ {
+      "label" : "B21 Demo I1",
+      "values" : {
+        "checked" : 2.0,
+        "forChecking" : 1.0,
+        "invalid" : 1.0,
+        "missing" : 3.0
+      }
+    }, {
+      "label" : "B21 Demo I2",
+      "values" : {
+        "checked" : 0.0,
+        "forChecking" : 1.0,
+        "invalid" : 0.0,
+        "missing" : 6.0
+      }
+    }, {
+      "label" : "B21 Demo I3",
+      "values" : {
+        "checked" : 1.0,
+        "forChecking" : 0.0,
+        "invalid" : 0.0,
+        "missing" : 6.0
+      }
+    }, {
+      "label" : "B21 Demo P1",
+      "values" : {
+        "checked" : 2.0,
+        "forChecking" : 1.0,
+        "invalid" : 0.0,
+        "missing" : 4.0
+      }
+    }, {
+      "label" : "B21 Demo P2",
+      "values" : {
+        "checked" : 0.0,
+        "forChecking" : 0.0,
+        "invalid" : 1.0,
+        "missing" : 6.0
+      }
+    }, {
+      "label" : "B21 Demo Q1",
+      "values" : {
+        "checked" : 1.0,
+        "forChecking" : 1.0,
+        "invalid" : 1.0,
+        "missing" : 1.0
+      }
+    }, {
+      "label" : "B21 Demo Q2",
+      "values" : {
+        "checked" : 0.0,
+        "forChecking" : 1.0,
+        "invalid" : 0.0,
+        "missing" : 3.0
+      }
+    } ],
+    "requests" : [ ],
+    "weekly" : [ ],
+    "weeklyOverall" : [ {
+      "key" : "checked",
+      "label" : "Checked",
+      "value" : 0.0
+    }, {
+      "key" : "forChecking",
+      "label" : "For checking",
+      "value" : 0.0
+    }, {
+      "key" : "invalid",
+      "label" : "Needs revision",
+      "value" : 0.0
+    }, {
+      "key" : "missing",
+      "label" : "Not submitted",
+      "value" : 0.0
+    } ]
+  },
+  "export.requirements" : [ [ "Semester", "Student ID", "Last name", "First name", "Requirement", "Type", "Due date", "Status", "First upload", "Last upload", "On time / late", "Files" ], [ "B21 <tag>", "B21-F1-<tag>", "Batch21 F1", "Demo F1", "B21 Demo I1", "Initial", "<date>", "Checked", "<date>", "<date>", "Late", "1" ], [ "B21 <tag>", "B21-F2-<tag>", "Batch21 F2", "Demo F2", "B21 Demo I1", "Initial", "<date>", "Needs revision", "<date>", "<date>", "Missing", "1" ], [ "B21 <tag>", "B21-F3-<tag>", "Batch21 F3", "Demo F3", "B21 Demo I1", "Initial", "<date>", "Checked", "<date>", "<date>", "Late", "1" ], [ "B21 <tag>", "B21-F4-<tag>", "Batch21 F4", "Demo F4", "B21 Demo I1", "Initial", "<date>", "Not submitted", "Missing", "0" ], [ "B21 <tag>", "B21-M1-<tag>", "Batch21 M1", "Demo M1", "B21 Demo I1", "Initial", "<date>", "For checking", "<date>", "<date>", "Late", "1" ], [ "B21 <tag>", "B21-M2-<tag>", "Batch21 M2", "Demo M2", "B21 Demo I1", "Initial", "<date>", "Not submitted", "Missing", "0" ], [ "B21 <tag>", "B21-M3-<tag>", "Batch21 M3", "Demo M3", "B21 Demo I1", "Initial", "<date>", "Not submitted", "<date>", "<date>", "Missing", "1" ], [ "B21 <tag>", "B21-F1-<tag>", "Batch21 F1", "Demo F1", "B21 Demo I2", "Initial", "<date>", "For checking", "<date>", "<date>", "On time", "1" ], [ "B21 <tag>", "B21-F2-<tag>", "Batch21 F2", "Demo F2", "B21 Demo I2", "Initial", "<date>", "Not submitted", "Not yet due", "0" ], [ "B21 <tag>", "B21-F3-<tag>", "Batch21 F3", "Demo F3", "B21 Demo I2", "Initial", "<date>", "Not submitted", "Not yet due", "0" ], [ "B21 <tag>", "B21-F4-<tag>", "Batch21 F4", "Demo F4", "B21 Demo I2", "Initial", "<date>", "Not submitted", "Not yet due", "0" ], [ "B21 <tag>", "B21-M1-<tag>", "Batch21 M1", "Demo M1", "B21 Demo I2", "Initial", "<date>", "Not submitted", "Not yet due", "0" ], [ "B21 <tag>", "B21-M2-<tag>", "Batch21 M2", "Demo M2", "B21 Demo I2", "Initial", "<date>", "Not submitted", "Not yet due", "0" ], [ "B21 <tag>", "B21-M3-<tag>", "Batch21 M3", "Demo M3", "B21 Demo I2", "Initial", "<date>", "Not submitted", "Not yet due", "0" ], [ "B21 <tag>", "B21-F1-<tag>", "Batch21 F1", "Demo F1", "B21 Demo I3", "Initial", "Not submitted", "Not yet due", "0" ], [ "B21 <tag>", "B21-F2-<tag>", "Batch21 F2", "Demo F2", "B21 Demo I3", "Initial", "Not submitted", "Not yet due", "0" ], [ "B21 <tag>", "B21-F3-<tag>", "Batch21 F3", "Demo F3", "B21 Demo I3", "Initial", "Not submitted", "Not yet due", "0" ], [ "B21 <tag>", "B21-F4-<tag>", "Batch21 F4", "Demo F4", "B21 Demo I3", "Initial", "Not submitted", "Not yet due", "0" ], [ "B21 <tag>", "B21-M1-<tag>", "Batch21 M1", "Demo M1", "B21 Demo I3", "Initial", "Not submitted", "Not yet due", "0" ], [ "B21 <tag>", "B21-M2-<tag>", "Batch21 M2", "Demo M2", "B21 Demo I3", "Initial", "Checked", "On time", "0" ], [ "B21 <tag>", "B21-M3-<tag>", "Batch21 M3", "Demo M3", "B21 Demo I3", "Initial", "Not submitted", "Not yet due", "0" ], [ "B21 <tag>", "B21-F1-<tag>", "Batch21 F1", "Demo F1", "B21 Demo P1", "Pre-deployment", "<date>", "Not submitted", "Missing", "0" ], [ "B21 <tag>", "B21-F2-<tag>", "Batch21 F2", "Demo F2", "B21 Demo P1", "Pre-deployment", "<date>", "For checking", "<date>", "<date>", "Late", "1" ], [ "B21 <tag>", "B21-F3-<tag>", "Batch21 F3", "Demo F3", "B21 Demo P1", "Pre-deployment", "<date>", "Checked", "<date>", "<date>", "Late", "1" ], [ "B21 <tag>", "B21-F4-<tag>", "Batch21 F4", "Demo F4", "B21 Demo P1", "Pre-deployment", "<date>", "Not submitted", "Missing", "0" ], [ "B21 <tag>", "B21-M1-<tag>", "Batch21 M1", "Demo M1", "B21 Demo P1", "Pre-deployment", "<date>", "Checked", "<date>", "<date>", "Late", "1" ], [ "B21 <tag>", "B21-M2-<tag>", "Batch21 M2", "Demo M2", "B21 Demo P1", "Pre-deployment", "<date>", "Not submitted", "Missing", "0" ], [ "B21 <tag>", "B21-M3-<tag>", "Batch21 M3", "Demo M3", "B21 Demo P1", "Pre-deployment", "<date>", "Not submitted", "Missing", "0" ], [ "B21 <tag>", "B21-F1-<tag>", "Batch21 F1", "Demo F1", "B21 Demo P2", "Pre-deployment", "<date>", "Not submitted", "Not yet due", "0" ], [ "B21 <tag>", "B21-F2-<tag>", "Batch21 F2", "Demo F2", "B21 Demo P2", "Pre-deployment", "<date>", "Not submitted", "Not yet due", "0" ], [ "B21 <tag>", "B21-F3-<tag>", "Batch21 F3", "Demo F3", "B21 Demo P2", "Pre-deployment", "<date>", "Not submitted", "Not yet due", "0" ], [ "B21 <tag>", "B21-F4-<tag>", "Batch21 F4", "Demo F4", "B21 Demo P2", "Pre-deployment", "<date>", "Needs revision", "Not yet due", "0" ], [ "B21 <tag>", "B21-M1-<tag>", "Batch21 M1", "Demo M1", "B21 Demo P2", "Pre-deployment", "<date>", "Not submitted", "Not yet due", "0" ], [ "B21 <tag>", "B21-M2-<tag>", "Batch21 M2", "Demo M2", "B21 Demo P2", "Pre-deployment", "<date>", "Not submitted", "Not yet due", "0" ], [ "B21 <tag>", "B21-M3-<tag>", "Batch21 M3", "Demo M3", "B21 Demo P2", "Pre-deployment", "<date>", "Not submitted", "Not yet due", "0" ], [ "B21 <tag>", "B21-F3-<tag>", "Batch21 F3", "Demo F3", "B21 Demo Q1", "Post-deployment", "<date>", "For checking", "<date>", "<date>", "Late", "1" ], [ "B21 <tag>", "B21-F4-<tag>", "Batch21 F4", "Demo F4", "B21 Demo Q1", "Post-deployment", "<date>", "Checked", "<date>", "<date>", "Late", "1" ], [ "B21 <tag>", "B21-M1-<tag>", "Batch21 M1", "Demo M1", "B21 Demo Q1", "Post-deployment", "<date>", "Needs revision", "<date>", "<date>", "Missing", "1" ], [ "B21 <tag>", "B21-M2-<tag>", "Batch21 M2", "Demo M2", "B21 Demo Q1", "Post-deployment", "<date>", "Not submitted", "Missing", "0" ], [ "B21 <tag>", "B21-F3-<tag>", "Batch21 F3", "Demo F3", "B21 Demo Q2", "Post-deployment", "<date>", "Not submitted", "Not yet due", "0" ], [ "B21 <tag>", "B21-F4-<tag>", "Batch21 F4", "Demo F4", "B21 Demo Q2", "Post-deployment", "<date>", "Not submitted", "Not yet due", "0" ], [ "B21 <tag>", "B21-M1-<tag>", "Batch21 M1", "Demo M1", "B21 Demo Q2", "Post-deployment", "<date>", "Not submitted", "Not yet due", "0" ], [ "B21 <tag>", "B21-M2-<tag>", "Batch21 M2", "Demo M2", "B21 Demo Q2", "Post-deployment", "<date>", "For checking", "<date>", "<date>", "On time", "1" ] ],
+  "reports.lists" : {
+    "requirements" : [ {
+      "builtIn" : false,
+      "id" : "REQ_I1",
+      "title" : "B21 Demo I1",
+      "type" : "initial"
+    }, {
+      "builtIn" : false,
+      "id" : "REQ_I2",
+      "title" : "B21 Demo I2",
+      "type" : "initial"
+    }, {
+      "builtIn" : false,
+      "id" : "REQ_I3",
+      "title" : "B21 Demo I3",
+      "type" : "initial"
+    }, {
+      "builtIn" : false,
+      "id" : "REQ_P1",
+      "title" : "B21 Demo P1",
+      "type" : "pre"
+    }, {
+      "builtIn" : false,
+      "id" : "REQ_P2",
+      "title" : "B21 Demo P2",
+      "type" : "pre"
+    }, {
+      "builtIn" : false,
+      "id" : "REQ_Q1",
+      "title" : "B21 Demo Q1",
+      "type" : "post"
+    }, {
+      "builtIn" : false,
+      "id" : "REQ_Q2",
+      "title" : "B21 Demo Q2",
+      "type" : "post"
+    } ],
+    "sections" : [ "X" ],
+    "students" : [ {
+      "contacts" : "09171234567",
+      "finalOpen" : false,
+      "finalScore" : null,
+      "finalStarted" : false,
+      "finalStatus" : "ASSIGNED",
+      "id" : "STU_F1",
+      "midtermOpen" : false,
+      "midtermScore" : null,
+      "midtermStarted" : false,
+      "midtermStatus" : "ASSIGNED",
+      "ojtSubjectCode" : "",
+      "renderedHours" : 100.00,
+      "requiredHours" : 486.00,
+      "requirementStatuses" : {
+        "REQ_I1" : "CHECKED",
+        "REQ_I2" : "FOR_CHECKING",
+        "REQ_I3" : "ASSIGNED",
+        "REQ_P1" : "ASSIGNED",
+        "REQ_P2" : "ASSIGNED",
+        "REQ_Q1" : "ASSIGNED",
+        "REQ_Q2" : "ASSIGNED"
+      },
+      "studentNumber" : "B21-F1-<tag>",
+      "subjectCode" : "X"
+    }, {
+      "contacts" : "09171234567",
+      "finalOpen" : false,
+      "finalScore" : null,
+      "finalStarted" : false,
+      "finalStatus" : "ASSIGNED",
+      "id" : "STU_F2",
+      "midtermOpen" : false,
+      "midtermScore" : null,
+      "midtermStarted" : false,
+      "midtermStatus" : "ASSIGNED",
+      "ojtSubjectCode" : "",
+      "renderedHours" : 100.00,
+      "requiredHours" : 486.00,
+      "requirementStatuses" : {
+        "REQ_I1" : "INVALID",
+        "REQ_I2" : "ASSIGNED",
+        "REQ_I3" : "ASSIGNED",
+        "REQ_P1" : "FOR_CHECKING",
+        "REQ_P2" : "ASSIGNED",
+        "REQ_Q1" : "ASSIGNED",
+        "REQ_Q2" : "ASSIGNED"
+      },
+      "studentNumber" : "B21-F2-<tag>",
+      "subjectCode" : "X"
+    }, {
+      "contacts" : "09171234567",
+      "finalOpen" : false,
+      "finalScore" : null,
+      "finalStarted" : false,
+      "finalStatus" : "ASSIGNED",
+      "id" : "STU_F3",
+      "midtermOpen" : false,
+      "midtermScore" : null,
+      "midtermStarted" : false,
+      "midtermStatus" : "ASSIGNED",
+      "ojtSubjectCode" : "",
+      "renderedHours" : 100.00,
+      "requiredHours" : 486.00,
+      "requirementStatuses" : {
+        "REQ_I1" : "CHECKED",
+        "REQ_I2" : "ASSIGNED",
+        "REQ_I3" : "ASSIGNED",
+        "REQ_P1" : "CHECKED",
+        "REQ_P2" : "ASSIGNED",
+        "REQ_Q1" : "FOR_CHECKING",
+        "REQ_Q2" : "ASSIGNED"
+      },
+      "studentNumber" : "B21-F3-<tag>",
+      "subjectCode" : "X"
+    }, {
+      "contacts" : "09171234567",
+      "finalOpen" : false,
+      "finalScore" : null,
+      "finalStarted" : false,
+      "finalStatus" : "ASSIGNED",
+      "id" : "STU_F4",
+      "midtermOpen" : false,
+      "midtermScore" : null,
+      "midtermStarted" : false,
+      "midtermStatus" : "ASSIGNED",
+      "ojtSubjectCode" : "",
+      "renderedHours" : 100.00,
+      "requiredHours" : 486.00,
+      "requirementStatuses" : {
+        "REQ_I1" : "ASSIGNED",
+        "REQ_I2" : "ASSIGNED",
+        "REQ_I3" : "ASSIGNED",
+        "REQ_P1" : "ASSIGNED",
+        "REQ_P2" : "INVALID",
+        "REQ_Q1" : "CHECKED",
+        "REQ_Q2" : "ASSIGNED"
+      },
+      "studentNumber" : "B21-F4-<tag>",
+      "subjectCode" : "X"
+    }, {
+      "contacts" : "09171234567",
+      "finalOpen" : false,
+      "finalScore" : null,
+      "finalStarted" : false,
+      "finalStatus" : "ASSIGNED",
+      "id" : "STU_M1",
+      "midtermOpen" : false,
+      "midtermScore" : null,
+      "midtermStarted" : false,
+      "midtermStatus" : "ASSIGNED",
+      "ojtSubjectCode" : "",
+      "renderedHours" : 100.00,
+      "requiredHours" : 486.00,
+      "requirementStatuses" : {
+        "REQ_I1" : "FOR_CHECKING",
+        "REQ_I2" : "ASSIGNED",
+        "REQ_I3" : "ASSIGNED",
+        "REQ_P1" : "CHECKED",
+        "REQ_P2" : "ASSIGNED",
+        "REQ_Q1" : "INVALID",
+        "REQ_Q2" : "ASSIGNED"
+      },
+      "studentNumber" : "B21-M1-<tag>",
+      "subjectCode" : "X"
+    }, {
+      "contacts" : "09171234567",
+      "finalOpen" : false,
+      "finalScore" : null,
+      "finalStarted" : false,
+      "finalStatus" : "ASSIGNED",
+      "id" : "STU_M2",
+      "midtermOpen" : false,
+      "midtermScore" : null,
+      "midtermStarted" : false,
+      "midtermStatus" : "ASSIGNED",
+      "ojtSubjectCode" : "",
+      "renderedHours" : 100.00,
+      "requiredHours" : 486.00,
+      "requirementStatuses" : {
+        "REQ_I1" : "ASSIGNED",
+        "REQ_I2" : "ASSIGNED",
+        "REQ_I3" : "CHECKED",
+        "REQ_P1" : "ASSIGNED",
+        "REQ_P2" : "ASSIGNED",
+        "REQ_Q1" : "ASSIGNED",
+        "REQ_Q2" : "FOR_CHECKING"
+      },
+      "studentNumber" : "B21-M2-<tag>",
+      "subjectCode" : "X"
+    }, {
+      "contacts" : "09171234567",
+      "finalOpen" : false,
+      "finalScore" : null,
+      "finalStarted" : false,
+      "finalStatus" : "ASSIGNED",
+      "id" : "STU_M3",
+      "midtermOpen" : false,
+      "midtermScore" : null,
+      "midtermStarted" : false,
+      "midtermStatus" : "ASSIGNED",
+      "ojtSubjectCode" : "",
+      "renderedHours" : 100.00,
+      "requiredHours" : 486.00,
+      "requirementStatuses" : {
+        "REQ_I1" : "ASSIGNED",
+        "REQ_I2" : "ASSIGNED",
+        "REQ_I3" : "ASSIGNED",
+        "REQ_P1" : "ASSIGNED",
+        "REQ_P2" : "ASSIGNED",
+        "REQ_Q1" : "ASSIGNED",
+        "REQ_Q2" : "ASSIGNED"
+      },
+      "studentNumber" : "B21-M3-<tag>",
+      "subjectCode" : "X"
+    } ]
+  },
+  "compliance.STU_F1" : {
+    "categories" : [ {
+      "counts" : {
+        "assigned" : 1,
+        "checked" : 1,
+        "forChecking" : 1,
+        "invalid" : 0
+      },
+      "done" : 1,
+      "key" : "initial",
+      "label" : "Initial requirements",
+      "percent" : 33,
+      "total" : 3,
+      "unit" : "checked"
+    }, {
+      "counts" : {
+        "assigned" : 2,
+        "checked" : 0,
+        "forChecking" : 0,
+        "invalid" : 0
+      },
+      "done" : 0,
+      "key" : "pre",
+      "label" : "Preliminary requirements",
+      "percent" : 0,
+      "total" : 2,
+      "unit" : "checked"
+    }, {
+      "counts" : {
+        "assigned" : 2,
+        "checked" : 0,
+        "forChecking" : 0,
+        "invalid" : 0
+      },
+      "done" : 0,
+      "key" : "post",
+      "label" : "Post requirements",
+      "percent" : 0,
+      "total" : 2,
+      "unit" : "checked"
+    }, {
+      "counts" : {
+        "assigned" : 0,
+        "checked" : 0,
+        "forChecking" : 0,
+        "invalid" : 0
+      },
+      "done" : 0,
+      "key" : "dtr",
+      "label" : "DTR (hours rendered)",
+      "percent" : 0,
+      "total" : 486,
+      "unit" : "hours"
+    }, {
+      "counts" : {
+        "assigned" : 0,
+        "checked" : 0,
+        "forChecking" : 0,
+        "invalid" : 0
+      },
+      "done" : 0,
+      "key" : "weekly",
+      "label" : "Weekly reports",
+      "percent" : 0,
+      "total" : 0,
+      "unit" : "rated"
+    } ],
+    "evaluations" : {
+      "final" : null,
+      "midterm" : null
+    },
+    "hours" : {
+      "rendered" : 1E+2,
+      "required" : 486
+    },
+    "overall" : 8,
+    "status" : "For Approval",
+    "studentId" : "STU_F1",
+    "trackingTab" : "initial"
+  },
+  "work.STU_F1" : [ {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : null,
+    "hasRecord" : false,
+    "hours" : null,
+    "id" : "REQ_I3",
+    "instructions" : "Demo instructions I3",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "ASSIGNED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo I3",
+    "type" : "initial",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : true,
+    "hours" : null,
+    "id" : "REQ_I1",
+    "instructions" : "Demo instructions I1",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "CHECKED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo I1",
+    "type" : "initial",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : true,
+    "hours" : null,
+    "id" : "REQ_I2",
+    "instructions" : "Demo instructions I2",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "FOR_CHECKING",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo I2",
+    "type" : "initial",
+    "updatedAt" : null
+  } ],
+  "notifications.STU_F1" : {
+    "body" : {
+      "items" : [ {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_I3",
+        "link" : "/student/work/requirement/REQ_I3",
+        "message" : "Your coordinator added this.",
+        "title" : "New requirement: B21 Demo I3",
+        "type" : "assigned",
+        "unread" : true
+      }, {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_I2",
+        "link" : "/student/work/requirement/REQ_I2",
+        "message" : "Your coordinator added this. Due <date>.",
+        "title" : "New requirement: B21 Demo I2",
+        "type" : "assigned",
+        "unread" : true
+      }, {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_I1",
+        "link" : "/student/work/requirement/REQ_I1",
+        "message" : "Your coordinator added this. Due <date>.",
+        "title" : "New requirement: B21 Demo I1",
+        "type" : "assigned",
+        "unread" : true
+      } ],
+      "unread" : 3
+    },
+    "status" : 200
+  },
+  "progress.STU_F1" : {
+    "body" : {
+      "categories" : [ {
+        "done" : 1,
+        "items" : [ {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo I1",
+          "state" : "done"
+        }, {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo I2",
+          "state" : "review"
+        }, {
+          "detail" : "",
+          "label" : "B21 Demo I3",
+          "state" : "pending"
+        } ],
+        "key" : "initial",
+        "label" : "Initial requirements",
+        "percent" : 33,
+        "total" : 3,
+        "unit" : "checked"
+      }, {
+        "done" : 0,
+        "items" : [ {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo P1",
+          "state" : "pending"
+        }, {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo P2",
+          "state" : "pending"
+        } ],
+        "key" : "pre",
+        "label" : "Preliminary requirements",
+        "percent" : 0,
+        "total" : 2,
+        "unit" : "checked"
+      }, {
+        "done" : 0,
+        "items" : [ {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo Q1",
+          "state" : "pending"
+        }, {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo Q2",
+          "state" : "pending"
+        } ],
+        "key" : "post",
+        "label" : "Post requirements",
+        "percent" : 0,
+        "total" : 2,
+        "unit" : "checked"
+      }, {
+        "done" : 0,
+        "items" : [ ],
+        "key" : "dtr",
+        "label" : "DTR (hours rendered)",
+        "percent" : 0,
+        "total" : 486,
+        "unit" : "hours"
+      }, {
+        "done" : 0,
+        "items" : [ ],
+        "key" : "weekly",
+        "label" : "Weekly reports",
+        "percent" : 0,
+        "total" : 0,
+        "unit" : "rated"
+      } ],
+      "journey" : [ {
+        "date" : "<date>",
+        "detail" : null,
+        "key" : "registered",
+        "label" : "Registered",
+        "state" : "done"
+      }, {
+        "date" : null,
+        "detail" : null,
+        "key" : "approved",
+        "label" : "Approved by coordinator",
+        "state" : "current"
+      }, {
+        "date" : null,
+        "detail" : null,
+        "key" : "assigned",
+        "label" : "Assigned to company",
+        "state" : "todo"
+      }, {
+        "date" : null,
+        "detail" : null,
+        "key" : "deployed",
+        "label" : "Deployed",
+        "state" : "todo"
+      }, {
+        "date" : null,
+        "detail" : null,
+        "key" : "midterm",
+        "label" : "Midterm evaluation",
+        "state" : "todo"
+      }, {
+        "date" : null,
+        "detail" : null,
+        "key" : "final",
+        "label" : "Final evaluation",
+        "state" : "todo"
+      }, {
+        "date" : null,
+        "detail" : null,
+        "key" : "completed",
+        "label" : "Completed",
+        "state" : "todo"
+      } ],
+      "overall" : 8
+    },
+    "status" : 200
+  },
+  "compliance.STU_F2" : {
+    "categories" : [ {
+      "counts" : {
+        "assigned" : 2,
+        "checked" : 0,
+        "forChecking" : 0,
+        "invalid" : 1
+      },
+      "done" : 0,
+      "key" : "initial",
+      "label" : "Initial requirements",
+      "percent" : 0,
+      "total" : 3,
+      "unit" : "checked"
+    }, {
+      "counts" : {
+        "assigned" : 1,
+        "checked" : 0,
+        "forChecking" : 1,
+        "invalid" : 0
+      },
+      "done" : 0,
+      "key" : "pre",
+      "label" : "Preliminary requirements",
+      "percent" : 0,
+      "total" : 2,
+      "unit" : "checked"
+    }, {
+      "counts" : {
+        "assigned" : 2,
+        "checked" : 0,
+        "forChecking" : 0,
+        "invalid" : 0
+      },
+      "done" : 0,
+      "key" : "post",
+      "label" : "Post requirements",
+      "percent" : 0,
+      "total" : 2,
+      "unit" : "checked"
+    }, {
+      "counts" : {
+        "assigned" : 0,
+        "checked" : 0,
+        "forChecking" : 0,
+        "invalid" : 0
+      },
+      "done" : 0,
+      "key" : "dtr",
+      "label" : "DTR (hours rendered)",
+      "percent" : 0,
+      "total" : 486,
+      "unit" : "hours"
+    }, {
+      "counts" : {
+        "assigned" : 0,
+        "checked" : 0,
+        "forChecking" : 0,
+        "invalid" : 0
+      },
+      "done" : 0,
+      "key" : "weekly",
+      "label" : "Weekly reports",
+      "percent" : 0,
+      "total" : 0,
+      "unit" : "rated"
+    } ],
+    "evaluations" : {
+      "final" : null,
+      "midterm" : null
+    },
+    "hours" : {
+      "rendered" : 1E+2,
+      "required" : 486
+    },
+    "overall" : 0,
+    "status" : "Approved",
+    "studentId" : "STU_F2",
+    "trackingTab" : "pre"
+  },
+  "work.STU_F2" : [ {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : null,
+    "hasRecord" : false,
+    "hours" : null,
+    "id" : "REQ_I3",
+    "instructions" : "Demo instructions I3",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "ASSIGNED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo I3",
+    "type" : "initial",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : true,
+    "hours" : null,
+    "id" : "REQ_I1",
+    "instructions" : "Demo instructions I1",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "INVALID",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo I1",
+    "type" : "initial",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : true,
+    "hours" : null,
+    "id" : "REQ_P1",
+    "instructions" : "Demo instructions P1",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "FOR_CHECKING",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo P1",
+    "type" : "pre",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : false,
+    "hours" : null,
+    "id" : "REQ_P2",
+    "instructions" : "Demo instructions P2",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "ASSIGNED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo P2",
+    "type" : "pre",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : false,
+    "hours" : null,
+    "id" : "REQ_I2",
+    "instructions" : "Demo instructions I2",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "ASSIGNED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo I2",
+    "type" : "initial",
+    "updatedAt" : null
+  } ],
+  "notifications.STU_F2" : {
+    "body" : {
+      "items" : [ {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_P2",
+        "link" : "/student/work/requirement/REQ_P2",
+        "message" : "Your coordinator added this. Due <date>.",
+        "title" : "New requirement: B21 Demo P2",
+        "type" : "assigned",
+        "unread" : true
+      }, {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_P1",
+        "link" : "/student/work/requirement/REQ_P1",
+        "message" : "Your coordinator added this. Due <date>.",
+        "title" : "New requirement: B21 Demo P1",
+        "type" : "assigned",
+        "unread" : true
+      }, {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_I3",
+        "link" : "/student/work/requirement/REQ_I3",
+        "message" : "Your coordinator added this.",
+        "title" : "New requirement: B21 Demo I3",
+        "type" : "assigned",
+        "unread" : true
+      }, {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_I2",
+        "link" : "/student/work/requirement/REQ_I2",
+        "message" : "Your coordinator added this. Due <date>.",
+        "title" : "New requirement: B21 Demo I2",
+        "type" : "assigned",
+        "unread" : true
+      }, {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_I1",
+        "link" : "/student/work/requirement/REQ_I1",
+        "message" : "Your coordinator added this. Due <date>.",
+        "title" : "New requirement: B21 Demo I1",
+        "type" : "assigned",
+        "unread" : true
+      } ],
+      "unread" : 5
+    },
+    "status" : 200
+  },
+  "progress.STU_F2" : {
+    "body" : {
+      "categories" : [ {
+        "done" : 0,
+        "items" : [ {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo I1",
+          "state" : "invalid"
+        }, {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo I2",
+          "state" : "pending"
+        }, {
+          "detail" : "",
+          "label" : "B21 Demo I3",
+          "state" : "pending"
+        } ],
+        "key" : "initial",
+        "label" : "Initial requirements",
+        "percent" : 0,
+        "total" : 3,
+        "unit" : "checked"
+      }, {
+        "done" : 0,
+        "items" : [ {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo P1",
+          "state" : "review"
+        }, {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo P2",
+          "state" : "pending"
+        } ],
+        "key" : "pre",
+        "label" : "Preliminary requirements",
+        "percent" : 0,
+        "total" : 2,
+        "unit" : "checked"
+      }, {
+        "done" : 0,
+        "items" : [ {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo Q1",
+          "state" : "pending"
+        }, {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo Q2",
+          "state" : "pending"
+        } ],
+        "key" : "post",
+        "label" : "Post requirements",
+        "percent" : 0,
+        "total" : 2,
+        "unit" : "checked"
+      }, {
+        "done" : 0,
+        "items" : [ ],
+        "key" : "dtr",
+        "label" : "DTR (hours rendered)",
+        "percent" : 0,
+        "total" : 486,
+        "unit" : "hours"
+      }, {
+        "done" : 0,
+        "items" : [ ],
+        "key" : "weekly",
+        "label" : "Weekly reports",
+        "percent" : 0,
+        "total" : 0,
+        "unit" : "rated"
+      } ],
+      "journey" : [ {
+        "date" : "<date>",
+        "detail" : null,
+        "key" : "registered",
+        "label" : "Registered",
+        "state" : "done"
+      }, {
+        "date" : null,
+        "detail" : null,
+        "key" : "approved",
+        "label" : "Approved by coordinator",
+        "state" : "done"
+      }, {
+        "date" : null,
+        "detail" : "B21 Demo Company – B21 Demo Department",
+        "key" : "assigned",
+        "label" : "Assigned to company",
+        "state" : "done"
+      }, {
+        "date" : null,
+        "detail" : null,
+        "key" : "deployed",
+        "label" : "Deployed",
+        "state" : "current"
+      }, {
+        "date" : null,
+        "detail" : null,
+        "key" : "midterm",
+        "label" : "Midterm evaluation",
+        "state" : "todo"
+      }, {
+        "date" : null,
+        "detail" : null,
+        "key" : "final",
+        "label" : "Final evaluation",
+        "state" : "todo"
+      }, {
+        "date" : null,
+        "detail" : null,
+        "key" : "completed",
+        "label" : "Completed",
+        "state" : "todo"
+      } ],
+      "overall" : 0
+    },
+    "status" : 200
+  },
+  "compliance.STU_F3" : {
+    "categories" : [ {
+      "counts" : {
+        "assigned" : 2,
+        "checked" : 1,
+        "forChecking" : 0,
+        "invalid" : 0
+      },
+      "done" : 1,
+      "key" : "initial",
+      "label" : "Initial requirements",
+      "percent" : 33,
+      "total" : 3,
+      "unit" : "checked"
+    }, {
+      "counts" : {
+        "assigned" : 1,
+        "checked" : 1,
+        "forChecking" : 0,
+        "invalid" : 0
+      },
+      "done" : 1,
+      "key" : "pre",
+      "label" : "Preliminary requirements",
+      "percent" : 50,
+      "total" : 2,
+      "unit" : "checked"
+    }, {
+      "counts" : {
+        "assigned" : 1,
+        "checked" : 0,
+        "forChecking" : 1,
+        "invalid" : 0
+      },
+      "done" : 0,
+      "key" : "post",
+      "label" : "Post requirements",
+      "percent" : 0,
+      "total" : 2,
+      "unit" : "checked"
+    }, {
+      "counts" : {
+        "assigned" : 0,
+        "checked" : 0,
+        "forChecking" : 0,
+        "invalid" : 0
+      },
+      "done" : 0,
+      "key" : "dtr",
+      "label" : "DTR (hours rendered)",
+      "percent" : 0,
+      "total" : 486,
+      "unit" : "hours"
+    }, {
+      "counts" : {
+        "assigned" : 0,
+        "checked" : 0,
+        "forChecking" : 0,
+        "invalid" : 0
+      },
+      "done" : 0,
+      "key" : "weekly",
+      "label" : "Weekly reports",
+      "percent" : 0,
+      "total" : 0,
+      "unit" : "rated"
+    } ],
+    "evaluations" : {
+      "final" : null,
+      "midterm" : null
+    },
+    "hours" : {
+      "rendered" : 1E+2,
+      "required" : 486
+    },
+    "overall" : 21,
+    "status" : "Deployed",
+    "studentId" : "STU_F3",
+    "trackingTab" : "pre"
+  },
+  "work.STU_F3" : [ {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : null,
+    "hasRecord" : false,
+    "hours" : null,
+    "id" : "REQ_I3",
+    "instructions" : "Demo instructions I3",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "ASSIGNED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo I3",
+    "type" : "initial",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : true,
+    "hours" : null,
+    "id" : "REQ_I1",
+    "instructions" : "Demo instructions I1",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "CHECKED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo I1",
+    "type" : "initial",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : true,
+    "hours" : null,
+    "id" : "REQ_P1",
+    "instructions" : "Demo instructions P1",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "CHECKED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo P1",
+    "type" : "pre",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : true,
+    "hours" : null,
+    "id" : "REQ_Q1",
+    "instructions" : "Demo instructions Q1",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "FOR_CHECKING",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo Q1",
+    "type" : "post",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : false,
+    "hours" : null,
+    "id" : "REQ_P2",
+    "instructions" : "Demo instructions P2",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "ASSIGNED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo P2",
+    "type" : "pre",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : false,
+    "hours" : null,
+    "id" : "REQ_I2",
+    "instructions" : "Demo instructions I2",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "ASSIGNED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo I2",
+    "type" : "initial",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : false,
+    "hours" : null,
+    "id" : "REQ_Q2",
+    "instructions" : "Demo instructions Q2",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "ASSIGNED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo Q2",
+    "type" : "post",
+    "updatedAt" : null
+  } ],
+  "notifications.STU_F3" : {
+    "body" : {
+      "items" : [ {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_Q2",
+        "link" : "/student/work/requirement/REQ_Q2",
+        "message" : "Your coordinator added this. Due <date>.",
+        "title" : "New requirement: B21 Demo Q2",
+        "type" : "assigned",
+        "unread" : true
+      }, {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_Q1",
+        "link" : "/student/work/requirement/REQ_Q1",
+        "message" : "Your coordinator added this. Due <date>.",
+        "title" : "New requirement: B21 Demo Q1",
+        "type" : "assigned",
+        "unread" : true
+      }, {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_P2",
+        "link" : "/student/work/requirement/REQ_P2",
+        "message" : "Your coordinator added this. Due <date>.",
+        "title" : "New requirement: B21 Demo P2",
+        "type" : "assigned",
+        "unread" : true
+      }, {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_P1",
+        "link" : "/student/work/requirement/REQ_P1",
+        "message" : "Your coordinator added this. Due <date>.",
+        "title" : "New requirement: B21 Demo P1",
+        "type" : "assigned",
+        "unread" : true
+      }, {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_I3",
+        "link" : "/student/work/requirement/REQ_I3",
+        "message" : "Your coordinator added this.",
+        "title" : "New requirement: B21 Demo I3",
+        "type" : "assigned",
+        "unread" : true
+      }, {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_I2",
+        "link" : "/student/work/requirement/REQ_I2",
+        "message" : "Your coordinator added this. Due <date>.",
+        "title" : "New requirement: B21 Demo I2",
+        "type" : "assigned",
+        "unread" : true
+      }, {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_I1",
+        "link" : "/student/work/requirement/REQ_I1",
+        "message" : "Your coordinator added this. Due <date>.",
+        "title" : "New requirement: B21 Demo I1",
+        "type" : "assigned",
+        "unread" : true
+      } ],
+      "unread" : 7
+    },
+    "status" : 200
+  },
+  "progress.STU_F3" : {
+    "body" : {
+      "categories" : [ {
+        "done" : 1,
+        "items" : [ {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo I1",
+          "state" : "done"
+        }, {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo I2",
+          "state" : "pending"
+        }, {
+          "detail" : "",
+          "label" : "B21 Demo I3",
+          "state" : "pending"
+        } ],
+        "key" : "initial",
+        "label" : "Initial requirements",
+        "percent" : 33,
+        "total" : 3,
+        "unit" : "checked"
+      }, {
+        "done" : 1,
+        "items" : [ {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo P1",
+          "state" : "done"
+        }, {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo P2",
+          "state" : "pending"
+        } ],
+        "key" : "pre",
+        "label" : "Preliminary requirements",
+        "percent" : 50,
+        "total" : 2,
+        "unit" : "checked"
+      }, {
+        "done" : 0,
+        "items" : [ {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo Q1",
+          "state" : "review"
+        }, {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo Q2",
+          "state" : "pending"
+        } ],
+        "key" : "post",
+        "label" : "Post requirements",
+        "percent" : 0,
+        "total" : 2,
+        "unit" : "checked"
+      }, {
+        "done" : 0,
+        "items" : [ ],
+        "key" : "dtr",
+        "label" : "DTR (hours rendered)",
+        "percent" : 0,
+        "total" : 486,
+        "unit" : "hours"
+      }, {
+        "done" : 0,
+        "items" : [ ],
+        "key" : "weekly",
+        "label" : "Weekly reports",
+        "percent" : 0,
+        "total" : 0,
+        "unit" : "rated"
+      } ],
+      "journey" : [ {
+        "date" : "<date>",
+        "detail" : null,
+        "key" : "registered",
+        "label" : "Registered",
+        "state" : "done"
+      }, {
+        "date" : null,
+        "detail" : null,
+        "key" : "approved",
+        "label" : "Approved by coordinator",
+        "state" : "done"
+      }, {
+        "date" : null,
+        "detail" : "B21 Demo Company – B21 Demo Department",
+        "key" : "assigned",
+        "label" : "Assigned to company",
+        "state" : "done"
+      }, {
+        "date" : null,
+        "detail" : null,
+        "key" : "deployed",
+        "label" : "Deployed",
+        "state" : "done"
+      }, {
+        "date" : null,
+        "detail" : "Not open yet",
+        "key" : "midterm",
+        "label" : "Midterm evaluation",
+        "state" : "current"
+      }, {
+        "date" : null,
+        "detail" : "Not open yet",
+        "key" : "final",
+        "label" : "Final evaluation",
+        "state" : "todo"
+      }, {
+        "date" : null,
+        "detail" : null,
+        "key" : "completed",
+        "label" : "Completed",
+        "state" : "todo"
+      } ],
+      "overall" : 21
+    },
+    "status" : 200
+  },
+  "compliance.STU_F4" : {
+    "categories" : [ {
+      "counts" : {
+        "assigned" : 3,
+        "checked" : 0,
+        "forChecking" : 0,
+        "invalid" : 0
+      },
+      "done" : 0,
+      "key" : "initial",
+      "label" : "Initial requirements",
+      "percent" : 0,
+      "total" : 3,
+      "unit" : "checked"
+    }, {
+      "counts" : {
+        "assigned" : 1,
+        "checked" : 0,
+        "forChecking" : 0,
+        "invalid" : 1
+      },
+      "done" : 0,
+      "key" : "pre",
+      "label" : "Preliminary requirements",
+      "percent" : 0,
+      "total" : 2,
+      "unit" : "checked"
+    }, {
+      "counts" : {
+        "assigned" : 1,
+        "checked" : 1,
+        "forChecking" : 0,
+        "invalid" : 0
+      },
+      "done" : 1,
+      "key" : "post",
+      "label" : "Post requirements",
+      "percent" : 50,
+      "total" : 2,
+      "unit" : "checked"
+    }, {
+      "counts" : {
+        "assigned" : 0,
+        "checked" : 0,
+        "forChecking" : 0,
+        "invalid" : 0
+      },
+      "done" : 0,
+      "key" : "dtr",
+      "label" : "DTR (hours rendered)",
+      "percent" : 0,
+      "total" : 486,
+      "unit" : "hours"
+    }, {
+      "counts" : {
+        "assigned" : 0,
+        "checked" : 0,
+        "forChecking" : 0,
+        "invalid" : 0
+      },
+      "done" : 0,
+      "key" : "weekly",
+      "label" : "Weekly reports",
+      "percent" : 0,
+      "total" : 0,
+      "unit" : "rated"
+    } ],
+    "evaluations" : {
+      "final" : null,
+      "midterm" : null
+    },
+    "hours" : {
+      "rendered" : 1E+2,
+      "required" : 486
+    },
+    "overall" : 13,
+    "status" : "Completed",
+    "studentId" : "STU_F4",
+    "trackingTab" : "post"
+  },
+  "work.STU_F4" : [ {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : null,
+    "hasRecord" : false,
+    "hours" : null,
+    "id" : "REQ_I3",
+    "instructions" : "Demo instructions I3",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "ASSIGNED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo I3",
+    "type" : "initial",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : false,
+    "hours" : null,
+    "id" : "REQ_I1",
+    "instructions" : "Demo instructions I1",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "ASSIGNED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo I1",
+    "type" : "initial",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : false,
+    "hours" : null,
+    "id" : "REQ_P1",
+    "instructions" : "Demo instructions P1",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "ASSIGNED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo P1",
+    "type" : "pre",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : true,
+    "hours" : null,
+    "id" : "REQ_Q1",
+    "instructions" : "Demo instructions Q1",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "CHECKED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo Q1",
+    "type" : "post",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : true,
+    "hours" : null,
+    "id" : "REQ_P2",
+    "instructions" : "Demo instructions P2",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "INVALID",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo P2",
+    "type" : "pre",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : false,
+    "hours" : null,
+    "id" : "REQ_I2",
+    "instructions" : "Demo instructions I2",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "ASSIGNED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo I2",
+    "type" : "initial",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : false,
+    "hours" : null,
+    "id" : "REQ_Q2",
+    "instructions" : "Demo instructions Q2",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "ASSIGNED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo Q2",
+    "type" : "post",
+    "updatedAt" : null
+  } ],
+  "notifications.STU_F4" : {
+    "body" : {
+      "items" : [ {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_Q2",
+        "link" : "/student/work/requirement/REQ_Q2",
+        "message" : "Your coordinator added this. Due <date>.",
+        "title" : "New requirement: B21 Demo Q2",
+        "type" : "assigned",
+        "unread" : true
+      }, {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_Q1",
+        "link" : "/student/work/requirement/REQ_Q1",
+        "message" : "Your coordinator added this. Due <date>.",
+        "title" : "New requirement: B21 Demo Q1",
+        "type" : "assigned",
+        "unread" : true
+      }, {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_P2",
+        "link" : "/student/work/requirement/REQ_P2",
+        "message" : "Your coordinator added this. Due <date>.",
+        "title" : "New requirement: B21 Demo P2",
+        "type" : "assigned",
+        "unread" : true
+      }, {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_P1",
+        "link" : "/student/work/requirement/REQ_P1",
+        "message" : "Your coordinator added this. Due <date>.",
+        "title" : "New requirement: B21 Demo P1",
+        "type" : "assigned",
+        "unread" : true
+      }, {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_I3",
+        "link" : "/student/work/requirement/REQ_I3",
+        "message" : "Your coordinator added this.",
+        "title" : "New requirement: B21 Demo I3",
+        "type" : "assigned",
+        "unread" : true
+      }, {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_I2",
+        "link" : "/student/work/requirement/REQ_I2",
+        "message" : "Your coordinator added this. Due <date>.",
+        "title" : "New requirement: B21 Demo I2",
+        "type" : "assigned",
+        "unread" : true
+      }, {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_I1",
+        "link" : "/student/work/requirement/REQ_I1",
+        "message" : "Your coordinator added this. Due <date>.",
+        "title" : "New requirement: B21 Demo I1",
+        "type" : "assigned",
+        "unread" : true
+      } ],
+      "unread" : 7
+    },
+    "status" : 200
+  },
+  "progress.STU_F4" : {
+    "body" : {
+      "categories" : [ {
+        "done" : 0,
+        "items" : [ {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo I1",
+          "state" : "pending"
+        }, {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo I2",
+          "state" : "pending"
+        }, {
+          "detail" : "",
+          "label" : "B21 Demo I3",
+          "state" : "pending"
+        } ],
+        "key" : "initial",
+        "label" : "Initial requirements",
+        "percent" : 0,
+        "total" : 3,
+        "unit" : "checked"
+      }, {
+        "done" : 0,
+        "items" : [ {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo P1",
+          "state" : "pending"
+        }, {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo P2",
+          "state" : "invalid"
+        } ],
+        "key" : "pre",
+        "label" : "Preliminary requirements",
+        "percent" : 0,
+        "total" : 2,
+        "unit" : "checked"
+      }, {
+        "done" : 1,
+        "items" : [ {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo Q1",
+          "state" : "done"
+        }, {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo Q2",
+          "state" : "pending"
+        } ],
+        "key" : "post",
+        "label" : "Post requirements",
+        "percent" : 50,
+        "total" : 2,
+        "unit" : "checked"
+      }, {
+        "done" : 0,
+        "items" : [ ],
+        "key" : "dtr",
+        "label" : "DTR (hours rendered)",
+        "percent" : 0,
+        "total" : 486,
+        "unit" : "hours"
+      }, {
+        "done" : 0,
+        "items" : [ ],
+        "key" : "weekly",
+        "label" : "Weekly reports",
+        "percent" : 0,
+        "total" : 0,
+        "unit" : "rated"
+      } ],
+      "journey" : [ {
+        "date" : "<date>",
+        "detail" : null,
+        "key" : "registered",
+        "label" : "Registered",
+        "state" : "done"
+      }, {
+        "date" : null,
+        "detail" : null,
+        "key" : "approved",
+        "label" : "Approved by coordinator",
+        "state" : "done"
+      }, {
+        "date" : null,
+        "detail" : "B21 Demo Company – B21 Demo Department",
+        "key" : "assigned",
+        "label" : "Assigned to company",
+        "state" : "done"
+      }, {
+        "date" : null,
+        "detail" : null,
+        "key" : "deployed",
+        "label" : "Deployed",
+        "state" : "done"
+      }, {
+        "date" : null,
+        "detail" : "Not open yet",
+        "key" : "midterm",
+        "label" : "Midterm evaluation",
+        "state" : "current"
+      }, {
+        "date" : null,
+        "detail" : "Not open yet",
+        "key" : "final",
+        "label" : "Final evaluation",
+        "state" : "todo"
+      }, {
+        "date" : null,
+        "detail" : null,
+        "key" : "completed",
+        "label" : "Completed",
+        "state" : "done"
+      } ],
+      "overall" : 13
+    },
+    "status" : 200
+  },
+  "compliance.STU_M1" : {
+    "categories" : [ {
+      "counts" : {
+        "assigned" : 2,
+        "checked" : 0,
+        "forChecking" : 1,
+        "invalid" : 0
+      },
+      "done" : 0,
+      "key" : "initial",
+      "label" : "Initial requirements",
+      "percent" : 0,
+      "total" : 3,
+      "unit" : "checked"
+    }, {
+      "counts" : {
+        "assigned" : 1,
+        "checked" : 1,
+        "forChecking" : 0,
+        "invalid" : 0
+      },
+      "done" : 1,
+      "key" : "pre",
+      "label" : "Preliminary requirements",
+      "percent" : 50,
+      "total" : 2,
+      "unit" : "checked"
+    }, {
+      "counts" : {
+        "assigned" : 1,
+        "checked" : 0,
+        "forChecking" : 0,
+        "invalid" : 1
+      },
+      "done" : 0,
+      "key" : "post",
+      "label" : "Post requirements",
+      "percent" : 0,
+      "total" : 2,
+      "unit" : "checked"
+    }, {
+      "counts" : {
+        "assigned" : 0,
+        "checked" : 0,
+        "forChecking" : 0,
+        "invalid" : 0
+      },
+      "done" : 0,
+      "key" : "dtr",
+      "label" : "DTR (hours rendered)",
+      "percent" : 0,
+      "total" : 486,
+      "unit" : "hours"
+    }, {
+      "counts" : {
+        "assigned" : 0,
+        "checked" : 0,
+        "forChecking" : 0,
+        "invalid" : 0
+      },
+      "done" : 0,
+      "key" : "weekly",
+      "label" : "Weekly reports",
+      "percent" : 0,
+      "total" : 0,
+      "unit" : "rated"
+    } ],
+    "evaluations" : {
+      "final" : null,
+      "midterm" : null
+    },
+    "hours" : {
+      "rendered" : 1E+2,
+      "required" : 486
+    },
+    "overall" : 13,
+    "status" : "Deployed",
+    "studentId" : "STU_M1",
+    "trackingTab" : "pre"
+  },
+  "work.STU_M1" : [ {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : null,
+    "hasRecord" : false,
+    "hours" : null,
+    "id" : "REQ_I3",
+    "instructions" : "Demo instructions I3",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "ASSIGNED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo I3",
+    "type" : "initial",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : true,
+    "hours" : null,
+    "id" : "REQ_I1",
+    "instructions" : "Demo instructions I1",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "FOR_CHECKING",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo I1",
+    "type" : "initial",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : true,
+    "hours" : null,
+    "id" : "REQ_P1",
+    "instructions" : "Demo instructions P1",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "CHECKED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo P1",
+    "type" : "pre",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : true,
+    "hours" : null,
+    "id" : "REQ_Q1",
+    "instructions" : "Demo instructions Q1",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "INVALID",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo Q1",
+    "type" : "post",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : false,
+    "hours" : null,
+    "id" : "REQ_P2",
+    "instructions" : "Demo instructions P2",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "ASSIGNED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo P2",
+    "type" : "pre",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : false,
+    "hours" : null,
+    "id" : "REQ_I2",
+    "instructions" : "Demo instructions I2",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "ASSIGNED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo I2",
+    "type" : "initial",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : false,
+    "hours" : null,
+    "id" : "REQ_Q2",
+    "instructions" : "Demo instructions Q2",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "ASSIGNED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo Q2",
+    "type" : "post",
+    "updatedAt" : null
+  } ],
+  "notifications.STU_M1" : {
+    "body" : {
+      "items" : [ {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_Q2",
+        "link" : "/student/work/requirement/REQ_Q2",
+        "message" : "Your coordinator added this. Due <date>.",
+        "title" : "New requirement: B21 Demo Q2",
+        "type" : "assigned",
+        "unread" : true
+      }, {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_Q1",
+        "link" : "/student/work/requirement/REQ_Q1",
+        "message" : "Your coordinator added this. Due <date>.",
+        "title" : "New requirement: B21 Demo Q1",
+        "type" : "assigned",
+        "unread" : true
+      }, {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_P2",
+        "link" : "/student/work/requirement/REQ_P2",
+        "message" : "Your coordinator added this. Due <date>.",
+        "title" : "New requirement: B21 Demo P2",
+        "type" : "assigned",
+        "unread" : true
+      }, {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_P1",
+        "link" : "/student/work/requirement/REQ_P1",
+        "message" : "Your coordinator added this. Due <date>.",
+        "title" : "New requirement: B21 Demo P1",
+        "type" : "assigned",
+        "unread" : true
+      }, {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_I3",
+        "link" : "/student/work/requirement/REQ_I3",
+        "message" : "Your coordinator added this.",
+        "title" : "New requirement: B21 Demo I3",
+        "type" : "assigned",
+        "unread" : true
+      }, {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_I2",
+        "link" : "/student/work/requirement/REQ_I2",
+        "message" : "Your coordinator added this. Due <date>.",
+        "title" : "New requirement: B21 Demo I2",
+        "type" : "assigned",
+        "unread" : true
+      }, {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_I1",
+        "link" : "/student/work/requirement/REQ_I1",
+        "message" : "Your coordinator added this. Due <date>.",
+        "title" : "New requirement: B21 Demo I1",
+        "type" : "assigned",
+        "unread" : true
+      } ],
+      "unread" : 7
+    },
+    "status" : 200
+  },
+  "progress.STU_M1" : {
+    "body" : {
+      "categories" : [ {
+        "done" : 0,
+        "items" : [ {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo I1",
+          "state" : "review"
+        }, {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo I2",
+          "state" : "pending"
+        }, {
+          "detail" : "",
+          "label" : "B21 Demo I3",
+          "state" : "pending"
+        } ],
+        "key" : "initial",
+        "label" : "Initial requirements",
+        "percent" : 0,
+        "total" : 3,
+        "unit" : "checked"
+      }, {
+        "done" : 1,
+        "items" : [ {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo P1",
+          "state" : "done"
+        }, {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo P2",
+          "state" : "pending"
+        } ],
+        "key" : "pre",
+        "label" : "Preliminary requirements",
+        "percent" : 50,
+        "total" : 2,
+        "unit" : "checked"
+      }, {
+        "done" : 0,
+        "items" : [ {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo Q1",
+          "state" : "invalid"
+        }, {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo Q2",
+          "state" : "pending"
+        } ],
+        "key" : "post",
+        "label" : "Post requirements",
+        "percent" : 0,
+        "total" : 2,
+        "unit" : "checked"
+      }, {
+        "done" : 0,
+        "items" : [ ],
+        "key" : "dtr",
+        "label" : "DTR (hours rendered)",
+        "percent" : 0,
+        "total" : 486,
+        "unit" : "hours"
+      }, {
+        "done" : 0,
+        "items" : [ ],
+        "key" : "weekly",
+        "label" : "Weekly reports",
+        "percent" : 0,
+        "total" : 0,
+        "unit" : "rated"
+      } ],
+      "journey" : [ {
+        "date" : "<date>",
+        "detail" : null,
+        "key" : "registered",
+        "label" : "Registered",
+        "state" : "done"
+      }, {
+        "date" : null,
+        "detail" : null,
+        "key" : "approved",
+        "label" : "Approved by coordinator",
+        "state" : "done"
+      }, {
+        "date" : null,
+        "detail" : "B21 Demo Company – B21 Demo Department",
+        "key" : "assigned",
+        "label" : "Assigned to company",
+        "state" : "done"
+      }, {
+        "date" : null,
+        "detail" : null,
+        "key" : "deployed",
+        "label" : "Deployed",
+        "state" : "done"
+      }, {
+        "date" : null,
+        "detail" : "Not open yet",
+        "key" : "midterm",
+        "label" : "Midterm evaluation",
+        "state" : "current"
+      }, {
+        "date" : null,
+        "detail" : "Not open yet",
+        "key" : "final",
+        "label" : "Final evaluation",
+        "state" : "todo"
+      }, {
+        "date" : null,
+        "detail" : null,
+        "key" : "completed",
+        "label" : "Completed",
+        "state" : "todo"
+      } ],
+      "overall" : 13
+    },
+    "status" : 200
+  },
+  "compliance.STU_M2" : {
+    "categories" : [ {
+      "counts" : {
+        "assigned" : 2,
+        "checked" : 1,
+        "forChecking" : 0,
+        "invalid" : 0
+      },
+      "done" : 1,
+      "key" : "initial",
+      "label" : "Initial requirements",
+      "percent" : 33,
+      "total" : 3,
+      "unit" : "checked"
+    }, {
+      "counts" : {
+        "assigned" : 2,
+        "checked" : 0,
+        "forChecking" : 0,
+        "invalid" : 0
+      },
+      "done" : 0,
+      "key" : "pre",
+      "label" : "Preliminary requirements",
+      "percent" : 0,
+      "total" : 2,
+      "unit" : "checked"
+    }, {
+      "counts" : {
+        "assigned" : 1,
+        "checked" : 0,
+        "forChecking" : 1,
+        "invalid" : 0
+      },
+      "done" : 0,
+      "key" : "post",
+      "label" : "Post requirements",
+      "percent" : 0,
+      "total" : 2,
+      "unit" : "checked"
+    }, {
+      "counts" : {
+        "assigned" : 0,
+        "checked" : 0,
+        "forChecking" : 0,
+        "invalid" : 0
+      },
+      "done" : 0,
+      "key" : "dtr",
+      "label" : "DTR (hours rendered)",
+      "percent" : 0,
+      "total" : 486,
+      "unit" : "hours"
+    }, {
+      "counts" : {
+        "assigned" : 0,
+        "checked" : 0,
+        "forChecking" : 0,
+        "invalid" : 0
+      },
+      "done" : 0,
+      "key" : "weekly",
+      "label" : "Weekly reports",
+      "percent" : 0,
+      "total" : 0,
+      "unit" : "rated"
+    } ],
+    "evaluations" : {
+      "final" : null,
+      "midterm" : null
+    },
+    "hours" : {
+      "rendered" : 1E+2,
+      "required" : 486
+    },
+    "overall" : 8,
+    "status" : "Completed",
+    "studentId" : "STU_M2",
+    "trackingTab" : "post"
+  },
+  "work.STU_M2" : [ {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : null,
+    "hasRecord" : true,
+    "hours" : null,
+    "id" : "REQ_I3",
+    "instructions" : "Demo instructions I3",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "CHECKED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo I3",
+    "type" : "initial",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : false,
+    "hours" : null,
+    "id" : "REQ_I1",
+    "instructions" : "Demo instructions I1",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "ASSIGNED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo I1",
+    "type" : "initial",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : false,
+    "hours" : null,
+    "id" : "REQ_P1",
+    "instructions" : "Demo instructions P1",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "ASSIGNED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo P1",
+    "type" : "pre",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : false,
+    "hours" : null,
+    "id" : "REQ_Q1",
+    "instructions" : "Demo instructions Q1",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "ASSIGNED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo Q1",
+    "type" : "post",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : false,
+    "hours" : null,
+    "id" : "REQ_P2",
+    "instructions" : "Demo instructions P2",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "ASSIGNED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo P2",
+    "type" : "pre",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : false,
+    "hours" : null,
+    "id" : "REQ_I2",
+    "instructions" : "Demo instructions I2",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "ASSIGNED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo I2",
+    "type" : "initial",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : true,
+    "hours" : null,
+    "id" : "REQ_Q2",
+    "instructions" : "Demo instructions Q2",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "FOR_CHECKING",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo Q2",
+    "type" : "post",
+    "updatedAt" : null
+  } ],
+  "notifications.STU_M2" : {
+    "body" : {
+      "items" : [ {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_Q2",
+        "link" : "/student/work/requirement/REQ_Q2",
+        "message" : "Your coordinator added this. Due <date>.",
+        "title" : "New requirement: B21 Demo Q2",
+        "type" : "assigned",
+        "unread" : true
+      }, {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_Q1",
+        "link" : "/student/work/requirement/REQ_Q1",
+        "message" : "Your coordinator added this. Due <date>.",
+        "title" : "New requirement: B21 Demo Q1",
+        "type" : "assigned",
+        "unread" : true
+      }, {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_P2",
+        "link" : "/student/work/requirement/REQ_P2",
+        "message" : "Your coordinator added this. Due <date>.",
+        "title" : "New requirement: B21 Demo P2",
+        "type" : "assigned",
+        "unread" : true
+      }, {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_P1",
+        "link" : "/student/work/requirement/REQ_P1",
+        "message" : "Your coordinator added this. Due <date>.",
+        "title" : "New requirement: B21 Demo P1",
+        "type" : "assigned",
+        "unread" : true
+      }, {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_I3",
+        "link" : "/student/work/requirement/REQ_I3",
+        "message" : "Your coordinator added this.",
+        "title" : "New requirement: B21 Demo I3",
+        "type" : "assigned",
+        "unread" : true
+      }, {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_I2",
+        "link" : "/student/work/requirement/REQ_I2",
+        "message" : "Your coordinator added this. Due <date>.",
+        "title" : "New requirement: B21 Demo I2",
+        "type" : "assigned",
+        "unread" : true
+      }, {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_I1",
+        "link" : "/student/work/requirement/REQ_I1",
+        "message" : "Your coordinator added this. Due <date>.",
+        "title" : "New requirement: B21 Demo I1",
+        "type" : "assigned",
+        "unread" : true
+      } ],
+      "unread" : 7
+    },
+    "status" : 200
+  },
+  "progress.STU_M2" : {
+    "body" : {
+      "categories" : [ {
+        "done" : 1,
+        "items" : [ {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo I1",
+          "state" : "pending"
+        }, {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo I2",
+          "state" : "pending"
+        }, {
+          "detail" : "",
+          "label" : "B21 Demo I3",
+          "state" : "done"
+        } ],
+        "key" : "initial",
+        "label" : "Initial requirements",
+        "percent" : 33,
+        "total" : 3,
+        "unit" : "checked"
+      }, {
+        "done" : 0,
+        "items" : [ {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo P1",
+          "state" : "pending"
+        }, {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo P2",
+          "state" : "pending"
+        } ],
+        "key" : "pre",
+        "label" : "Preliminary requirements",
+        "percent" : 0,
+        "total" : 2,
+        "unit" : "checked"
+      }, {
+        "done" : 0,
+        "items" : [ {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo Q1",
+          "state" : "pending"
+        }, {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo Q2",
+          "state" : "review"
+        } ],
+        "key" : "post",
+        "label" : "Post requirements",
+        "percent" : 0,
+        "total" : 2,
+        "unit" : "checked"
+      }, {
+        "done" : 0,
+        "items" : [ ],
+        "key" : "dtr",
+        "label" : "DTR (hours rendered)",
+        "percent" : 0,
+        "total" : 486,
+        "unit" : "hours"
+      }, {
+        "done" : 0,
+        "items" : [ ],
+        "key" : "weekly",
+        "label" : "Weekly reports",
+        "percent" : 0,
+        "total" : 0,
+        "unit" : "rated"
+      } ],
+      "journey" : [ {
+        "date" : "<date>",
+        "detail" : null,
+        "key" : "registered",
+        "label" : "Registered",
+        "state" : "done"
+      }, {
+        "date" : null,
+        "detail" : null,
+        "key" : "approved",
+        "label" : "Approved by coordinator",
+        "state" : "done"
+      }, {
+        "date" : null,
+        "detail" : "B21 Demo Company – B21 Demo Department",
+        "key" : "assigned",
+        "label" : "Assigned to company",
+        "state" : "done"
+      }, {
+        "date" : null,
+        "detail" : null,
+        "key" : "deployed",
+        "label" : "Deployed",
+        "state" : "done"
+      }, {
+        "date" : null,
+        "detail" : "Not open yet",
+        "key" : "midterm",
+        "label" : "Midterm evaluation",
+        "state" : "current"
+      }, {
+        "date" : null,
+        "detail" : "Not open yet",
+        "key" : "final",
+        "label" : "Final evaluation",
+        "state" : "todo"
+      }, {
+        "date" : null,
+        "detail" : null,
+        "key" : "completed",
+        "label" : "Completed",
+        "state" : "done"
+      } ],
+      "overall" : 8
+    },
+    "status" : 200
+  },
+  "compliance.STU_M3" : {
+    "categories" : [ {
+      "counts" : {
+        "assigned" : 3,
+        "checked" : 0,
+        "forChecking" : 0,
+        "invalid" : 0
+      },
+      "done" : 0,
+      "key" : "initial",
+      "label" : "Initial requirements",
+      "percent" : 0,
+      "total" : 3,
+      "unit" : "checked"
+    }, {
+      "counts" : {
+        "assigned" : 2,
+        "checked" : 0,
+        "forChecking" : 0,
+        "invalid" : 0
+      },
+      "done" : 0,
+      "key" : "pre",
+      "label" : "Preliminary requirements",
+      "percent" : 0,
+      "total" : 2,
+      "unit" : "checked"
+    }, {
+      "counts" : {
+        "assigned" : 2,
+        "checked" : 0,
+        "forChecking" : 0,
+        "invalid" : 0
+      },
+      "done" : 0,
+      "key" : "post",
+      "label" : "Post requirements",
+      "percent" : 0,
+      "total" : 2,
+      "unit" : "checked"
+    }, {
+      "counts" : {
+        "assigned" : 0,
+        "checked" : 0,
+        "forChecking" : 0,
+        "invalid" : 0
+      },
+      "done" : 0,
+      "key" : "dtr",
+      "label" : "DTR (hours rendered)",
+      "percent" : 0,
+      "total" : 486,
+      "unit" : "hours"
+    }, {
+      "counts" : {
+        "assigned" : 0,
+        "checked" : 0,
+        "forChecking" : 0,
+        "invalid" : 0
+      },
+      "done" : 0,
+      "key" : "weekly",
+      "label" : "Weekly reports",
+      "percent" : 0,
+      "total" : 0,
+      "unit" : "rated"
+    } ],
+    "evaluations" : {
+      "final" : null,
+      "midterm" : null
+    },
+    "hours" : {
+      "rendered" : 1E+2,
+      "required" : 486
+    },
+    "overall" : 0,
+    "status" : "For Approval",
+    "studentId" : "STU_M3",
+    "trackingTab" : "initial"
+  },
+  "work.STU_M3" : [ {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : null,
+    "hasRecord" : false,
+    "hours" : null,
+    "id" : "REQ_I3",
+    "instructions" : "Demo instructions I3",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "ASSIGNED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo I3",
+    "type" : "initial",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : true,
+    "hours" : null,
+    "id" : "REQ_I1",
+    "instructions" : "Demo instructions I1",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "ASSIGNED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo I1",
+    "type" : "initial",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : false,
+    "hours" : null,
+    "id" : "REQ_I2",
+    "instructions" : "Demo instructions I2",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "ASSIGNED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo I2",
+    "type" : "initial",
+    "updatedAt" : null
+  } ],
+  "notifications.STU_M3" : {
+    "body" : {
+      "items" : [ {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_I3",
+        "link" : "/student/work/requirement/REQ_I3",
+        "message" : "Your coordinator added this.",
+        "title" : "New requirement: B21 Demo I3",
+        "type" : "assigned",
+        "unread" : true
+      }, {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_I2",
+        "link" : "/student/work/requirement/REQ_I2",
+        "message" : "Your coordinator added this. Due <date>.",
+        "title" : "New requirement: B21 Demo I2",
+        "type" : "assigned",
+        "unread" : true
+      }, {
+        "createdAt" : "<date>",
+        "key" : "new-requirement-REQ_I1",
+        "link" : "/student/work/requirement/REQ_I1",
+        "message" : "Your coordinator added this. Due <date>.",
+        "title" : "New requirement: B21 Demo I1",
+        "type" : "assigned",
+        "unread" : true
+      } ],
+      "unread" : 3
+    },
+    "status" : 200
+  },
+  "progress.STU_M3" : {
+    "body" : {
+      "categories" : [ {
+        "done" : 0,
+        "items" : [ {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo I1",
+          "state" : "pending"
+        }, {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo I2",
+          "state" : "pending"
+        }, {
+          "detail" : "",
+          "label" : "B21 Demo I3",
+          "state" : "pending"
+        } ],
+        "key" : "initial",
+        "label" : "Initial requirements",
+        "percent" : 0,
+        "total" : 3,
+        "unit" : "checked"
+      }, {
+        "done" : 0,
+        "items" : [ {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo P1",
+          "state" : "pending"
+        }, {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo P2",
+          "state" : "pending"
+        } ],
+        "key" : "pre",
+        "label" : "Preliminary requirements",
+        "percent" : 0,
+        "total" : 2,
+        "unit" : "checked"
+      }, {
+        "done" : 0,
+        "items" : [ {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo Q1",
+          "state" : "pending"
+        }, {
+          "detail" : "Due <date>",
+          "label" : "B21 Demo Q2",
+          "state" : "pending"
+        } ],
+        "key" : "post",
+        "label" : "Post requirements",
+        "percent" : 0,
+        "total" : 2,
+        "unit" : "checked"
+      }, {
+        "done" : 0,
+        "items" : [ ],
+        "key" : "dtr",
+        "label" : "DTR (hours rendered)",
+        "percent" : 0,
+        "total" : 486,
+        "unit" : "hours"
+      }, {
+        "done" : 0,
+        "items" : [ ],
+        "key" : "weekly",
+        "label" : "Weekly reports",
+        "percent" : 0,
+        "total" : 0,
+        "unit" : "rated"
+      } ],
+      "journey" : [ {
+        "date" : "<date>",
+        "detail" : null,
+        "key" : "registered",
+        "label" : "Registered",
+        "state" : "done"
+      }, {
+        "date" : null,
+        "detail" : null,
+        "key" : "approved",
+        "label" : "Approved by coordinator",
+        "state" : "current"
+      }, {
+        "date" : null,
+        "detail" : null,
+        "key" : "assigned",
+        "label" : "Assigned to company",
+        "state" : "todo"
+      }, {
+        "date" : null,
+        "detail" : null,
+        "key" : "deployed",
+        "label" : "Deployed",
+        "state" : "todo"
+      }, {
+        "date" : null,
+        "detail" : null,
+        "key" : "midterm",
+        "label" : "Midterm evaluation",
+        "state" : "todo"
+      }, {
+        "date" : null,
+        "detail" : null,
+        "key" : "final",
+        "label" : "Final evaluation",
+        "state" : "todo"
+      }, {
+        "date" : null,
+        "detail" : null,
+        "key" : "completed",
+        "label" : "Completed",
+        "state" : "todo"
+      } ],
+      "overall" : 0
+    },
+    "status" : 200
+  },
+  "compliance.STU_FX" : {
+    "categories" : [ {
+      "counts" : {
+        "assigned" : 2,
+        "checked" : 1,
+        "forChecking" : 0,
+        "invalid" : 0
+      },
+      "done" : 1,
+      "key" : "initial",
+      "label" : "Initial requirements",
+      "percent" : 33,
+      "total" : 3,
+      "unit" : "checked"
+    }, {
+      "counts" : {
+        "assigned" : 2,
+        "checked" : 0,
+        "forChecking" : 0,
+        "invalid" : 0
+      },
+      "done" : 0,
+      "key" : "pre",
+      "label" : "Preliminary requirements",
+      "percent" : 0,
+      "total" : 2,
+      "unit" : "checked"
+    }, {
+      "counts" : {
+        "assigned" : 2,
+        "checked" : 0,
+        "forChecking" : 0,
+        "invalid" : 0
+      },
+      "done" : 0,
+      "key" : "post",
+      "label" : "Post requirements",
+      "percent" : 0,
+      "total" : 2,
+      "unit" : "checked"
+    }, {
+      "counts" : {
+        "assigned" : 0,
+        "checked" : 0,
+        "forChecking" : 0,
+        "invalid" : 0
+      },
+      "done" : 0,
+      "key" : "dtr",
+      "label" : "DTR (hours rendered)",
+      "percent" : 0,
+      "total" : 486,
+      "unit" : "hours"
+    }, {
+      "counts" : {
+        "assigned" : 0,
+        "checked" : 0,
+        "forChecking" : 0,
+        "invalid" : 0
+      },
+      "done" : 0,
+      "key" : "weekly",
+      "label" : "Weekly reports",
+      "percent" : 0,
+      "total" : 0,
+      "unit" : "rated"
+    } ],
+    "evaluations" : {
+      "final" : null,
+      "midterm" : null
+    },
+    "hours" : {
+      "rendered" : 1E+2,
+      "required" : 486
+    },
+    "overall" : 8,
+    "status" : "Deployed",
+    "studentId" : "STU_FX",
+    "trackingTab" : "pre"
+  },
+  "work.STU_FX" : [ {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : null,
+    "hasRecord" : false,
+    "hours" : null,
+    "id" : "REQ_I3",
+    "instructions" : "Demo instructions I3",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "ASSIGNED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo I3",
+    "type" : "initial",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : true,
+    "hours" : null,
+    "id" : "REQ_I1",
+    "instructions" : "Demo instructions I1",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "CHECKED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo I1",
+    "type" : "initial",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : false,
+    "hours" : null,
+    "id" : "REQ_P1",
+    "instructions" : "Demo instructions P1",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "ASSIGNED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo P1",
+    "type" : "pre",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : false,
+    "hours" : null,
+    "id" : "REQ_Q1",
+    "instructions" : "Demo instructions Q1",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "ASSIGNED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo Q1",
+    "type" : "post",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : false,
+    "hours" : null,
+    "id" : "REQ_P2",
+    "instructions" : "Demo instructions P2",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "ASSIGNED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo P2",
+    "type" : "pre",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : false,
+    "hours" : null,
+    "id" : "REQ_I2",
+    "instructions" : "Demo instructions I2",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "ASSIGNED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo I2",
+    "type" : "initial",
+    "updatedAt" : null
+  }, {
+    "closed" : false,
+    "createdAt" : "<date>",
+    "dueDate" : "<date>",
+    "hasRecord" : false,
+    "hours" : null,
+    "id" : "REQ_Q2",
+    "instructions" : "Demo instructions Q2",
+    "locked" : false,
+    "scope" : "requirement",
+    "statusKey" : "ASSIGNED",
+    "subtitle" : null,
+    "systemKey" : null,
+    "template" : null,
+    "title" : "B21 Demo Q2",
+    "type" : "post",
+    "updatedAt" : null
+  } ]
+}

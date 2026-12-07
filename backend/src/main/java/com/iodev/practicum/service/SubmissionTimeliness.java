@@ -79,6 +79,7 @@ public class SubmissionTimeliness {
             for (DocumentRequirement r : requirements) {
                 if ("post".equalsIgnoreCase(r.getType()) && !deployed) continue;
                 if (EvaluationAccess.isClosed(s, r)) continue;
+                if (!RequirementAudience.appliesTo(r, s)) continue;
                 Cell cell = reqCells.get(s.getId() + "-" + r.getId());
                 int k = classify(cell, slotUpload.get(s.getId() + "-" + StudentWorkService.REQUIREMENT + "-" + r.getId()),
                         r.getDueDate(), nowTs);

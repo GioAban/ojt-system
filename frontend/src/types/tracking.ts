@@ -14,6 +14,8 @@ export interface TrackingRequirement {
   id: number;
   title: string;
   dueDate: string | null;
+  /** Batch 21: "Who needs this?" (wala sa lumang server = Everyone) */
+  appliesTo?: "ALL" | "FEMALE" | "MALE";
 }
 
 export interface TrackingStudent {
@@ -35,6 +37,8 @@ export interface TrackingStudent {
   predictionConfidence: number | null;
   predictedAt: string | null;
   statuses: Record<string, TrackingStatus>;
+  /** Batch 21: mga requirement na hindi para sa student na ito (N/A); hindi binibilang at wala sa filter */
+  notRequired?: number[];
   /** Petsa at oras ng pag-deploy ("2026-07-01T08:30", o petsa lang sa luma) */
   deployedAt?: string | null;
   /** Period of training na ipinapakita (may kapalit na deployed / completed date) */

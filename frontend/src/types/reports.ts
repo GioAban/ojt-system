@@ -107,6 +107,8 @@ export interface ListRequirement {
   type: string;
   /** Midterm o Final Evaluation: hindi napapalitan ang pamagat */
   builtIn?: boolean;
+  /** Batch 21: "Who needs this?"; wala sa lumang kopya = Everyone */
+  appliesTo?: "ALL" | "FEMALE" | "MALE";
 }
 
 export type TrackingStatus = "ASSIGNED" | "FOR_CHECKING" | "CHECKED" | "INVALID";
@@ -131,6 +133,8 @@ export interface ListStudent {
   finalScore: number | null;
   /** requirement id -> status */
   requirementStatuses: Record<string, TrackingStatus>;
+  /** Batch 21: mga requirement na hindi para sa student (N/A, hindi "Missing"); wala sa lumang kopya */
+  notRequired?: number[];
 }
 
 export interface ListData {

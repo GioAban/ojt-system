@@ -390,6 +390,10 @@ public class ReviewController {
     }
 
     private ResponseEntity<?> updateRequirement(Ctx ctx, String key, String stored, Timestamp now) {
+        // Batch 21: hindi binabago ang status kung hindi para sa student ang requirement (mababasa lang ang file)
+        if (!com.iodev.practicum.service.RequirementAudience.appliesTo(ctx.requirement(), ctx.student())) {
+            return ResponseEntity.status(409).body(com.iodev.practicum.service.RequirementAudience.NOT_REQUIRED);
+        }
         // Nasa RequirementReviewService ang pagsulat (iisa para sa review screen at sa mga report)
         boolean changed = requirementReviewService.setStatus(ctx.student(), ctx.requirement(), key, stored, now);
         if (!changed) return ResponseEntity.ok(new CellResult(EMPTY, null));

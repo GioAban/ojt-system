@@ -1,4 +1,5 @@
 import { STATUS_CONFIG } from "@/components/tracking/statusConfig";
+import { NotRequiredCell } from "@/components/tracking/NotRequiredCell";
 import { formatStudentName } from "@/components/tracking/StudentColumns";
 import { cn } from "@/lib/utils";
 import type { TrackingRequirement, TrackingStatus, TrackingStudent } from "@/types/tracking";
@@ -43,6 +44,13 @@ export function TrackingCards({ students, requirements, offset, onReview }: Prop
               {requirements.map((r) => {
                 const status: TrackingStatus = s.statuses[String(r.id)] ?? "ASSIGNED";
                 const config = STATUS_CONFIG[status];
+                // Batch 21: N/A (hindi para sa student)
+                if (s.notRequired?.includes(r.id)) {
+                  return (
+                    <NotRequiredCell key={r.id} pill title={r.title} hasWork={status !== "ASSIGNED"}
+                      onView={() => onReview(s, r)} />
+                  );
+                }
                 return (
                   <button
                     key={r.id}

@@ -23,6 +23,12 @@ export interface DocumentItem {
   /** Built-in lang: ilan ang bukas sa kabuuang aktibong student */
   openCount: number | null;
   studentCount: number | null;
+  /** Batch 21: "Who needs this?" (wala sa lumang server = Everyone) */
+  appliesTo?: "ALL" | "FEMALE" | "MALE";
+  /** Batch 21: ilan ang kailangan nito, sa ilang aktibong student, at ilan ang walang kasarian */
+  applicableCount?: number;
+  classSize?: number;
+  noGenderCount?: number;
 }
 
 export interface WeeklyItem {
@@ -75,6 +81,8 @@ export interface SubmissionStudent {
   middleInitial: string | null;
   status: TrackingStatus;
   files: SubmissionFile[];
+  /** Batch 21: false = hindi para sa student (N/A); wala = kailangan */
+  required?: boolean;
   /** Weekly report lang */
   rating?: WeeklyRating | null;
   /** DTR lang */
@@ -96,6 +104,8 @@ export interface SubmissionsData {
   materials?: MaterialItem[];
   students: SubmissionStudent[];
   systemKey?: string | null;
+  /** Batch 21: "Who needs this?" */
+  appliesTo?: "ALL" | "FEMALE" | "MALE";
 }
 
 export interface CommentItem {

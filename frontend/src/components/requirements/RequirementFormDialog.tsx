@@ -12,6 +12,19 @@ import type {
   WeeklyItem,
 } from "@/types/requirements";
 import { AttachmentPicker } from "@/components/requirements/AttachmentPicker";
+import { AudienceField } from "@/components/requirements/AudienceField";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import {
+  audienceHint,
+  audienceOf,
+  audienceToSend,
+  audienceNotSaved,
+  AUDIENCE_NOT_SAVED,
+  changeConfirmText,
+  noGenderText,
+  type Audience,
+  type AudiencePreview,
+} from "@/lib/audience";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -105,6 +118,33 @@ export function RequirementFormDialog({
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
+  // Batch 21: "Who needs this?" (opsyonal; Everyone ang default at hindi kailangang galawin)
+  const savedAudience = audienceOf(doc?.appliesTo);
+  const [audience, setAudience] = useState<Audience>(savedAudience);
+  const [counts, setCounts] = useState<{ total: number; female: number; male: number; noGender: number } | null>(null);
+  const [confirmChange, setConfirmChange] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (kind !== "document" || !open) return;
+    let cancelled = false;
+    api
+      .get(`/coordinator/requirements/audience-counts`, { params: { semesterId } })
+      .then((res) => {
+        if (!cancelled) setCounts(res.data);
+      })
+      .catch(() => {
+        // walang bilang; ang paliwanag lang ang ipapakita
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [kind, open, semesterId]);
+
+  const applicable =
+    counts === null ? undefined : audience === "FEMALE" ? counts.female : audience === "MALE" ? counts.male : counts.total;
+  const hint = audienceHint(audience, applicable, counts?.total);
+  const note = audience !== "ALL" && counts && counts.noGender > 0 ? noGenderText(counts.noGender) : null;
+
   useEffect(() => {
     if (docId === undefined) return;
     let cancelled = false;
@@ -131,6 +171,10 @@ export function RequirementFormDialog({
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    await save(false);
+  }
+
+  async function save(confirmed: boolean) {
     setError("");
 
     if (kind === "document" && !title.trim()) {
@@ -152,6 +196,26 @@ export function RequirementFormDialog({
       return;
     }
 
+    // Batch 21: kapag binago ang "Who needs this?" ng umiiral na requirement at may maaapektuhan, magtanong muna
+    if (kind === "document" && item && audience !== savedAudience && !confirmed) {
+      setSaving(true);
+      try {
+        const res = await api.get<AudiencePreview>(`/coordinator/requirements/${item.id}/audience-preview`, {
+          params: { appliesTo: audience },
+        });
+        const text = changeConfirmText(res.data);
+        if (text) {
+          setConfirmChange(text);
+          return;
+        }
+      } catch (err) {
+        setError(getErrorMessage(err, "Couldn't check who this change affects."));
+        return;
+      } finally {
+        setSaving(false);
+      }
+    }
+
     setSaving(true);
     let created = createdId !== null;
 
@@ -159,17 +223,21 @@ export function RequirementFormDialog({
       let label: string;
 
       if (kind === "document") {
-        const body = {
+        const body: Record<string, string | null> = {
           title: title.trim(),
           instructions: instructions.trim(),
           dueDate: dueDate || null,
         };
+        // Batch 21: ipinapadala lang kapag pinili (Everyone ang default ng server; ang edit na wala nito ay hindi nagbabago)
+        const send = audienceToSend(isEdit, savedAudience, audience);
+        if (send) body.appliesTo = send;
 
         let id: number | null = item ? item.id : createdId;
         if (id !== null) {
-          await api.put(`/coordinator/requirements/${id}`, body);
+          const res = await api.put<{ appliesTo?: string }>(`/coordinator/requirements/${id}`, body);
+          if (audienceNotSaved(send, res.data?.appliesTo)) throw new Error(AUDIENCE_NOT_SAVED);
         } else {
-          const res = await api.post<{ id: number }>(
+          const res = await api.post<{ id: number; appliesTo?: string }>(
             "/coordinator/requirements",
             {
               ...body,
@@ -180,6 +248,7 @@ export function RequirementFormDialog({
           id = res.data.id;
           created = true;
           setCreatedId(id);
+          if (audienceNotSaved(send, res.data.appliesTo)) throw new Error(AUDIENCE_NOT_SAVED);
         }
 
         for (const materialId of removedIds) {
@@ -231,6 +300,11 @@ export function RequirementFormDialog({
       onSaved(`${label} was ${isEdit ? "updated" : "created"}.`);
       onOpenChange(false);
     } catch (err) {
+      // Batch 21: hindi na-save ng server ang "Who needs this?" (mas lumang server): ipakita mismo ang dahilan
+      if (err instanceof Error && err.message === AUDIENCE_NOT_SAVED) {
+        setError(AUDIENCE_NOT_SAVED);
+        return;
+      }
       const base = getErrorMessage(err, "Failed to save.");
       setError(
         created && !isEdit
@@ -253,9 +327,11 @@ export function RequirementFormDialog({
               {isEdit ? "Edit" : "Create"} {NOUN[kind]}
             </DialogTitle>
             <DialogDescription>
-              {isEdit
-                ? `Changes apply to all of your students in ${semesterName}.`
-                : `This will be added for all of your students in ${semesterName}.`}
+              {kind === "document" && audience !== "ALL"
+                ? `This is for ${audience === "FEMALE" ? "female" : "male"} students in ${semesterName} only.`
+                : isEdit
+                  ? `Changes apply to all of your students in ${semesterName}.`
+                  : `This will be added for all of your students in ${semesterName}.`}
             </DialogDescription>
           </DialogHeader>
 
@@ -293,6 +369,8 @@ export function RequirementFormDialog({
                     onChange={(e) => setInstructions(e.target.value)}
                   />
                 </div>
+
+                <AudienceField value={audience} onChange={setAudience} hint={hint} note={note} disabled={saving} />
               </>
             )}
 
@@ -389,6 +467,18 @@ export function RequirementFormDialog({
           </DialogFooter>
         </form>
       </DialogContent>
+      <ConfirmDialog
+        open={confirmChange !== null}
+        title="Change who needs this?"
+        description={confirmChange ?? ""}
+        confirmLabel="Change"
+        loading={saving}
+        onConfirm={() => {
+          setConfirmChange(null);
+          void save(true);
+        }}
+        onCancel={() => setConfirmChange(null)}
+      />
     </Dialog>
   );
 }

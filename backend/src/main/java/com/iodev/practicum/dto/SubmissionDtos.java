@@ -15,12 +15,16 @@ public final class SubmissionDtos {
 
     public record SubmissionStudentDto(
             Long studentId, String studentNumber, String firstname, String lastname,
-            String middleInitial, String status, List<SubmissionFileDto> files) {}
+            String middleInitial, String status, List<SubmissionFileDto> files,
+            /* Batch 21: false = hindi para sa student (N/A; ang naiwang file ay mababasa lang) */
+            boolean required) {}
 
     public record SubmissionsResponse(
             Long requirementId, String title, String instructions, Timestamp dueDate,
             boolean archived, String type, List<MaterialDto> materials,
-            List<SubmissionStudentDto> students, String systemKey) {}
+            List<SubmissionStudentDto> students, String systemKey,
+            /* Batch 21: "ALL", "FEMALE" o "MALE" */
+            String appliesTo) {}
 
     public record LinkRequest(String url, String name) {}
 

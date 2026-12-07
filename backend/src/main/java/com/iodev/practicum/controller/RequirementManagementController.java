@@ -2,6 +2,9 @@ package com.iodev.practicum.controller;
 
 import com.iodev.practicum.service.ActionException;
 import com.iodev.practicum.service.RequirementTitleService;
+import com.iodev.practicum.service.RequirementAudience;
+import com.iodev.practicum.model.RequirementAudienceChange;
+import com.iodev.practicum.repository.RequirementAudienceChangeRepository;
 import com.iodev.practicum.dto.RequirementManagementDtos.*;
 import com.iodev.practicum.model.Coordinator;
 import com.iodev.practicum.model.DocumentRequirement;
@@ -70,6 +73,9 @@ public class RequirementManagementController {
     @Autowired
     private StudentRepository studentRepository;
 
+    @Autowired
+    private RequirementAudienceChangeRepository audienceChanges;
+
     // =====================================================================
     // DOCUMENT REQUIREMENTS (initial / pre / post)
     // =====================================================================
@@ -129,10 +135,35 @@ public class RequirementManagementController {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
 
+        // Batch 21: "Who needs this?" (null = hindi binabago)
+        String audience = RequirementAudience.audience(r);
+        if (request.appliesTo() != null) {
+            audience = RequirementAudience.parse(request.appliesTo());
+            if (audience == null) return ResponseEntity.badRequest().body(BAD_AUDIENCE);
+            if (EvaluationAccess.isBuiltIn(r) && !RequirementAudience.ALL.equals(audience)) {
+                return ResponseEntity.badRequest().body("Evaluations are for every student.");
+            }
+        }
+
         try {
             requirementTitleService.checkUnique(r, title);
         } catch (ActionException e) {
             return e.toResponse();
+        }
+
+        String before = RequirementAudience.audience(r);
+        if (!before.equals(audience)) {
+            AudiencePreview p = preview(r, audience);
+            RequirementAudienceChange log = new RequirementAudienceChange();
+            log.setRequirementId(r.getId());
+            log.setCoordinatorId(coordinator.getId());
+            log.setOldValue(before);
+            log.setNewValue(audience);
+            log.setAffectedStudents(p.losing() + p.gaining());
+            log.setFilesKept(p.filesKept());
+            log.setChangedBy(authentication.getName());
+            audienceChanges.save(log);
+            r.setAppliesTo(audience);
         }
 
         r.setTitle(title);
@@ -144,6 +175,62 @@ public class RequirementManagementController {
         Map<Long, Stats> stats = documentStats(List.of(saved), students);
         return ResponseEntity.ok(toItem(saved, stats.get(saved.getId()), students));
     }
+
+    /** Batch 21: ilan ang maaapektuhan kung babaguhin ang "Who needs this?" (walang binabago) */
+    @GetMapping("/{id}/audience-preview")
+    @Transactional(readOnly = true)
+    public ResponseEntity<?> audiencePreview(@PathVariable Long id, @RequestParam String appliesTo,
+                                             Authentication authentication) {
+        Coordinator coordinator = current(authentication);
+        if (coordinator == null) return noProfile();
+        DocumentRequirement r = requirementRepository.findById(id).orElse(null);
+        if (r == null) return ResponseEntity.notFound().build();
+        if (!r.getCoordinator().getId().equals(coordinator.getId())) return notOwner();
+        String audience = RequirementAudience.parse(appliesTo);
+        if (audience == null) return ResponseEntity.badRequest().body(BAD_AUDIENCE);
+        return ResponseEntity.ok(preview(r, audience));
+    }
+
+    /** Batch 21: bilang ng aktibong student ayon sa kasarian (para sa hint ng bagong requirement) */
+    @GetMapping("/audience-counts")
+    @Transactional(readOnly = true)
+    public ResponseEntity<?> audienceCounts(@RequestParam Long semesterId, Authentication authentication) {
+        Coordinator coordinator = current(authentication);
+        if (coordinator == null) return noProfile();
+        int female = 0, male = 0, none = 0;
+        List<Student> students = studentRepository.findForTracking(coordinator.getId(), semesterId);
+        for (Student s : students) {
+            String sex = RequirementAudience.sexOf(s);
+            if (RequirementAudience.FEMALE.equals(sex)) female++;
+            else if (RequirementAudience.MALE.equals(sex)) male++;
+            else none++;
+        }
+        return ResponseEntity.ok(new AudienceCounts(students.size(), female, male, none));
+    }
+
+    private AudiencePreview preview(DocumentRequirement r, String audience) {
+        List<Student> students = studentRepository.findForTracking(r.getCoordinator().getId(), r.getSemester().getId());
+        Set<Long> withWork = new HashSet<>();
+        for (Object[] row : attachmentRepository.findStatuses(List.of(r.getId()))) withWork.add((Long) row[0]);
+        DocumentRequirement next = new DocumentRequirement();
+        next.setAppliesTo(audience);
+        int applicable = 0, noGender = 0, losing = 0, gaining = 0, kept = 0;
+        for (Student s : students) {
+            boolean now = RequirementAudience.appliesTo(r, s);
+            boolean later = RequirementAudience.appliesTo(next, s);
+            if (later) applicable++;
+            if (RequirementAudience.sexOf(s) == null) noGender++;
+            if (now && !later) {
+                losing++;
+                if (withWork.contains(s.getId())) kept++;
+            }
+            if (!now && later) gaining++;
+        }
+        return new AudiencePreview(audience, applicable, students.size(),
+                RequirementAudience.ALL.equals(audience) ? 0 : noGender, losing, gaining, kept);
+    }
+
+    static final String BAD_AUDIENCE = "Choose Everyone, Female students only or Male students only.";
 
     @PatchMapping("/{id}/archive")
     @Transactional
@@ -382,10 +469,16 @@ public class RequirementManagementController {
 
         // Pinakamahalagang status ng bawat student sa bawat requirement (kapareho ng Tracking)
         Map<Long, Map<Long, String>> best = new HashMap<>();
+        Map<Long, Student> byId = new HashMap<>();
+        students.forEach(s -> byId.put(s.getId(), s));
+        Map<Long, DocumentRequirement> reqById = new HashMap<>();
+        items.forEach(r -> reqById.put(r.getId(), r));
         for (Object[] row : attachmentRepository.findStatuses(ids)) {
             Long studentId = (Long) row[0];
             Long requirementId = (Long) row[1];
             if (!studentIds.contains(studentId)) continue;
+            // Batch 21: hindi binibilang ang student na hindi kailangan ang requirement (N/A)
+            if (!RequirementAudience.appliesTo(reqById.get(requirementId), byId.get(studentId))) continue;
             best.computeIfAbsent(requirementId, k -> new HashMap<>())
                     .merge(studentId, normalize((String) row[2]), RequirementManagementController::strongest);
         }
@@ -404,7 +497,8 @@ public class RequirementManagementController {
                 }
             }
             // Built-in: bilang lang ang bukas para sa student o may status na, para walang maling "Not submitted"
-            long total = !EvaluationAccess.isBuiltIn(r) ? students.size() : students.stream()
+            long total = !EvaluationAccess.isBuiltIn(r)
+                    ? students.stream().filter(s -> RequirementAudience.appliesTo(r, s)).count() : students.stream()
                     .filter(s -> !EvaluationAccess.isClosed(s, r)
                             || !"ASSIGNED".equals(statuses.getOrDefault(s.getId(), "ASSIGNED")))
                     .count();
@@ -458,9 +552,13 @@ public class RequirementManagementController {
         Integer open = builtIn
                 ? (int) students.stream().filter(s -> EvaluationAccess.isOpen(s, r.getSystemKey())).count()
                 : null;
+        String audience = RequirementAudience.audience(r);
+        int applicable = (int) students.stream().filter(s -> RequirementAudience.appliesTo(r, s)).count();
+        int noGender = RequirementAudience.ALL.equals(audience) ? 0
+                : (int) students.stream().filter(s -> RequirementAudience.sexOf(s) == null).count();
         return new DocumentItem(r.getId(), r.getTitle(), r.getInstructions(), r.getDueDate(),
                 r.getCreatedAt(), Boolean.TRUE.equals(r.getIsArchived()), stats, r.getSystemKey(),
-                open, builtIn ? students.size() : null);
+                open, builtIn ? students.size() : null, audience, applicable, students.size(), noGender);
     }
 
     private WeeklyItem toItem(MonthlyWeeklyReport r, Stats stats) {

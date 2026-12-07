@@ -100,6 +100,9 @@ public class AnalyticsService {
     /** Batch 16: ang mga grupo ay ayon sa Subject code (ojt_subject_code); blangko = "No subject code" */
     public static final String NO_SUBJECT_CODE = "No subject code";
     private static final String SECTION = "COALESCE(NULLIF(TRIM(s.ojt_subject_code), ''), '" + NO_SUBJECT_CODE + "')";
+    /** Batch 21: kasarian ng student para sa RequirementAudience ("FEMALE", "MALE" o "") */
+    private static final String SEX = "(CASE WHEN LOWER(TRIM(COALESCE(s.gender, ''))) IN ('female', 'f') THEN 'FEMALE' "
+            + "WHEN LOWER(TRIM(COALESCE(s.gender, ''))) IN ('male', 'm') THEN 'MALE' ELSE '' END)";
     private static final String STUDENTS = " FROM students s LEFT JOIN departments d ON d.id = s.department_id ";
     private static final String WEEK = "DATE(DATE_SUB(%1$s, INTERVAL WEEKDAY(%1$s) DAY))";
 
@@ -674,20 +677,24 @@ public class AnalyticsService {
 
     /** Bawat requirement (hindi evaluation): ilan ang inaasahan (sa sariling semester nito) at ilan sa bawat status */
     List<ReqRow> requirementCounts(Scope sc) {
-        List<Object[]> reqs = rows("SELECT r.id, r.title, COALESCE(r.type, ''), r.due_date, r.semester_id "
+        List<Object[]> reqs = rows("SELECT r.id, r.title, COALESCE(r.type, ''), r.due_date, r.semester_id, "
+                + "UPPER(TRIM(COALESCE(r.applies_to, 'ALL'))) "
                 + "FROM document_requirements r WHERE r.coordinator_id = :c AND r.semester_id IN (:sems) "
                 + "AND COALESCE(r.is_archived, 0) = 0 AND r.system_key IS NULL ORDER BY r.semester_id, r.created_at, r.id", sc);
         if (reqs.isEmpty()) return List.of();
-        Map<Long, long[]> perSem = new HashMap<>();
-        for (Object[] e : rows("SELECT s.semester_id, COUNT(*), SUM(CASE WHEN " + DEPLOYED + " THEN 1 ELSE 0 END)"
-                + STUDENTS + "WHERE " + where(sc) + " GROUP BY 1", sc)) {
-            perSem.put(num(e[0]), new long[]{num(e[1]), num(e[2])});
+        // Batch 21: bilang bawat semester AT kasarian ("FEMALE", "MALE" o "" = wala/iba), para sa Female/Male-only
+        Map<Long, Map<String, long[]>> perSem = new HashMap<>();
+        for (Object[] e : rows("SELECT s.semester_id, " + SEX + ", COUNT(*), SUM(CASE WHEN " + DEPLOYED + " THEN 1 ELSE 0 END)"
+                + STUDENTS + "WHERE " + where(sc) + " GROUP BY 1, 2", sc)) {
+            perSem.computeIfAbsent(num(e[0]), x -> new HashMap<>()).put(str(e[1]), new long[]{num(e[2]), num(e[3])});
         }
         Map<Long, Map<String, Long>> counts = new HashMap<>();
         for (Object[] r : rows("SELECT a.document_requirement_id, " + statusKey("a.status") + ", COUNT(*) "
                 + "FROM document_requirement_attachments a JOIN students s ON s.id = a.student_id "
+                + "JOIN document_requirements r ON r.id = a.document_requirement_id "
                 + "LEFT JOIN departments d ON d.id = s.department_id WHERE " + where(sc)
-                + " AND a.document_requirement_id IN (:ids) GROUP BY 1, 2", sc,
+                + " AND a.document_requirement_id IN (:ids) AND " + RequirementAudience.sqlApplies("r", "s")
+                + " GROUP BY 1, 2", sc,
                 Map.of("ids", reqs.stream().map(r -> num(r[0])).toList()))) {
             counts.computeIfAbsent(num(r[0]), x -> new HashMap<>()).merge(str(r[1]), num(r[2]), Long::sum);
         }
@@ -695,7 +702,13 @@ public class AnalyticsService {
         for (Object[] r : reqs) {
             long id = num(r[0]);
             long sem = num(r[4]);
-            long[] n = perSem.getOrDefault(sem, new long[2]);
+            String audience = RequirementAudience.normalize(str(r[5]));
+            long[] n = new long[2];
+            perSem.getOrDefault(sem, Map.of()).forEach((sex, v) -> {
+                if (!RequirementAudience.ALL.equals(audience) && !audience.equals(sex)) return;
+                n[0] += v[0];
+                n[1] += v[1];
+            });
             // Post-deployment: para lang sa deployed/completed (gaya ng StudentWorkService)
             long expected = str(r[2]).toLowerCase(Locale.ROOT).startsWith("post") ? n[1] : n[0];
             Map<String, Long> c = counts.getOrDefault(id, Map.of());

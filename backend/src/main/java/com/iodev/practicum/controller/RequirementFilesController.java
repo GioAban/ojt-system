@@ -267,7 +267,8 @@ public class RequirementFilesController {
             if (!own.isEmpty()) files = own;
 
             rows.add(new SubmissionStudentDto(s.getId(), s.getStudentNumber(), s.getFirstname(),
-                    s.getLastname(), s.getMiddleInitial(), status, files));
+                    s.getLastname(), s.getMiddleInitial(), status, files,
+                    com.iodev.practicum.service.RequirementAudience.appliesTo(requirement, s)));
         }
 
         List<MaterialDto> materials = materialRepository.findByRequirementIdOrderByIdAsc(id).stream()
@@ -277,7 +278,8 @@ public class RequirementFilesController {
         return ResponseEntity.ok(new SubmissionsResponse(
                 requirement.getId(), requirement.getTitle(), requirement.getInstructions(),
                 requirement.getDueDate(), Boolean.TRUE.equals(requirement.getIsArchived()),
-                requirement.getType(), materials, rows, requirement.getSystemKey()));
+                requirement.getType(), materials, rows, requirement.getSystemKey(),
+                com.iodev.practicum.service.RequirementAudience.audience(requirement)));
     }
 
     @GetMapping("/{id}/submissions/{attachmentId}/file")
