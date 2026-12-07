@@ -68,6 +68,8 @@ public class SecurityConfig {
                 .requestMatchers("/api/auth/login", "/api/auth/director/login", "/api/auth/student/login").permitAll()
                 .requestMatchers("/api/student/**").hasRole("STUDENT")
                 .requestMatchers("/api/coordinator/**").hasRole("COORDINATOR")
+                // Batch 23: mga setting ng director (Privacy notice)
+                .requestMatchers("/api/director/**").hasRole("DIRECTOR")
                 .requestMatchers(HttpMethod.GET, "/api/semesters/**", "/api/colleges/**", "/api/programs/**").authenticated()
                 .requestMatchers("/api/semesters/**", "/api/colleges/**", "/api/programs/**",
                         "/api/coordinators/**", "/api/auth/register").hasRole("DIRECTOR")

@@ -2,40 +2,69 @@ import { useEffect, useState } from "react";
 import api from "@/lib/api";
 
 /**
- * Detalye ng Privacy Notice mula sa server (app.privacy.* sa application.properties).
- * Iisang pinagkukunan ito ng pangalan at email ng DPO at ng retention period.
+ * Detalye ng Privacy Notice mula sa server (GET /public/privacy).
+ * Batch 23: ang contact at retention ay itinatakda ng director sa Settings (wala na sa env). Walang contact =
+ * "Please contact your coordinator." Hindi kailanman ipinapakita ang lumang placeholder na nasa bracket.
  */
+export interface PrivacyContact {
+  name: string | null;
+  position: string | null;
+  email: string;
+  phone: string | null;
+}
+
 export interface PrivacyInfo {
-  dpoName: string;
-  dpoEmail: string;
+  contact: PrivacyContact | null;
   retention: string;
   version: string;
 }
 
-/** Ipinapakita habang naglo-load o kapag hindi maabot ang server */
-const FALLBACK: PrivacyInfo = {
-  dpoName: "[DPO NAME - TO BE FILLED]",
-  dpoEmail: "[DPO EMAIL - TO BE FILLED]",
-  retention: "[RETENTION PERIOD - TO BE FILLED]",
-  version: "",
-};
+/** Kapareho ng PrivacyNoticeService.DEFAULT_RETENTION sa server */
+export const DEFAULT_RETENTION = "as long as the university needs them for your OJT and its records rules";
+
+/** Habang naglo-load o kapag hindi maabot ang server: walang contact (coordinator) at ang default na retention */
+export const PRIVACY_FALLBACK: PrivacyInfo = { contact: null, retention: DEFAULT_RETENTION, version: "" };
 
 let cached: PrivacyInfo | null = null;
 
+/** Pagkatapos mag-save ang director: kukunin ulit sa susunod na buksan ang notice */
+export function resetPrivacyInfo(next?: PrivacyInfo) {
+  cached = next ?? null;
+}
+
+/** Tinatanggap lang ang tamang hugis (ang sagot ng lumang server ay walang contact dito) */
+export function normalizePrivacyInfo(raw: unknown): PrivacyInfo {
+  if (!raw || typeof raw !== "object") return PRIVACY_FALLBACK;
+  const r = raw as Record<string, unknown>;
+  const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+  let contact: PrivacyContact | null = null;
+  if (r.contact && typeof r.contact === "object") {
+    const c = r.contact as Record<string, unknown>;
+    const email = str(c.email);
+    if (email) contact = { name: str(c.name), position: str(c.position), email, phone: str(c.phone) };
+  }
+  const retention = str(r.retention);
+  return {
+    contact,
+    retention: retention && !/^\[.*\]$/.test(retention) ? retention : DEFAULT_RETENTION,
+    version: str(r.version) ?? "",
+  };
+}
+
 export function usePrivacyInfo(): PrivacyInfo {
-  const [info, setInfo] = useState<PrivacyInfo>(cached ?? FALLBACK);
+  const [info, setInfo] = useState<PrivacyInfo>(cached ?? PRIVACY_FALLBACK);
 
   useEffect(() => {
     if (cached) return;
     let cancelled = false;
     api
-      .get<PrivacyInfo>("/public/privacy")
+      .get<unknown>("/public/privacy")
       .then((res) => {
-        cached = res.data;
-        if (!cancelled) setInfo(res.data);
+        cached = normalizePrivacyInfo(res.data);
+        if (!cancelled) setInfo(cached);
       })
       .catch(() => {
-        // mananatili ang placeholder
+        // mananatili ang fallback (contact your coordinator)
       });
     return () => {
       cancelled = true;

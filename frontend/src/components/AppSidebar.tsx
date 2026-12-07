@@ -31,6 +31,7 @@ import {
   Megaphone,
   Building2,
   Briefcase,
+  Settings,
 } from "lucide-react";
 import { UserMenu } from "@/components/UserMenu";
 
@@ -48,6 +49,8 @@ const adminLinks: SidebarLink[] = [
   { icon: Building, text: "Colleges", link: "/admin/colleges" },
   { icon: Book, text: "Programs", link: "/admin/programs" },
   { icon: User, text: "Coordinators", link: "/admin/coordinators" },
+  // Batch 23: Settings (Privacy notice)
+  { icon: Settings, text: "Settings", link: "/settings" },
 ];
 
 const coordinatorLinks: SidebarLink[] = [

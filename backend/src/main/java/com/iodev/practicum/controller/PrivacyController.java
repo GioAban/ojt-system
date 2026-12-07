@@ -3,6 +3,7 @@ package com.iodev.practicum.controller;
 import com.iodev.practicum.model.Student;
 import com.iodev.practicum.repository.StudentManagementRepository;
 import com.iodev.practicum.repository.StudentRepository;
+import com.iodev.practicum.service.PrivacyNoticeService;
 import com.iodev.practicum.service.PrivacySettings;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -19,18 +20,17 @@ import java.util.Comparator;
 @RestController
 public class PrivacyController {
 
-    public record PrivacyInfo(String dpoName, String dpoEmail, String retention, String version) {}
-
     public record AckResult(String version, String acknowledgedAt) {}
 
     @Autowired private PrivacySettings settings;
+    @Autowired private PrivacyNoticeService notice;
     @Autowired private StudentRepository studentRepository;
     @Autowired private StudentManagementRepository studentManagementRepository;
 
+    /** Batch 23: contact (o null), retention at version lang; walang anumang tungkol sa account ng director */
     @GetMapping("/api/public/privacy")
-    public PrivacyInfo info() {
-        return new PrivacyInfo(settings.getDpoName(), settings.getDpoEmail(),
-                settings.getRetention(), settings.getNoticeVersion());
+    public PrivacyNoticeService.PublicInfo info() {
+        return notice.publicInfo();
     }
 
     @PostMapping("/api/student/privacy/acknowledge")

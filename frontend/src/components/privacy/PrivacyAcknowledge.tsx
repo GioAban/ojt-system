@@ -52,9 +52,21 @@ export function PrivacyAcknowledge({ onDone }: { onDone: () => void }) {
             program head and system administrators can see them.
           </p>
           <p>
-            You can ask to see, correct or (where allowed) delete your data.
-            Contact the Data Protection Officer at{" "}
-            <span className="break-all font-medium text-foreground">{info.dpoEmail}</span>.
+            You can ask to see, correct or (where allowed) delete your data.{" "}
+            {/* Batch 23: ang contact mula sa Settings ng director; wala = ang coordinator */}
+            {info.contact ? (
+              <>
+                Contact{" "}
+                {info.contact.name && (
+                  <>
+                    <span className="font-medium text-foreground">{info.contact.name}</span> at{" "}
+                  </>
+                )}
+                <span className="break-all font-medium text-foreground">{info.contact.email}</span>.
+              </>
+            ) : (
+              "Contact your coordinator."
+            )}
           </p>
           <p>
             <button type="button" onClick={() => setOpen(true)} className="text-primary underline underline-offset-2">

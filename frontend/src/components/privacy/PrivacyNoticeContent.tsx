@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { usePrivacyInfo } from "@/lib/privacy";
+import { PrivacyContactSection } from "@/components/privacy/PrivacyContactSection";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -15,9 +16,11 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 /**
  * Ang buong teksto ng Privacy Notice (RA 10173). Ginagamit sa /privacy page at sa PrivacySheet.
  *
- * DRAFT: needs review by the university privacy officer before deploy.
+ * Beta: the notice has not been reviewed by the university privacy officer.
  * Batch 16 (notice version 2026-12): idinagdag ang listahan mula sa coordinator, ang pansamantalang password,
  * ang pagkumpirma ng email at ang talaan ng account. Ang bagong bersyon ay ipapakita isang beses sa bawat student.
+ * Batch 23: ang contact at retention ay galing sa Settings ng director (walang pangalan mula sa env, walang placeholder); ang pagbago
+ * sa mga ito ay hindi nagpapalit ng bersyon.
  */
 export function PrivacyNoticeContent() {
   const info = usePrivacyInfo();
@@ -141,16 +144,7 @@ export function PrivacyNoticeContent() {
         </ul>
       </Section>
 
-      <Section title="Contact our Data Protection Officer">
-        <p>
-          For questions or requests about your data, contact:
-        </p>
-        <div className="rounded-lg border bg-muted/40 px-4 py-3 text-foreground">
-          <p className="font-medium">{info.dpoName}</p>
-          <p className="text-sm">Data Protection Officer, Urdaneta City University</p>
-          <p className="text-sm break-all">{info.dpoEmail}</p>
-        </div>
-      </Section>
+      <PrivacyContactSection contact={info.contact} />
 
       {info.version && (
         <p className="text-xs text-muted-foreground">Notice version {info.version}</p>
