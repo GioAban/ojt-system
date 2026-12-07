@@ -32,7 +32,8 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2,webmanifest}"],
+        // Batch 20: sa mga footer ng report, ang kopyang pang-screen lang (1800 px) ang naka-save para sa offline
+        globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2,webmanifest}", "logos/report-footer-screen.jpg"],
         // Batch 11: ang pdf.js (FilePreview sa phone) ay kinukuha lang kapag kailangan; hindi kasama sa offline install
         globIgnores: ["**/PdfPages-*.js", "**/pdf.worker*"],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
@@ -48,6 +49,12 @@ export default defineConfig({
             urlPattern: ({ url, sameOrigin }) => sameOrigin && /^\/api\/public\/colleges\/\d+\/logo$/.test(url.pathname),
             handler: "StaleWhileRevalidate",
             options: { cacheName: "college-logos", expiration: { maxEntries: 50 } },
+          },
+          {
+            // Batch 20: ang kopyang pang-print ng footer (3000 px), naka-save mula sa unang print, PDF o Excel
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname === "/logos/report-footer-print.jpg",
+            handler: "CacheFirst",
+            options: { cacheName: "report-footer", expiration: { maxEntries: 1 } },
           },
         ],
       },

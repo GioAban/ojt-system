@@ -34,6 +34,11 @@ export const FONT_PX: Record<FontSize, { px: number; label: string }> = {
 
 export const PRINT_ROOT_ID = "report-print-root";
 export const PAGE_CLASS = "rp-page";
+/**
+ * Batch 20: <img> na hindi kinukunan ng html2canvas sa PDF; idinidikit ito ng jsPDF sa eksaktong puwesto at buong
+ * linaw (ang footer ng unibersidad sa mga report)
+ */
+export const PDF_OVERLAY_ATTR = "data-report-footer";
 
 /** CSS para sa pag-print: ang print root lang ang lalabas, tamang laki ng papel, isang pahina bawat .rp-page */
 export function printCss(orientation: Orientation, paper: PaperKind = "long") {
@@ -105,12 +110,58 @@ export interface PdfPageSpec {
   fit: "page" | "contain";
 }
 
+/**
+ * Batch 20: hinihintay na ma-load ang mga larawan sa mga pahina (hal. footer ng unibersidad) bago mag-print o
+ * gumawa ng PDF, hanggang `ms`. Dalawang ikot: kapag pumalya ang kopyang pang-print, lilipat ito sa pang-screen.
+ */
+export async function waitForImages(root: ParentNode, ms = 5000) {
+  const deadline = Date.now() + ms;
+  for (let round = 0; round < 2; round++) {
+    const imgs = Array.from(root.querySelectorAll("img")).filter((img) => !(img.complete && img.naturalWidth > 0));
+    if (imgs.length === 0) return;
+    const left = deadline - Date.now();
+    if (left <= 0) return;
+    await Promise.race([
+      Promise.all(imgs.map((img) => img.decode().catch(() => undefined))),
+      new Promise((r) => window.setTimeout(r, left)),
+    ]);
+    // Bigyan ng pagkakataon ang React na palitan ang src (fallback) bago ang susunod na ikot
+    await new Promise((r) => window.setTimeout(r, 50));
+  }
+}
+
+/** Mga byte ng larawan para idikit sa PDF nang hindi muling ine-encode; kapag hindi makuha, mula sa mismong <img> */
+async function imageData(img: HTMLImageElement, cache: Map<string, Uint8Array | string>) {
+  const src = img.currentSrc || img.src;
+  const hit = cache.get(src);
+  if (hit) return hit;
+  let data: Uint8Array | string;
+  try {
+    const res = await fetch(src);
+    if (!res.ok) throw new Error(String(res.status));
+    data = new Uint8Array(await res.arrayBuffer());
+  } catch {
+    const c = document.createElement("canvas");
+    c.width = img.naturalWidth;
+    c.height = img.naturalHeight;
+    const g = c.getContext("2d")!;
+    g.fillStyle = "#fff";
+    g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(img, 0, 0);
+    data = c.toDataURL("image/jpeg", 0.9);
+  }
+  cache.set(src, data);
+  return data;
+}
+
 /** Ginagawang PDF (Blob) ang mga pahina: isang larawan bawat pahina */
 export async function pagesToPdfBlob(spec: PdfPageSpec): Promise<Blob> {
   const root = document.getElementById(spec.rootId);
   if (!root) throw new Error(`Print root #${spec.rootId} not found`);
   const pages = Array.from(root.querySelectorAll<HTMLElement>(`.${spec.pageClass}`));
   if (pages.length === 0) throw new Error("There are no pages to export");
+  await waitForImages(root);
+  const overlayCache = new Map<string, Uint8Array | string>();
 
   const { html2canvas, jsPDF } = await loadPdfLibs();
   const { widthMm: pageW, heightMm: pageH, orientation } = spec;
@@ -130,6 +181,17 @@ export async function pagesToPdfBlob(spec: PdfPageSpec): Promise<Blob> {
     const image = canvas.toDataURL("image/jpeg", 0.92);
     if (spec.fit === "page") {
       pdf.addImage(image, "JPEG", 0, 0, pageW, pageH);
+      // Batch 20: ang footer (hindi kinunan ng html2canvas) ay idinidikit sa eksaktong puwesto, buong linaw, iisang kopya
+      const box = pages[i].getBoundingClientRect();
+      const sx = pageW / box.width;
+      const sy = pageH / box.height;
+      for (const img of Array.from(pages[i].querySelectorAll<HTMLImageElement>(`img[${PDF_OVERLAY_ATTR}]`))) {
+        if (!img.complete || img.naturalWidth === 0) continue;
+        const r = img.getBoundingClientRect();
+        const data = await imageData(img, overlayCache);
+        const alias = `footer:${img.currentSrc || img.src}`;
+        pdf.addImage(data, "JPEG", (r.left - box.left) * sx, (r.top - box.top) * sy, r.width * sx, r.height * sy, alias, "NONE");
+      }
     } else {
       let w = pageW;
       let h = (canvas.height * pageW) / canvas.width;

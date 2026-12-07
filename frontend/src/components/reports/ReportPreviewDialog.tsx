@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Download, FileSpreadsheet, Loader2, Printer } from "lucide-react";
 import { notify } from "@/lib/notify";
-import { PAPERS, PRINT_ROOT_ID, pagesToPdf, paperSize, preloadPdfLibs, printCss, showPdfError } from "@/lib/paperExport";
+import { PAPERS, PRINT_ROOT_ID, pagesToPdf, paperSize, preloadPdfLibs, printCss, showPdfError, waitForImages } from "@/lib/paperExport";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,
@@ -47,6 +47,13 @@ export function ReportPreviewDialog({
     if (open) preloadPdfLibs();
   }, [open]);
 
+  /** Batch 20: hintayin ang footer ng bawat pahina (hanggang 5 s) bago buksan ang Print */
+  async function printPages() {
+    const root = document.getElementById(PRINT_ROOT_ID);
+    if (root) await waitForImages(root);
+    window.print();
+  }
+
   async function downloadPdf() {
     setPdfBusy(true);
     try {
@@ -81,7 +88,7 @@ export function ReportPreviewDialog({
             </DialogDescription>
           </DialogHeader>
           <div className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center gap-2 bg-popover px-1 py-1">
-            <Button type="button" onClick={() => window.print()}>
+            <Button type="button" onClick={() => void printPages()}>
               <Printer className="mr-1 h-4 w-4" /> Print
             </Button>
             <Button type="button" variant="outline" disabled={pdfBusy} onClick={() => void downloadPdf()}>

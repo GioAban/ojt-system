@@ -384,7 +384,7 @@ export function AnnualEditor({ reportId }: { reportId: number }) {
               <TextField label="Subtitle" value={c.subtitle ?? ""} onChange={(v) => mutate((cur) => ({ ...cur, subtitle: v }), "subtitle")} />
               <TextAreaField label="Header text" value={c.headerText ?? ""} placeholder="Printed before the issues table"
                 onChange={(v) => mutate((cur) => ({ ...cur, headerText: v }), "header")} />
-              <TextAreaField label="Footer text" value={c.footerText ?? ""} placeholder="Printed after the tables, on the last page"
+              <TextAreaField label="Closing text" value={c.footerText ?? ""} placeholder="Printed after the tables, on the last page"
                 onChange={(v) => mutate((cur) => ({ ...cur, footerText: v }), "footer")} />
               <p className="text-xs text-muted-foreground">The title lines, HEI, address, degree program and narrative are edited on the paper.</p>
             </SettingsSection>

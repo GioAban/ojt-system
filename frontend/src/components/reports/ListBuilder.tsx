@@ -267,7 +267,7 @@ export function ListBuilder({ template, reportId }: { template: ListTemplate; re
               <TextField label="Subtitle" value={c.subtitle} onChange={(v) => mutate((cur) => ({ ...cur, subtitle: v }), "subtitle")} />
               <TextAreaField label="Header text" value={c.headerText} placeholder="Printed above the table"
                 onChange={(v) => mutate((cur) => ({ ...cur, headerText: v }), "header")} />
-              <TextAreaField label="Footer text" value={c.footerText} placeholder="Printed after the table, on the last page"
+              <TextAreaField label="Closing text" value={c.footerText} placeholder="Printed after the table, on the last page"
                 onChange={(v) => mutate((cur) => ({ ...cur, footerText: v }), "footer")} />
             </SettingsSection>
 

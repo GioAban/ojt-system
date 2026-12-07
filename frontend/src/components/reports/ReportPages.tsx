@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { createPortal } from "react-dom";
 import { FONT_PX, MARGINS, PAGE_CLASS, paperSize } from "@/lib/paperExport";
 import { paginate, type PageSlice } from "@/components/reports/paging";
+import { ReportFooter } from "@/components/reports/ReportFooter";
+import { footerBox } from "@/lib/reportFooter";
 import type { PageSettings } from "@/types/reports";
 
 const TABLE_STYLE: CSSProperties = { width: "100%", borderCollapse: "collapse", tableLayout: "fixed" };
@@ -70,6 +72,7 @@ function useDebounced<T>(value: T, ms: number): T {
  * Ang makina ng mga pahina: sinusukat ang bawat bahagi sa nakatagong kopya na kapareho ang lapad,
  * saka hinahati ang mga row nang hindi pinuputol. Ang pirmahan ay sa huling pahina at hindi hinahati.
  * Iisa ang pinanggagalingan ng editor, preview, print at PDF.
+ * Batch 20: bawat pahina ay may footer ng unibersidad (ReportFooter); ang laman ay hanggang sa itaas lang nito.
  */
 export function ReportPages(props: ReportPagesProps) {
   const {
@@ -79,6 +82,9 @@ export function ReportPages(props: ReportPagesProps) {
   } = props;
   const { width, height } = paperSize(settings.orientation, settings.paper);
   const margin = MARGINS[settings.margins];
+  // Ang ibaba ng laman: ang napiling margin, o mas mataas kapag kailangan ng footer
+  const footer = footerBox(settings);
+  const bottom = footer.bottomMargin;
   const fontPx = FONT_PX[settings.fontSize].px;
   const contentWidth = width - margin.left - margin.right;
   const [measure, setMeasure] = useState<Measure | null>(null);
@@ -87,14 +93,14 @@ export function ReportPages(props: ReportPagesProps) {
 
   const pageStyle: CSSProperties = {
     width, height, position: "relative", boxSizing: "border-box", overflow: mode === "edit" ? "visible" : "hidden",
-    padding: `${margin.top}px ${margin.right}px ${margin.bottom}px ${margin.left}px`,
+    padding: `${margin.top}px ${margin.right}px ${bottom}px ${margin.left}px`,
     background: "#fff", color: "#000", fontFamily: "Arial, Helvetica, sans-serif",
     fontSize: fontPx, lineHeight: 1.3,
   };
 
   let pages: PageSlice[] = [];
   if (measure) {
-    const body = height - margin.top - margin.bottom;
+    const body = height - margin.top - bottom;
     const pinIndex = pin ? unitKeys.indexOf(pin.key) : -1;
     pages = paginate({
       units: unitGroups.map((g, i) => ({ group: g, height: measure.rows[i] ?? 0, keepNext: unitKeepNext?.[i] })),
@@ -107,7 +113,7 @@ export function ReportPages(props: ReportPagesProps) {
     });
   }
 
-  const nextAvailable = height - margin.top - margin.bottom - (measure && settings.repeatHeader ? measure.thead : 0);
+  const nextAvailable = height - margin.top - bottom - (measure && settings.repeatHeader ? measure.thead : 0);
   const oversized = measure ? unitKeys.filter((_, i) => (measure.rows[i] ?? 0) > nextAvailable).join("\n") : "";
   const oversizedRef = useRef(onOversized);
   useEffect(() => {
@@ -120,7 +126,8 @@ export function ReportPages(props: ReportPagesProps) {
   return (
     <>
       <Measurer measureKey={debouncedKey} width={contentWidth} fontPx={fontPx} onMeasure={setMeasure}>
-        <div data-m="title">{measureTitle}</div>
+        {/* Batch 20: flow-root para kasama sa sukat ang margin ng loob (dati, ~16 px ang hindi nabibilang sa pahina 1) */}
+        <div data-m="title" style={{ display: "flow-root" }}>{measureTitle}</div>
         <table style={TABLE_STYLE}>
           {colgroup}
           <thead data-m="thead">{headerRow}</thead>
@@ -131,12 +138,11 @@ export function ReportPages(props: ReportPagesProps) {
             </tbody>
           )}
         </table>
-        <div data-m="sign">{measureSignatories}</div>
+        <div data-m="sign" style={{ display: "flow-root" }}>{measureSignatories}</div>
       </Measurer>
 
       {pages.map((p, i) => {
         const grow = mode === "edit" && p.overflow;
-        const numberOffset = Math.max(12, margin.bottom / 2 - 8);
         return (
           <div
             key={i}
@@ -158,21 +164,17 @@ export function ReportPages(props: ReportPagesProps) {
               </table>
             )}
             {p.signatories && signatories}
-            {settings.pageNumbers && (
-              <div
-                style={{
-                  position: "absolute", left: 0, right: 0, textAlign: "center", fontSize: 11,
-                  ...(grow ? { top: height - numberOffset - 14 } : { bottom: numberOffset }),
-                }}
-              >
-                Page {i + 1} of {pages.length}
-              </div>
-            )}
+            <ReportFooter
+              box={footer}
+              print={mode === "print"}
+              pageNumber={settings.pageNumbers ? i + 1 : undefined}
+              pageCount={settings.pageNumbers ? pages.length : undefined}
+            />
             {grow && (
               <div
                 aria-hidden
                 title="This page is full. The row moves to the next page when you leave the cell."
-                style={{ position: "absolute", left: 0, right: 0, top: height - margin.bottom, borderTop: "2px dashed #dc2626" }}
+                style={{ position: "absolute", left: 0, right: 0, top: height - bottom, borderTop: "2px dashed #dc2626" }}
               />
             )}
           </div>

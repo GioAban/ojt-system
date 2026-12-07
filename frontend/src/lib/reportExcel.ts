@@ -6,8 +6,10 @@ import { annualColumns } from "@/lib/annualReport";
 import { hteColumnsOf, resolveTitle } from "@/lib/hteCells";
 import { cellOf, orderedColumns, visibleUnits } from "@/lib/listTemplates";
 import { EXCEL_DATE_FORMAT, blankText, displayOf, formatDates } from "@/lib/reportDisplay";
+import { FOOTER_ASPECT, FOOTER_SRC, paperInches } from "@/lib/reportFooter";
+import { isJpeg, withFooterPicture, type FooterPicture } from "@/lib/xlsxFooter";
 import type {
-  AnnualContent, DateFormat, DisplaySettings, HteContent, HteVariant, ListContent, ReportContext,
+  AnnualContent, DateFormat, DisplaySettings, HteContent, HteVariant, ListContent, PageSettings, ReportContext,
 } from "@/types/reports";
 
 export type ExcelKind = "text" | "number" | "date";
@@ -37,6 +39,39 @@ export interface ExcelDocument {
   footerText?: string;
   /** Format ng mga petsa sa Excel (nananatiling tunay na petsa) */
   dateFormat?: DateFormat;
+  /** Batch 20: papel at oryentasyon ng report (para sa print ng Excel at sa footer) */
+  page?: Pick<PageSettings, "orientation" | "paper">;
+}
+
+/**
+ * Batch 20: sa pagsubok (Excel 365 sa Windows, Export to PDF), mas malaki nang ~16/15 ang larawan sa header/footer
+ * kaysa sa sukat na nakasulat (kahit iyon ang sinasabi ng Excel). Kaya pinaliliit ito nang ganoon: lalabas nang
+ * eksakto sa pagitan ng mga margin; kung walang ganitong paglaki, bahagyang mas makitid lang (hindi kailanman lalampas).
+ */
+export const EXCEL_HF_GROWTH = 16 / 15;
+
+/**
+ * Batch 20: pinakamalapad na papel na tiyak na kasya ang larawan kahit walang Long bond (Folio) ang printer: sa
+ * pagsubok, Letter ang ginamit ng Excel sa Long bond, kaya naputol ang 12 in na larawan sa landscape.
+ * Letter at A4, ang mas makitid (pulgada).
+ */
+export const EXCEL_SAFE_WIDTH = { portrait: 210 / 25.4, landscape: 11 } as const;
+
+/** Batch 20: mga margin ng Excel (pulgada) at ang sukat ng larawan sa footer, mula sa papel ng report */
+export function excelPageLayout(page: Pick<PageSettings, "orientation" | "paper">) {
+  const { width } = paperInches(page);
+  const side = 0.5;
+  const footer = 0.3;
+  // Kasya sa papel ng report, at sa Letter/A4 kung doon ito ipi-print (nakagitna; hindi kailanman naputol)
+  const printedWidth = Math.min(width, EXCEL_SAFE_WIDTH[page.orientation]) - 2 * side;
+  const printedHeight = printedWidth / FOOTER_ASPECT;
+  return {
+    // Sa itaas ng larawan: ang "Page N of M" (~0.25 in) at puwang bago ang laman
+    margins: { left: side, right: side, top: 0.75, bottom: +(footer + printedHeight + 0.25 + 0.15).toFixed(2), header: 0.3, footer },
+    picture: { widthPt: (printedWidth * 72) / EXCEL_HF_GROWTH, heightPt: (printedHeight * 72) / EXCEL_HF_GROWTH },
+    /** Excel: 9 = A4, 14 = Folio (8.5 x 13 in, ang long bond) */
+    paperSize: page.paper === "a4" ? 9 : 14,
+  };
 }
 
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
@@ -77,8 +112,10 @@ const sheetName = (title: string) => (title.replace(/[\\/:*?"'[\]]+/g, " ").trim
 const MIN_WIDTH = 8;
 const MAX_WIDTH = 45;
 
-export async function downloadExcel(doc: ExcelDocument) {
-  const { default: ExcelJS } = await import("exceljs");
+type ExcelJsModule = typeof import("exceljs");
+
+/** Binubuo ang .xlsx (walang larawan sa footer pa); hiwalay para masubukan sa Node */
+export async function buildExcel(doc: ExcelDocument, ExcelJS: ExcelJsModule): Promise<Uint8Array> {
   const book = new ExcelJS.Workbook();
   const ws = book.addWorksheet(sheetName(doc.title));
   const ctx = doc.context;
@@ -180,8 +217,53 @@ export async function downloadExcel(doc: ExcelDocument) {
     ws.views = [{ state: "frozen", ySplit: firstHeaderRow }];
   }
 
-  const buffer = await book.xlsx.writeBuffer();
-  const url = URL.createObjectURL(new Blob([buffer], {
+  // Batch 20: papel at oryentasyon ng report, kasya sa lapad, at "Page N of M" sa footer (ang larawan ay idinadagdag pagkatapos)
+  const layout = excelPageLayout(doc.page ?? { orientation: "landscape", paper: "long" });
+  ws.pageSetup = {
+    ...ws.pageSetup,
+    paperSize: layout.paperSize as never,
+    orientation: doc.page?.orientation ?? "landscape",
+    fitToPage: true,
+    fitToWidth: 1,
+    fitToHeight: 0,
+    margins: layout.margins,
+  };
+  ws.headerFooter = { oddFooter: "&CPage &P of &N" };
+
+  return new Uint8Array(await book.xlsx.writeBuffer());
+}
+
+/** Ang JPEG ng footer (pang-print; kapag wala, ang pang-screen); null kapag hindi makuha */
+async function footerJpeg(): Promise<Uint8Array | null> {
+  for (const src of [FOOTER_SRC.print, FOOTER_SRC.screen]) {
+    try {
+      const res = await fetch(src);
+      if (!res.ok) continue;
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      if (isJpeg(bytes)) return bytes;
+    } catch {
+      // subukan ang susunod
+    }
+  }
+  return null;
+}
+
+/** Ang .xlsx na may larawan sa footer kung kaya; kung hindi, wala nito (hindi kailanman sirang file) */
+export async function excelWithFooter(doc: ExcelDocument, ExcelJS: ExcelJsModule, jpeg: Uint8Array | null) {
+  const base = await buildExcel(doc, ExcelJS);
+  const layout = excelPageLayout(doc.page ?? { orientation: "landscape", paper: "long" });
+  const picture: FooterPicture | null = jpeg ? { jpeg, ...layout.picture } : null;
+  // Tseke: dapat mabasa ulit ng ExcelJS ang bagong file
+  return withFooterPicture(base, picture, async (data) => {
+    await new ExcelJS.Workbook().xlsx.load(data.slice().buffer as ArrayBuffer);
+  });
+}
+
+export async function downloadExcel(doc: ExcelDocument) {
+  const [{ default: ExcelJS }, jpeg] = await Promise.all([import("exceljs"), footerJpeg()]);
+  const { data } = await excelWithFooter(doc, ExcelJS as unknown as ExcelJsModule, jpeg);
+  const ctx = doc.context;
+  const url = URL.createObjectURL(new Blob([data.slice().buffer as ArrayBuffer], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   }));
   const a = document.createElement("a");
@@ -216,6 +298,7 @@ export function listExcel(c: ListContent, title: string, context: ReportContext)
     headerText: c.headerText,
     footerText: c.footerText,
     dateFormat: display.dateFormat,
+    page: c.settings,
     tables: [{
       columns: [
         ...(display.rowNumbers ? [{ label: "NO.", kind: "number" as const }] : []),
@@ -260,6 +343,7 @@ export function hteExcel(c: HteContent, title: string, context: ReportContext, v
     headerText: c.headerText,
     footerText: c.footerText,
     dateFormat: display.dateFormat,
+    page: c.settings,
     tables: [{
       columns: [...(display.rowNumbers ? [{ label: "NO.", kind: "number" as const }] : []), ...cols.map((k) => ({ label: LABELS[k] }))],
       rows,
@@ -277,6 +361,7 @@ export function annualExcel(c: AnnualContent, title: string, context: ReportCont
     headerText: c.headerText,
     footerText: c.footerText,
     dateFormat: display.dateFormat,
+    page: c.settings,
     tables: [
       {
         heading: "ISSUES AND CONCERNS, SOLUTIONS AND RECOMMENDATIONS",
