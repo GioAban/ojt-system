@@ -117,15 +117,11 @@ export function PrivacyNoticeContent() {
         </ul>
       </Section>
 
-      <Section title="Contact our Data Protection Officer">
+      <Section title="Questions about your data">
         <p>
-          For questions or requests about your data, contact:
+          For questions or requests about your data, contact your OJT
+          coordinator.
         </p>
-        <div className="rounded-lg border bg-muted/40 px-4 py-3 text-foreground">
-          <p className="font-medium">{info.dpoName}</p>
-          <p className="text-sm">Data Protection Officer, Urdaneta City University</p>
-          <p className="text-sm break-all">{info.dpoEmail}</p>
-        </div>
       </Section>
 
       {info.version && (

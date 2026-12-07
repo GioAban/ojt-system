@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import { ShieldCheck } from "lucide-react";
 import api from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
-import { usePrivacyInfo } from "@/lib/privacy";
 import { Button } from "@/components/ui/button";
 
 /**
@@ -11,7 +10,6 @@ import { Button } from "@/components/ui/button";
  * Para sa student lang; hindi ito ipinapakita sa staff.
  */
 export function PrivacyAcknowledge({ onDone }: { onDone: () => void }) {
-  const info = usePrivacyInfo();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -51,8 +49,7 @@ export function PrivacyAcknowledge({ onDone }: { onDone: () => void }) {
           </p>
           <p>
             You can ask to see, correct or (where allowed) delete your data.
-            Contact the Data Protection Officer at{" "}
-            <span className="break-all font-medium text-foreground">{info.dpoEmail}</span>.
+            Contact your OJT coordinator for any request.
           </p>
           <p>
             <Link to="/privacy" className="text-primary underline underline-offset-2">
