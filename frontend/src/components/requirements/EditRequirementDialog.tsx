@@ -18,6 +18,9 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { RequiredMark } from "@/components/ui/label";
+import { PeriodFilesSection } from "@/components/requirements/PeriodFilesSection";
+import { usePeriodFiles } from "@/hooks/usePeriodFiles";
+import { REMOVED_LATER_TEXT } from "@/lib/periodFiles";
 
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
@@ -96,6 +99,8 @@ export function EditRequirementDialog({
   const [linkUrl, setLinkUrl] = useState("");
   const [linkName, setLinkName] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
+  // Batch 31: mga file ng weekly report period o DTR month
+  const periodFiles = usePeriodFiles(kind === "dtr" ? "dtr" : "weekly", kind === "document" ? null : requirementId);
 
   const base =
     kind === "document"
@@ -133,11 +138,17 @@ export function EditRequirementDialog({
       body = { month, dueDate: due || null };
     }
 
+    if (kind !== "document") {
+      const problem = periodFiles.problem();
+      if (problem) { setError(problem); return; }
+    }
+
     setSaving(true);
     try {
       await api.put(base, body);
+      const later = kind === "document" ? false : await periodFiles.save(requirementId);
       if (openAction) await openAction.run();
-      else notify.success("Requirement updated.");
+      else notify.success(later ? `Requirement updated. ${REMOVED_LATER_TEXT}` : "Requirement updated.");
       onSaved();
       onOpenChange(false);
     } catch (err) {
@@ -269,6 +280,12 @@ export function EditRequirementDialog({
                 )}
               </div>
             </div>
+
+            {kind !== "document" && (
+              <div className="border-t pt-4">
+                <PeriodFilesSection state={periodFiles} onProblem={setError} disabled={saving} defaultOpen />
+              </div>
+            )}
 
             {kind === "document" && (
               <div className="border-t pt-4">

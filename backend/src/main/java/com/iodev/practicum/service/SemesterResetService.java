@@ -92,6 +92,9 @@ public class SemesterResetService {
             new Target("cms_weekly_reports", "monthly_weekly_report_id in {MW} or student_id in {S}"),
             new Target("signed_weekly_reports", "monthly_weekly_report_id in {MW} or student_id in {S}"),
             new Target("weekly_report_drafts", "monthly_weekly_report_id in {MW} or student_id in {S}"),
+            // Batch 31: mga file ng coordinator sa period, at ang mga file na hindi pa nabubura
+            new Target("period_materials", "monthly_weekly_report_id in {MW} or monthly_dtr_id in {MD}"),
+            new Target("pending_file_deletions", "semester_id = {sid}"),
             // iba pa
             new Target("announcements", "id in {AN}"),
             new Target("announcement_files", "announcement_id in {AN}"),
@@ -112,6 +115,8 @@ public class SemesterResetService {
             new FileColumn("signed_evaluations", "signed_file", "id in {SE}"),
             new FileColumn("announcement_files", "file_path", "announcement_id in {AN}"),
             new FileColumn("requirement_materials", "stored_name", "requirement_id in {R}"),
+            new FileColumn("period_materials", "stored_name", "monthly_weekly_report_id in {MW} or monthly_dtr_id in {MD}"),
+            new FileColumn("pending_file_deletions", "stored_path", "semester_id = {sid}"),
             new FileColumn("document_requirement_files", "file_path", "document_requirement_id in {R}"),
             new FileColumn("department_moa_files", "stored_path", "department_id in {D}"),
             new FileColumn("students", "image", "id in {S}"),
@@ -129,6 +134,7 @@ public class SemesterResetService {
         GROUPS.put("Submissions", List.of("document_requirement_attachments", "submission_files"));
         GROUPS.put("DTR and weekly report records", List.of("monthly_dtrs", "cms_daily_time_records", "signed_dtrs",
                 "monthly_weekly_reports", "cms_weekly_reports", "signed_weekly_reports"));
+        GROUPS.put("Files on weekly report and DTR periods", List.of("period_materials")); // Batch 31
         GROUPS.put("Evaluations", List.of("evaluations", "signed_evaluations"));
         GROUPS.put("Announcements, saved reports, links and requests", List.of("announcements",
                 "coordinator_saved_reports", "coordinator_report_drafts", "enrollment_links", "company_request_links",

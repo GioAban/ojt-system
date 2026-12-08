@@ -334,7 +334,9 @@ class Batch24ArchiveTest {
     private static final Set<String> NOT_GUARDED = Set.of("StudentAccountEvent", "StudentNotification",
             "StudentNotificationState", "CoordinatorNotification", "EmailToken", "CoordinatorReportSignatories",
             "Semester", "Coordinator", "User", "Director", "College", "Program", "Skill", "CompanyNature",
-            "AppMigration", "PrivacyNoticeSetting", "SemesterReset");
+            "AppMigration", "PrivacyNoticeSetting", "SemesterReset",
+            // Batch 31: talaan ng paglilinis ng file; dapat gumana kahit naka-archive ang semester
+            "PendingFileDeletion");
 
     private static final Set<String> LINKS = Set.of("semester", "semesterId", "student", "studentId", "company",
             "companyId", "department", "departmentId", "documentRequirement", "requirement", "requirementId",

@@ -9,7 +9,16 @@ public final class SubmissionDtos {
 
     private SubmissionDtos() {}
 
-    public record MaterialDto(Long id, String kind, String name, String url, Long size, String contentType) {}
+    /**
+     * File o link ng coordinator. Batch 31: title at category para sa period files (null sa requirement attachments,
+     * kaya pareho ang dati).
+     */
+    public record MaterialDto(Long id, String kind, String name, String url, Long size, String contentType,
+                              String title, String category) {
+        public MaterialDto(Long id, String kind, String name, String url, Long size, String contentType) {
+            this(id, kind, name, url, size, contentType, null, null);
+        }
+    }
 
     public record SubmissionFileDto(Long id, String kind, String name, String url) {}
 

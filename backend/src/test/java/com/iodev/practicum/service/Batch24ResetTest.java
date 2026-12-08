@@ -65,6 +65,8 @@ class Batch24ResetTest {
     private String submissionKey;
     private String announcementFile;
     private final List<Path> madeFiles = new ArrayList<>();
+    private String periodFile;
+    private String pendingFile;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -152,6 +154,22 @@ class Batch24ResetTest {
         }
         Long md = jdbc.queryForObject("select id from monthly_dtrs where semester_id = ?", Long.class, target.getId());
         jdbc.update("insert into signed_dtrs (status, monthly_dtr_id, student_id) values ('Assigned', ?, ?)", md, st.getId());
+
+        // Batch 31: isang file ng coordinator sa DTR month at isang file na naghihintay mabura (gawa-gawa)
+        periodFile = "periods/dtr/" + md + "/b24r-" + t.tag + ".txt";
+        Path pf = fileStorage.resolve(periodFile);
+        Files.createDirectories(pf.getParent());
+        Files.write(pf, bytes);
+        madeFiles.add(pf);
+        madeFiles.add(pf.getParent());
+        jdbc.update("insert into period_materials (monthly_dtr_id, category, name, stored_name, created_at, updated_at) "
+                + "values (?, 'DTR_FORM', 'b24r.txt', ?, ?, ?)", md, periodFile, now, now);
+        pendingFile = "b24r-pending-" + t.tag + ".txt";
+        Path pp = fileStorage.resolve(pendingFile);
+        Files.write(pp, bytes);
+        madeFiles.add(pp);
+        jdbc.update("insert into pending_file_deletions (stored_path, source, semester_id, attempts, created_at) "
+                + "values (?, 'period_materials', ?, 1, ?)", pendingFile, target.getId(), now);
     }
 
     @AfterEach
@@ -219,6 +237,11 @@ class Batch24ResetTest {
 
         // nabura ang mga file
         assertFalse(Files.exists(fileStorage.resolve(announcementFile)), "announcement file deleted");
+        assertFalse(Files.exists(fileStorage.resolve(periodFile)), "period file deleted");
+        assertFalse(Files.exists(fileStorage.resolve(pendingFile)), "pending file deleted");
+        assertEquals(0L, jdbc.queryForObject("select count(*) from period_materials where stored_name = ?", Long.class, periodFile));
+        assertEquals(0L, jdbc.queryForObject("select count(*) from pending_file_deletions where semester_id = ?", Long.class,
+                target.getId()));
         assertThrows(Exception.class, () -> requirementStorage.open(submissionKey).stream().close(), "submission file deleted");
 
         // ang audit row ay nananatili

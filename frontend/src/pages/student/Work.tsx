@@ -11,6 +11,7 @@ import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { useFilePreview } from "@/hooks/useFilePreview";
 import type { MaterialItem } from "@/types/requirements";
+import { categoryLabel } from "@/lib/periodFiles";
 import type { SubmissionItem, WorkDetail } from "@/types/studentProfile";
 import { MaterialChip } from "@/components/requirements/MaterialChip";
 import { StudentEvaluationForm, type StudentEvaluationHandle } from "@/components/evaluation/StudentEvaluationForm";
@@ -366,7 +367,10 @@ export default function WorkPage() {
 
             {data.materials.length > 0 && (
               <>
-                <h2 className="mb-2 mt-6 text-sm font-semibold">Attachments</h2>
+                {/* Batch 31: sa weekly report at DTR, ang mga file ng coordinator para sa period */}
+                <h2 className="mb-2 mt-6 text-sm font-semibold">
+                  {data.scope === "requirement" ? "Attachments" : "Files from your coordinator"}
+                </h2>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {data.materials.map((m) => (
                     <MaterialChip
@@ -376,6 +380,8 @@ export default function WorkPage() {
                       url={m.url}
                       size={m.size}
                       contentType={m.contentType}
+                      title={m.title}
+                      kindLabel={m.category ? categoryLabel(m.category) : undefined}
                       onOpen={() => openMaterial(m)}
                     />
                   ))}

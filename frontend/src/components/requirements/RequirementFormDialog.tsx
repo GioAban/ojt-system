@@ -12,6 +12,10 @@ import type {
   WeeklyItem,
 } from "@/types/requirements";
 import { AttachmentPicker } from "@/components/requirements/AttachmentPicker";
+import { PeriodFilesSection } from "@/components/requirements/PeriodFilesSection";
+import { usePeriodFiles } from "@/hooks/usePeriodFiles";
+import { CREATED_FIX_TEXT, REMOVED_LATER_TEXT } from "@/lib/periodFiles";
+import { uploadPercent } from "@/lib/files";
 import { AudienceField } from "@/components/requirements/AudienceField";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import {
@@ -114,6 +118,10 @@ export function RequirementFormDialog({
   const [files, setFiles] = useState<File[]>([]);
   const [links, setLinks] = useState<PendingLink[]>([]);
   const [createdId, setCreatedId] = useState<number | null>(null);
+  // Batch 31: progress ng upload ng attachments
+  const [progress, setProgress] = useState<number | null>(null);
+  // Batch 31: mga file ng weekly report period o DTR month (opsyonal)
+  const periodFiles = usePeriodFiles(kind === "dtr" ? "dtr" : "weekly", kind !== "document" && item ? item.id : null);
 
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -195,6 +203,13 @@ export function RequirementFormDialog({
       setError("Please select a month.");
       return;
     }
+    if (kind !== "document") {
+      const problem = periodFiles.problem();
+      if (problem) {
+        setError(problem);
+        return;
+      }
+    }
 
     // Batch 21: kapag binago ang "Who needs this?" ng umiiral na requirement at may maaapektuhan, magtanong muna
     if (kind === "document" && item && audience !== savedAudience && !confirmed) {
@@ -219,6 +234,7 @@ export function RequirementFormDialog({
     setSaving(true);
     let created = createdId !== null;
 
+    let later = false;
     try {
       let label: string;
 
@@ -262,7 +278,14 @@ export function RequirementFormDialog({
         if (files.length > 0) {
           const form = new FormData();
           files.forEach((f) => form.append("files", f));
-          await api.post(`/coordinator/requirements/${id}/materials`, form);
+          setProgress(0);
+          try {
+            await api.post(`/coordinator/requirements/${id}/materials`, form, {
+              onUploadProgress: (ev) => setProgress(uploadPercent(ev.loaded, ev.total)),
+            });
+          } finally {
+            setProgress(null);
+          }
           setFiles([]);
         }
 
@@ -277,27 +300,40 @@ export function RequirementFormDialog({
         label = title.trim();
       } else if (kind === "weekly") {
         const body = { dateFrom, dateTo, dueDate: dueDate || null };
-        if (item)
-          await api.put(`/coordinator/requirements/weekly/${item.id}`, body);
-        else
-          await api.post("/coordinator/tracking/weekly/periods", {
+        // Batch 31: kapag nagawa na pero may file na hindi natapos, ang Save ulit ay update lang
+        let id: number | null = item ? item.id : createdId;
+        if (id !== null)
+          await api.put(`/coordinator/requirements/weekly/${id}`, body);
+        else {
+          const res = await api.post<{ id: number }>("/coordinator/tracking/weekly/periods", {
             ...body,
             semesterId,
           });
+          id = res.data.id;
+          created = true;
+          setCreatedId(id);
+        }
+        later = await periodFiles.save(id);
         label = formatPeriod(dateFrom, dateTo);
       } else {
         const body = { month: monthName, dueDate: dueDate || null };
-        if (item)
-          await api.put(`/coordinator/requirements/dtr/${item.id}`, body);
-        else
-          await api.post("/coordinator/tracking/dtr/months", {
+        let id: number | null = item ? item.id : createdId;
+        if (id !== null)
+          await api.put(`/coordinator/requirements/dtr/${id}`, body);
+        else {
+          const res = await api.post<{ id: number }>("/coordinator/tracking/dtr/months", {
             ...body,
             semesterId,
           });
+          id = res.data.id;
+          created = true;
+          setCreatedId(id);
+        }
+        later = await periodFiles.save(id);
         label = monthName;
       }
 
-      onSaved(`${label} was ${isEdit ? "updated" : "created"}.`);
+      onSaved(`${label} was ${isEdit ? "updated" : "created"}.${later ? ` ${REMOVED_LATER_TEXT}` : ""}`);
       onOpenChange(false);
     } catch (err) {
       // Batch 21: hindi na-save ng server ang "Who needs this?" (mas lumang server): ipakita mismo ang dahilan
@@ -308,7 +344,9 @@ export function RequirementFormDialog({
       const base = getErrorMessage(err, "Failed to save.");
       setError(
         created && !isEdit
-          ? `${base} The requirement was already created. Fix this and press Save again to finish the attachments.`
+          ? kind === "document"
+            ? `${base} The requirement was already created. Fix this and press Save again to finish the attachments.`
+            : `${base} ${CREATED_FIX_TEXT}`
           : base,
       );
     } finally {
@@ -443,6 +481,16 @@ export function RequirementFormDialog({
                 onLinksChange={setLinks}
                 onRemoveExisting={(id) => setRemovedIds((prev) => [...prev, id])}
                 onProblem={setError}
+                progress={progress}
+              />
+            )}
+
+            {kind !== "document" && (
+              <PeriodFilesSection
+                state={periodFiles}
+                onProblem={setError}
+                disabled={saving}
+                defaultOpen={isEdit}
               />
             )}
 

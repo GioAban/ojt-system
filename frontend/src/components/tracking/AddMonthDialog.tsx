@@ -1,5 +1,8 @@
 import { useState, type FormEvent } from "react";
 import api from "@/lib/api";
+import { CREATED_FIX_TEXT } from "@/lib/periodFiles";
+import { PeriodFilesSection } from "@/components/requirements/PeriodFilesSection";
+import { usePeriodFiles } from "@/hooks/usePeriodFiles";
 import { getErrorMessage } from "@/lib/errors";
 import type { DtrColumn } from "@/types/trackingSections";
 import { Button } from "@/components/ui/button";
@@ -54,6 +57,9 @@ export function AddMonthDialog({
   const [dueDate, setDueDate] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  // Batch 31: opsyonal na mga file para sa mga student; ang nagawa na (kapag pumalya ang file) ay hindi na uulitin
+  const files = usePeriodFiles("dtr", null);
+  const [created, setCreated] = useState<DtrColumn | null>(null);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -63,29 +69,48 @@ export function AddMonthDialog({
       return;
     }
 
+    const problem = files.problem();
+    if (problem) {
+      setError(problem);
+      return;
+    }
+
     setSaving(true);
     setError("");
 
+    let column = created;
     try {
-      const res = await api.post<DtrColumn>(
-        "/coordinator/tracking/dtr/months",
-        {
-          semesterId,
-          month,
-          dueDate: dueDate || null,
-        },
-      );
-      onAdded(res.data);
+      if (!column) {
+        const res = await api.post<DtrColumn>(
+          "/coordinator/tracking/dtr/months",
+          {
+            semesterId,
+            month,
+            dueDate: dueDate || null,
+          },
+        );
+        column = res.data;
+        setCreated(column);
+      }
+      await files.save(column.id);
+      onAdded(column);
       onOpenChange(false);
     } catch (err) {
-      setError(getErrorMessage(err, "Failed to add the month."));
+      const base = getErrorMessage(err, "Failed to add the month.");
+      setError(column ? `${base} ${CREATED_FIX_TEXT}` : base);
     } finally {
       setSaving(false);
     }
   }
 
+  // Batch 31: nagawa na ang period pero hindi natapos ang files: ipakita pa rin ito sa table kapag isinara
+  function handleOpenChange(next: boolean) {
+    if (!next && created) onAdded(created);
+    onOpenChange(next);
+  }
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-md">
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <DialogHeader>
@@ -129,18 +154,20 @@ export function AddMonthDialog({
             />
           </div>
 
+          <PeriodFilesSection state={files} onProblem={setError} disabled={saving} />
+
           {error && <p className="text-sm text-destructive">{error}</p>}
 
           <DialogFooter>
             <Button
               type="button"
               variant="outline"
-              onClick={() => onOpenChange(false)}
+              onClick={() => handleOpenChange(false)}
             >
               Cancel
             </Button>
             <Button type="submit" disabled={saving}>
-              {saving ? "Adding..." : "Add month"}
+              {saving ? "Saving..." : created ? "Save files" : "Add month"}
             </Button>
           </DialogFooter>
         </form>

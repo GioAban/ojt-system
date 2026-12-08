@@ -14,6 +14,10 @@ interface MaterialChipProps {
   size?: number | null;
   contentType?: string | null;
   badge?: string;
+  /** Batch 31: title ng file (mga file ng period); ang pangalan ng file ay nasa ilalim */
+  title?: string | null;
+  /** Batch 31: ang uri (hal. "DTR form") */
+  kindLabel?: string;
   onOpen?: () => void;
   onRemove?: () => void;
 }
@@ -52,16 +56,22 @@ export function MaterialChip({
   size,
   contentType,
   badge,
+  title,
+  kindLabel,
   onOpen,
   onRemove,
 }: MaterialChipProps) {
   const Icon = pickIcon(kind, contentType, name);
-  const subtitle =
+  const base =
     kind === "LINK"
       ? url
         ? hostOf(url)
         : "Link"
       : formatFileSize(size) || "File";
+  const heading = title && title.trim() ? title.trim() : name;
+  const subtitle = [kindLabel, heading !== name ? name : null, base]
+    .filter(Boolean)
+    .join(" · ");
 
   const body = (
     <>
@@ -69,7 +79,7 @@ export function MaterialChip({
         <Icon className="h-4 w-4" />
       </span>
       <span className="min-w-0">
-        <span className="block truncate text-sm font-medium">{name}</span>
+        <span className="block truncate text-sm font-medium">{heading}</span>
         <span className="block truncate text-xs text-muted-foreground">
           {subtitle}
         </span>
@@ -102,7 +112,7 @@ export function MaterialChip({
       {onRemove && (
         <button
           type="button"
-          aria-label={`Remove ${name}`}
+          aria-label={`Remove ${heading}`}
           title="Remove"
           onClick={onRemove}
           className="mr-1 shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"

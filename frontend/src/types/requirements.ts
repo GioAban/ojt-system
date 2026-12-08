@@ -58,6 +58,9 @@ export interface MaterialItem {
   url: string | null;
   size: number | null;
   contentType: string | null;
+  /** Batch 31: para sa mga file ng period (weekly report / DTR) lang */
+  title?: string | null;
+  category?: string | null;
 }
 
 /** Link na hindi pa nase-save */

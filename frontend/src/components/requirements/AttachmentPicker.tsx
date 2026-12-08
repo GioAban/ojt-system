@@ -1,16 +1,15 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Link2, Upload } from "lucide-react";
 import {
   ACCEPT,
-  ALLOWED_EXTENSIONS,
   MAX_ATTACHMENTS,
   MAX_FILES_PER_UPLOAD,
-  MAX_FILE_BYTES,
-  extensionOf,
+  pickFiles,
 } from "@/lib/files";
 import { cn } from "@/lib/utils";
 import type { MaterialItem, PendingLink } from "@/types/requirements";
 import { MaterialChip } from "@/components/requirements/MaterialChip";
+import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,6 +22,19 @@ interface AttachmentPickerProps {
   onLinksChange: (links: PendingLink[]) => void;
   onRemoveExisting: (id: number) => void;
   onProblem: (message: string) => void;
+  /** Batch 31: false = file lang (hal. mga file ng period) */
+  allowLinks?: boolean;
+  /** Batch 31: ang label sa itaas; null = wala */
+  label?: ReactNode;
+  /** Batch 31: pinakamarami sa kabuuan (default 20) */
+  maxTotal?: number;
+  limitText?: string;
+  /** Batch 31: sariling ayos ng bawat file (hal. may title at uri) */
+  renderExisting?: (m: MaterialItem, remove: () => void) => ReactNode;
+  renderFile?: (f: File, remove: () => void) => ReactNode;
+  /** Batch 31: porsiyento ng upload; undefined = walang upload */
+  progress?: number | null;
+  before?: ReactNode;
 }
 
 export function AttachmentPicker({
@@ -33,6 +45,14 @@ export function AttachmentPicker({
   onLinksChange,
   onRemoveExisting,
   onProblem,
+  allowLinks = true,
+  label,
+  maxTotal = MAX_ATTACHMENTS,
+  limitText,
+  renderExisting,
+  renderFile,
+  progress,
+  before,
 }: AttachmentPickerProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -43,35 +63,15 @@ export function AttachmentPicker({
   const total = existing.length + files.length + links.length;
 
   function addFiles(list: FileList | File[]) {
-    const problems: string[] = [];
-    const accepted: File[] = [];
-
-    for (const file of Array.from(list)) {
-      if (!ALLOWED_EXTENSIONS.includes(extensionOf(file.name))) {
-        problems.push(`"${file.name}" isn't an allowed file type.`);
-      } else if (file.size > MAX_FILE_BYTES) {
-        problems.push(`"${file.name}" is larger than 20 MB.`);
-      } else if (
-        files.some((f) => f.name === file.name && f.size === file.size)
-      ) {
-        // nakapili na ito
-      } else {
-        accepted.push(file);
-      }
-    }
-
-    const room = Math.max(
-      0,
-      Math.min(MAX_FILES_PER_UPLOAD - files.length, MAX_ATTACHMENTS - total),
+    const room = Math.min(MAX_FILES_PER_UPLOAD - files.length, maxTotal - total);
+    const { accepted, problems } = pickFiles(
+      list,
+      files,
+      room,
+      limitText ??
+        `You can add up to ${MAX_FILES_PER_UPLOAD} new files at a time, and ${maxTotal} attachments in total.`,
     );
-    if (accepted.length > room) {
-      problems.push(
-        `You can add up to ${MAX_FILES_PER_UPLOAD} new files at a time, and ${MAX_ATTACHMENTS} attachments in total.`,
-      );
-    }
-
-    const next = accepted.slice(0, room);
-    if (next.length > 0) onFilesChange([...files, ...next]);
+    if (accepted.length > 0) onFilesChange([...files, ...accepted]);
     onProblem(problems.join(" "));
   }
 
@@ -82,8 +82,8 @@ export function AttachmentPicker({
       onProblem("Enter a valid link that starts with http:// or https://");
       return;
     }
-    if (total >= MAX_ATTACHMENTS) {
-      onProblem(`A requirement can have up to ${MAX_ATTACHMENTS} attachments.`);
+    if (total >= maxTotal) {
+      onProblem(`A requirement can have up to ${maxTotal} attachments.`);
       return;
     }
 
@@ -96,9 +96,13 @@ export function AttachmentPicker({
 
   return (
     <div className="flex flex-col gap-2">
-      <Label>
-        Attachments <span className="text-muted-foreground">(optional)</span>
-      </Label>
+      {label === undefined ? (
+        <Label>
+          Attachments <span className="text-muted-foreground">(optional)</span>
+        </Label>
+      ) : (
+        label
+      )}
 
       <div
         onDragOver={(e) => {
@@ -126,16 +130,18 @@ export function AttachmentPicker({
             <Upload className="h-3.5 w-3.5" />
             Upload files
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setLinkOpen((v) => !v)}
-          >
-            <Link2 className="h-3.5 w-3.5" />
-            Add link
-          </Button>
-          <span className="text-xs text-muted-foreground">
+          {allowLinks && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setLinkOpen((v) => !v)}
+            >
+              <Link2 className="h-3.5 w-3.5" />
+              Add link
+            </Button>
+          )}
+          <span className="hidden text-xs text-muted-foreground sm:inline">
             or drop files here
           </span>
         </div>
@@ -152,7 +158,7 @@ export function AttachmentPicker({
           }}
         />
 
-        {linkOpen && (
+        {allowLinks && linkOpen && (
           <div className="flex flex-col gap-2 rounded-md bg-muted/40 p-2 sm:flex-row">
             <Input
               placeholder="https://..."
@@ -192,9 +198,21 @@ export function AttachmentPicker({
         </p>
       </div>
 
+      {progress !== undefined && progress !== null && (
+        <div className="flex flex-col gap-1" role="status">
+          <Progress value={progress} aria-label={`Uploading files: ${progress}%`} />
+          <span className="text-xs text-muted-foreground">Uploading files… {progress}%</span>
+        </div>
+      )}
+
+      {before}
+
       {total > 0 && (
         <div className="flex flex-col gap-1.5">
-          {existing.map((m) => (
+          {existing.map((m) =>
+            renderExisting ? (
+              <div key={`m-${m.id}`}>{renderExisting(m, () => onRemoveExisting(m.id))}</div>
+            ) : (
             <MaterialChip
               key={`m-${m.id}`}
               kind={m.kind}
@@ -204,9 +222,15 @@ export function AttachmentPicker({
               contentType={m.contentType}
               onRemove={() => onRemoveExisting(m.id)}
             />
-          ))}
+            ),
+          )}
 
-          {files.map((f) => (
+          {files.map((f) =>
+            renderFile ? (
+              <div key={`f-${f.name}-${f.size}`}>
+                {renderFile(f, () => onFilesChange(files.filter((x) => x !== f)))}
+              </div>
+            ) : (
             <MaterialChip
               key={`f-${f.name}-${f.size}`}
               kind="FILE"
@@ -216,7 +240,8 @@ export function AttachmentPicker({
               badge="New"
               onRemove={() => onFilesChange(files.filter((x) => x !== f))}
             />
-          ))}
+            ),
+          )}
 
           {links.map((l) => (
             <MaterialChip

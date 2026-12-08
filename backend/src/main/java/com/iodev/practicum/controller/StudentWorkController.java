@@ -95,6 +95,7 @@ public class StudentWorkController {
     @Autowired private FileStorageService fileStorage;
     @Autowired private EvaluationFormService evaluationForms;
     @Autowired private com.iodev.practicum.service.SubmissionFileAccess fileAccess;
+    @Autowired private com.iodev.practicum.service.PeriodMaterialService periodMaterials;
 
     @GetMapping
     @Transactional
@@ -321,8 +322,12 @@ public class StudentWorkController {
         Student s = current(auth);
         if (s == null) return ResponseEntity.status(403).body("Student account not found.");
         Row row = work.find(s, scope, refId);
-        if (row == null || !StudentWorkService.REQUIREMENT.equals(scope)) {
-            return ResponseEntity.status(404).body("Not found.");
+        if (row == null) return ResponseEntity.status(404).body("Not found.");
+        // Batch 31: file ng coordinator sa period (weekly / DTR); ang find ang nagpapasya kung nakikita ng student
+        if (!StudentWorkService.REQUIREMENT.equals(scope)) {
+            var pm = periodMaterials.find(scope, refId, materialId);
+            if (pm == null) return ResponseEntity.status(404).body("Attachment not found.");
+            return periodMaterials.fileResponse(pm);
         }
         if (row.locked()) return ResponseEntity.status(409).body(EvaluationAccess.CLOSED_MESSAGE);
 
@@ -504,9 +509,12 @@ public class StudentWorkController {
             catch (RuntimeException e) { templateUrl = null; }
         }
 
-        // Mga attachment ng coordinator (requirement lang); hindi ipinapakita kung naka-lock pa
-        List<MaterialDto> materials = !StudentWorkService.REQUIREMENT.equals(row.scope()) || row.locked()
-                ? List.of()
+        // Mga attachment ng coordinator; hindi ipinapakita kung naka-lock pa. Batch 31: pati ang mga file ng
+        // weekly report period at DTR month (period_materials)
+        List<MaterialDto> materials = row.locked() ? List.of()
+                : !StudentWorkService.REQUIREMENT.equals(row.scope())
+                ? periodMaterials.list(row.scope(), row.id()).stream()
+                        .map(com.iodev.practicum.service.PeriodMaterialService::toDto).toList()
                 : materialRepository.findByRequirementIdOrderByIdAsc(row.id()).stream()
                         .map(m -> new MaterialDto(m.getId(), m.getKind(), m.getName(), m.getUrl(),
                                 m.getSizeBytes(), m.getContentType()))
