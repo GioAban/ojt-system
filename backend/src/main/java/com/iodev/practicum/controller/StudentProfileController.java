@@ -146,6 +146,8 @@ public class StudentProfileController {
         FieldErrors errors = new FieldErrors();
         List<PreparedChange> changes = new ArrayList<>();
         List<String> identity = new ArrayList<>();
+        // Batch 26: ang pagbabago ng course ay hinahanap ayon sa key ng field, hindi sa label (na puwedeng mapalitan)
+        PreparedChange courseChange = null;
         for (String key : EDITABLE) {
             if (!body.containsKey(key)) continue;
             Object raw = body.get(key);
@@ -161,6 +163,7 @@ public class StudentProfileController {
                 PreparedChange change = studentProfiles.check(s, key, value);
                 if (change.unchanged()) continue;
                 changes.add(change);
+                if ("course".equals(key)) courseChange = change;
                 if (IDENTITY.contains(key)) {
                     identity.add(change.label() + (change.oldValue().isEmpty() ? "" : " (was " + change.oldValue() + ")"));
                 }
@@ -171,13 +174,12 @@ public class StudentProfileController {
         if (!errors.isEmpty()) return errors.toResponse();
 
         changes.forEach(PreparedChange::run);
-        // Batch 16: ang pagbabago ng Course code ng student mismo ay nasa Account history (luma at bago lang)
-        for (PreparedChange c : changes) {
-            if ("Course code".equals(c.label())) {
-                String detail = (c.oldValue().isEmpty() ? "—" : c.oldValue()) + " → " + c.newValue();
-                accountEvents.byStudent(s, com.iodev.practicum.model.StudentAccountEvent.COURSE_CODE_CHANGED,
-                        detail.length() > 300 ? detail.substring(0, 300) : detail, null);
-            }
+        // Batch 16: ang pagbabago ng Course ng student mismo ay nasa Account history (luma at bago lang)
+        if (courseChange != null) {
+            PreparedChange c = courseChange;
+            String detail = (c.oldValue().isEmpty() ? "—" : c.oldValue()) + " → " + c.newValue();
+            accountEvents.byStudent(s, com.iodev.practicum.model.StudentAccountEvent.COURSE_CODE_CHANGED,
+                    detail.length() > 300 ? detail.substring(0, 300) : detail, null);
         }
         if (!identity.isEmpty() && s.getCoordinator() != null) {
             String who = (s.getFirstname() + " " + s.getLastname()).trim();

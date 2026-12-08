@@ -54,7 +54,7 @@ export function PrivacyNoticeContent() {
           account.
         </p>
         <p>
-          Your coordinator adds your account from the class list (your Student ID, name, course code, subject code and,
+          Your coordinator adds your account from the class list (your Student ID, name, course, subject code and,
           if given, your email and contact numbers). When you first sign in, you choose your own password, give or
           check your email, and may add your contact numbers.
         </p>

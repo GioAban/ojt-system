@@ -55,7 +55,7 @@ const FIX_FIELDS: { key: ImportField; label: string; required?: boolean; hint?: 
   { key: "lastname", label: "Last name", required: true, max: 100 },
   { key: "firstname", label: "First name", required: true, max: 100 },
   { key: "middleName", label: "Middle name / MI", max: 100 },
-  { key: "course", label: "Course code", max: 50, hint: "Leave blank to use your program code, like BSIT." },
+  { key: "course", label: "Course", max: 50, hint: "Leave blank to use your program code, like BSIT." },
   { key: "subjectCode", label: "Subject code", max: 50 },
   { key: "email", label: "Email", max: 255 },
   { key: "contact", label: "Contact", max: 1300, hint: "Separate more than one number with /." },

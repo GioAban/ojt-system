@@ -108,7 +108,7 @@ const FIELD_LABELS: Record<StudentField, string> = {
   middleInitial: "Middle initial",
   gender: "Gender",
   year: "Year",
-  course: "Course code",
+  course: "Course",
   ojtSubjectCode: "Subject code",
   contact: "Contact",
   contacts: "Contact numbers",
@@ -534,14 +534,14 @@ export default function Students() {
                 </NativeSelect>
                 {courseCodes.length > 1 && (
                   <NativeSelect
-                    aria-label="Filter by course code"
+                    aria-label="Filter by course"
                     value={courseFilter}
                     onChange={(e) => {
                       setCourseFilter(e.target.value);
                       setPage(1);
                     }}
                   >
-                    <NativeSelectOption value="">All course codes</NativeSelectOption>
+                    <NativeSelectOption value="">All courses</NativeSelectOption>
                     {courseCodes.map((c) => (
                       <NativeSelectOption key={c} value={c}>{c}</NativeSelectOption>
                     ))}

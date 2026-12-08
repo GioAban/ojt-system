@@ -72,7 +72,7 @@ export function PersonalSectionsReadOnly({ d }: { d: StudentDetail }) {
     <>
       <InfoSection title="Student info">
         <InfoItem label="Student ID" value={s.studentNumber} />
-        <InfoItem label="Course code" value={s.subjectCode} />
+        <InfoItem label="Course" value={s.subjectCode} />
         <InfoItem label="Subject code" value={s.ojtSubjectCode || null} />
         <InfoItem label="Last name" value={s.lastname} />
         <InfoItem label="First name" value={s.firstname} />

@@ -52,7 +52,7 @@ public class StudentImportService {
     public static final Set<String> REQUIRED = Set.of("studentNumber", "lastname", "firstname", "gender");
 
     public static final List<String> TEMPLATE_HEADERS = List.of("Student ID", "Last name", "First name", "Middle name",
-            "Gender", "Course code", "Subject code", "Year", "Email", "Contact");
+            "Gender", "Course", "Subject code", "Year", "Email", "Contact");
     /** Gawa-gawang halimbawa (hindi totoong student) */
     public static final List<String> TEMPLATE_SAMPLE = List.of("2099-00123", "DELA CRUZ", "JUAN CARLOS", "P.", "MALE",
             "BSIT", "", "4", "", "0917 123 4567 / 0928 765 4321");
@@ -445,7 +445,7 @@ public class StudentImportService {
         }
         if (course == null && clean(row.course()).isEmpty()) {
             course = defaultCourse;
-            if (course == null) m.add(err("course", "Course code is missing, and your program has no code to use."));
+            if (course == null) m.add(err("course", "Course is missing, and your program has no code to use."));
         }
         v.put("course", course);
 

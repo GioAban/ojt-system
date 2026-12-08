@@ -31,7 +31,7 @@ export interface MetricDefinition {
 /** Karaniwang tuntunin: mga student mo lang, hindi naka-archive (ang revoked ay naka-archive) */
 const YOUR_STUDENTS = "Your students in this semester.";
 const NOT_ARCHIVED = "Archived students (including revoked accounts) and other coordinators' students.";
-const ANALYTICS_STUDENTS = "Your students in the chosen scope (all time, a school year or a semester) and filters (course code, subject code, company).";
+const ANALYTICS_STUDENTS = "Your students in the chosen scope (all time, a school year or a semester) and filters (course, subject code, company).";
 
 /** Batch 13: saan galing ang required hours (training duration) */
 const REQUIRED_FROM =

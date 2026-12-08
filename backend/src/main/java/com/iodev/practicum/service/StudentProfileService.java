@@ -115,9 +115,9 @@ public class StudentProfileService {
     public static String validCourse(String raw) {
         String v = clean(raw);
         if (v.isEmpty()) return null;
-        if (v.length() > CODE_MAX) throw ActionException.bad("Course code is too long (max 50 characters).");
+        if (v.length() > CODE_MAX) throw ActionException.bad("Course is too long (max 50 characters).");
         if (!COURSE.matcher(v).matches()) {
-            throw ActionException.bad("Course code can only have letters, numbers, -, / and spaces.");
+            throw ActionException.bad("Course can only have letters, numbers, -, / and spaces.");
         }
         return v.toUpperCase();
     }
@@ -177,7 +177,7 @@ public class StudentProfileService {
             case "middleInitial" -> "Middle initial";
             case "gender" -> "Gender";
             case "year" -> "Year";
-            case "course" -> "Course code";
+            case "course" -> "Course";
             case "ojtSubjectCode" -> "Subject code";
             case "contact" -> "Contact number";
             case "contacts" -> "Contact numbers";
@@ -239,7 +239,7 @@ public class StudentProfileService {
             case "year" -> { next = validYear(raw); set = s::setYear; }
             case "course" -> {
                 next = validCourse(raw);
-                if (next == null) throw ActionException.bad("Course code is required.");
+                if (next == null) throw ActionException.bad("Course is required.");
                 set = s::setSubjectCode;
             }
             case "ojtSubjectCode" -> { next = validSubjectCode(raw); set = s::setOjtSubjectCode; }

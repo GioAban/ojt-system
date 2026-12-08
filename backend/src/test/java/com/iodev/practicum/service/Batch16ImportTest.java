@@ -202,7 +202,7 @@ class Batch16ImportTest {
                 "Subject code can only have letters, numbers, -, /, commas, & and spaces.")));
         assertEquals(x.t().program.getAbbreviation().toUpperCase(), check.rows().get(1).values().get("course"),
                 "a blank Course code uses the program code, with no message");
-        assertFalse(texts.get(3).stream().anyMatch(t -> t.startsWith("Course code")));
+        assertFalse(texts.get(3).stream().anyMatch(t -> t.startsWith("Course")));
         assertTrue(texts.get(4).contains("This Student ID appears again in row 5."));
         assertTrue(texts.get(4).contains("Email doesn't look right (example: juan@gmail.com)."));
         assertTrue(texts.get(6).contains("Student ID 2099-30009 is already in this semester."));

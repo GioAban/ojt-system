@@ -44,7 +44,7 @@ const LABELS: Record<string, string> = {
   middleInitial: "Middle initial",
   gender: "Gender",
   year: "Year",
-  course: "Course code",
+  course: "Course",
   ojtSubjectCode: "Subject code",
   contact: "Contact",
   contacts: "Contact numbers",
@@ -215,8 +215,8 @@ export function StudentDrawer({ studentId, onClose, onRowChange }: Props) {
                 <EditItem label="Student ID">
                   <EditableCell value={d.student.studentNumber} label="Student ID" maxLength={50} validate={(v) => validNumber(v)} onSave={(v) => saveField("studentNumber", v)} />
                 </EditItem>
-                <EditItem label="Course code">
-                  <EditableCell value={d.student.subjectCode} label="Course code" maxLength={50} validate={(v) => required("Course code")(v) ?? courseCodeError(v)} onSave={(v) => saveField("course", v)} />
+                <EditItem label="Course">
+                  <EditableCell value={d.student.subjectCode} label="Course" maxLength={50} validate={(v) => required("Course")(v) ?? courseCodeError(v)} onSave={(v) => saveField("course", v)} />
                 </EditItem>
                 <EditItem label="Subject code">
                   <EditableCell value={d.student.ojtSubjectCode ?? null} label="Subject code" maxLength={50} placeholder="e.g. C223-C224"

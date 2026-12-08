@@ -100,7 +100,7 @@ describe("import helpers", () => {
     const csv = resultCsv(rows, [{ line: 2, studentNumber: "2099-1", name: "CRUZ, ANA", result: "CREATED", studentId: 1,
       reason: null, course: "BSIT", subjectCode: "C288" }]);
     expect(csv).not.toMatch(/password/i);
-    expect(csv).toContain("Row,Student ID,Last name,First name,Course code,Subject code,Result,Reason");
+    expect(csv).toContain("Row,Student ID,Last name,First name,Course,Subject code,Result,Reason");
     expect(csv).toContain("2,2099-1,CRUZ,ANA,BSIT,C288,Created,");
   });
 
@@ -124,7 +124,7 @@ describe("course code and subject code (Batch 16)", () => {
     expect(courseCodeError("BSIT")).toBeNull();
     expect(courseCodeError("bs-it/2")).toBeNull();
     expect(courseCodeError("")).toBeNull();
-    expect(courseCodeError("BS*IT")).toBe("Course code can only have letters, numbers, -, / and spaces.");
+    expect(courseCodeError("BS*IT")).toBe("Course can only have letters, numbers, -, / and spaces.");
     expect(courseCodeError("X".repeat(51))).toMatch(/too long/);
     expect(subjectCodeError("C223-C224")).toBeNull();
     expect(subjectCodeError("C223, C224 & C225")).toBeNull();

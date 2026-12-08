@@ -55,8 +55,8 @@ const SUBJECT_CODE = /^[A-Za-z0-9/\-,& ]+$/;
 export function courseCodeError(v: string) {
   const t = v.trim();
   if (!t) return null;
-  if (t.length > CODE_MAX) return `Course code is too long (max ${CODE_MAX} characters).`;
-  return COURSE_CODE.test(t) ? null : "Course code can only have letters, numbers, -, / and spaces.";
+  if (t.length > CODE_MAX) return `Course is too long (max ${CODE_MAX} characters).`;
+  return COURSE_CODE.test(t) ? null : "Course can only have letters, numbers, -, / and spaces.";
 }
 
 export function subjectCodeError(v: string) {

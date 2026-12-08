@@ -12,7 +12,7 @@ export const IMPORT_FIELDS = [
   { key: "middleName", label: "Middle name / MI", required: false },
   { key: "gender", label: "Gender", required: true },
   // Batch 16: opsyonal ang Course code (blangko = code ng program); ang Subject code ng file ay pumapalit sa nasa unang hakbang
-  { key: "course", label: "Course code", required: false },
+  { key: "course", label: "Course", required: false },
   { key: "subjectCode", label: "Subject code", required: false },
   { key: "year", label: "Year", required: false },
   { key: "email", label: "Email", required: false },
@@ -111,7 +111,7 @@ export function chunks<T>(items: T[], size = CHUNK): T[][] {
 export function resultCsv(rows: ImportRow[], results: CommitItem[]): string {
   const byLine = new Map(rows.map((r) => [r.line, r]));
   return toCsv(
-    ["Row", "Student ID", "Last name", "First name", "Course code", "Subject code", "Result", "Reason"],
+    ["Row", "Student ID", "Last name", "First name", "Course", "Subject code", "Result", "Reason"],
     results.map((r) => {
       const src = byLine.get(r.line);
       return [r.line, r.studentNumber, src?.lastname ?? "", src?.firstname ?? "", r.course ?? src?.course ?? "",

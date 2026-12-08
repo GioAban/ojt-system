@@ -320,7 +320,7 @@ export function hteAfterCommit(content: HteContent, source: ReportSource, change
 // ---- Mga filter at ayos mula sa sidebar (sa pagpapakita lang) -----------------------
 
 export const HTE_FILTERS = [
-  { key: "section", label: "Course code" },
+  { key: "section", label: "Course" },
   { key: "company", label: "Company" },
   { key: "department", label: "Department" },
   { key: "status", label: "Status" },

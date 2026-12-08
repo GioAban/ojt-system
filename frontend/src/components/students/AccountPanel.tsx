@@ -5,6 +5,7 @@ import { getErrorMessage } from "@/lib/errors";
 import { notify } from "@/lib/notify";
 import { accountStateOf, daysLeft } from "@/lib/accountState";
 import { formatDateTime } from "@/lib/dates";
+import { editedDetail } from "@/lib/accountHistory";
 import type { AccountEvent, AccountResult, StudentRow } from "@/types/students";
 import { AccountStateBadge } from "@/components/students/AccountStateBadge";
 import { CredentialsCard } from "@/components/students/CredentialsCard";
@@ -28,7 +29,7 @@ const EVENT_LABEL: Record<string, string> = {
   ARCHIVED: "Archived",
   UNARCHIVED: "Restored from archive",
   EDITED: "Edited",
-  COURSE_CODE_CHANGED: "Changed their course code",
+  COURSE_CODE_CHANGED: "Changed their course",
   EMAIL_CONFIRMED: "Confirmed their email",
   RECORD_FROM_REGISTRATION: "Created from a registration",
   // Batch 22
@@ -284,7 +285,7 @@ export function AccountPanel({ student, onRowChange }: { student: StudentRow; on
               <li key={i} className="text-xs">
                 <span className="font-medium">{EVENT_LABEL[e.type] ?? e.type}</span>
                 {e.detail && e.type !== "EDITED" && <span className="text-muted-foreground">: {e.detail}</span>}
-                {e.type === "EDITED" && e.detail && <span className="text-muted-foreground"> ({e.detail})</span>}
+                {e.type === "EDITED" && e.detail && <span className="text-muted-foreground"> ({editedDetail(e.detail)})</span>}
                 <span className="block text-muted-foreground">
                   {formatDateTime(e.at)} · {e.actor}{e.bulk ? " · bulk" : ""}
                 </span>

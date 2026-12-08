@@ -33,7 +33,7 @@ const PERSONAL: ProfileField[] = [
   { key: "birthday", label: "Birthday", kind: "date", required: true, autoComplete: "bday" },
   { key: "year", label: "Year level", kind: "select", options: YEARS },
   // Batch 16: puwedeng baguhin ng student ang Course code (nasa Account history ang bawat pagbabago)
-  { key: "course", label: "Course code", required: true, maxLength: 50, hint: "Use your program code, like BSIT" },
+  { key: "course", label: "Course", required: true, maxLength: 50, hint: "Use your program code, like BSIT" },
 ];
 
 const CONTACT: ProfileField[] = [

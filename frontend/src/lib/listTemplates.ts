@@ -26,10 +26,11 @@ export const NONE = "__none__";
 const COL: Record<string, ListColumn> = {
   name: { key: "name", label: "NAME OF STUDENT", weight: 26 },
   studentNumber: { key: "studentNumber", label: "STUDENT NO.", weight: 12, center: true },
-  section: { key: "section", label: "COURSE CODE", weight: 13, center: true },
+  section: { key: "section", label: "COURSE", weight: 13, center: true },
   // Batch 16: Subject code (wala sa simula; idagdag sa Columns)
   ojtSubjectCode: { key: "ojtSubjectCode", label: "SUBJECT CODE", weight: 13, center: true },
-  program: { key: "program", label: "COURSE", weight: 12, center: true },
+  // Batch 26: "PROGRAM" (dati "COURSE"): code ng program ng coordinator; ang COURSE ay ang course ng student
+  program: { key: "program", label: "PROGRAM", weight: 12, center: true },
   year: { key: "year", label: "YEAR", weight: 9, center: true },
   gender: { key: "gender", label: "GENDER", weight: 13, center: true },
   company: { key: "company", label: "COMPANY", weight: 24 },
@@ -153,7 +154,7 @@ export const REQUIREMENT_TYPE: Record<string, string> = { initial: "Initial", pr
 const TEMPLATES: Record<ListTemplate, TemplateDef> = {
   "list-students": {
     title: "List of Students",
-    description: "Students with their course, section, company and status.",
+    description: "Students with their program, course, company and status.",
     extra: [],
     defaults: ["name", "program", "section", "company", "status"],
     filters: ["section", "company", "status"],
@@ -304,7 +305,7 @@ export const GROUP_BY_OPTIONS: { value: ListGroupBy; label: string }[] = [
   { value: "template", label: "This list's default" },
   { value: "none", label: "None" },
   { value: "company", label: "Company" },
-  { value: "section", label: "Course code" },
+  { value: "section", label: "Course" },
   { value: "status", label: "Status" },
 ];
 
@@ -396,7 +397,7 @@ export function visibleUnits(c: ListContent): ListUnit[] {
   }));
   const dir = c.sort.dir === "asc" ? 1 : -1;
   // Pangkat: ang sariling pangkat ng listahan, wala, o ayon sa company, section o status
-  const blankGroup: Record<string, string> = { company: "No HTE yet", section: "No course code", status: "No status" };
+  const blankGroup: Record<string, string> = { company: "No HTE yet", section: "No course", status: "No status" };
   const by = c.groupBy ?? "template";
   const groupOf = (r: ListRow): { group: string; order: number } => {
     if (by === "template") return { group: r.group, order: r.groupOrder };

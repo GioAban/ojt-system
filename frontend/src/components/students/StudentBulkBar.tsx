@@ -30,7 +30,7 @@ const LABEL: Record<Action, string> = {
   enable: "Enable",
   archive: "Archive",
   unarchive: "Unarchive",
-  fields: "Change course code / subject code / year",
+  fields: "Change course / subject code / year",
   verify: "Verify",
   "resend-link": "Resend link",
 };
@@ -195,7 +195,7 @@ export function StudentBulkBar({ selected, onClear, onDone }: {
       <Sheet open={action === "fields"} onOpenChange={(o) => !o && setAction(null)}>
         <SheetContent side="right" className="w-full sm:max-w-sm">
           <SheetHeader>
-            <SheetTitle>Change course code, subject code or year</SheetTitle>
+            <SheetTitle>Change course, subject code or year</SheetTitle>
             <SheetDescription>
               For {selected.length} {selected.length === 1 ? "student" : "students"}. Leave a field empty to keep it.
             </SheetDescription>
@@ -204,7 +204,7 @@ export function StudentBulkBar({ selected, onClear, onDone }: {
             onSubmit={(e) => {
               e.preventDefault();
               if (!fields.course.trim() && !fields.ojtSubjectCode.trim() && !fields.year) {
-                setFieldError("Enter a course code, subject code or year to change.");
+                setFieldError("Enter a course, subject code or year to change.");
                 return;
               }
               const codeError = courseCodeError(fields.course) ?? subjectCodeError(fields.ojtSubjectCode);
@@ -214,7 +214,7 @@ export function StudentBulkBar({ selected, onClear, onDone }: {
               }
               void run("fields");
             }}>
-            <FormField id="bulk-course" label="Course code" hint="e.g. BSIT">
+            <FormField id="bulk-course" label="Course" hint="e.g. BSIT">
               <Input id="bulk-course" maxLength={50} value={fields.course} autoCapitalize="characters"
                 onChange={(e) => setFields({ ...fields, course: e.target.value })} />
             </FormField>

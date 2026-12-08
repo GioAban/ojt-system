@@ -115,9 +115,9 @@ export default function AnalyticsPage() {
               <NativeSelectOption value={scopeKey}>{scopeLabel || "Selected scope"}</NativeSelectOption>
             )}
           </NativeSelect>
-          <NativeSelect aria-label="Course code" className="min-w-36" value={filters.section ?? ""}
+          <NativeSelect aria-label="Course" className="min-w-36" value={filters.section ?? ""}
             onChange={(e) => change({ ...filters, section: e.target.value || null })}>
-            <NativeSelectOption value="">All course codes</NativeSelectOption>
+            <NativeSelectOption value="">All courses</NativeSelectOption>
             {(options.data?.sections ?? []).map((s) => <NativeSelectOption key={s} value={s}>{s}</NativeSelectOption>)}
             {filters.section && !options.data?.sections.includes(filters.section) && (
               <NativeSelectOption value={filters.section}>{filters.section}</NativeSelectOption>

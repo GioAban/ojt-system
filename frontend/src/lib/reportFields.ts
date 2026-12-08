@@ -363,7 +363,7 @@ function sectionField(source: ReportSource, studentId: number): Built {
   return {
     type: "field",
     key: changeKey("student", s.id, "section"), target: "student", id: s.id, field: "section", refId: null,
-    label: "Course code", who: whoOf(s), kind: "select", live, expected: live, options,
+    label: "Course", who: whoOf(s), kind: "select", live, expected: live, options,
     note: "Only sections already used by your students can be chosen.",
     validate: (v) => (!v ? "Choose a section." : !sections.includes(v) ? "Choose one of the existing sections." : null),
     show: (v) => v,

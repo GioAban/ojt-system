@@ -14,7 +14,7 @@ export const COMPANY_INFO_COLUMNS: {
 }[] = [
   { key: "studentId", label: "Student ID", width: 124, sort: "studentId", group: "Student" },
   { key: "name", label: "Name", width: 190, sort: "name", group: "Student" },
-  { key: "code", label: "Course code", width: 100, sort: "code", group: "Student" },
+  { key: "code", label: "Course", width: 100, sort: "code", group: "Student" },
   { key: "ojtSubjectCode", label: "Subject code", width: 120, sort: "ojtSubjectCode", group: "Student" },
   { key: "company", label: "Company name", width: 260, sort: "company", group: "Company" },
   // Batch 18: sariling column ang Department, kasunod ng Company name (nakikita sa simula)

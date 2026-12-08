@@ -154,7 +154,7 @@ export function CompleteProfile({ profile, onDone }: { profile: StudentProfile; 
   const name = `${profile.firstname}${d?.middleInitial ? ` ${d.middleInitial}.` : ""} ${profile.lastname}`;
   const summary: [string, string | null | undefined][] = [
     ["Student ID", profile.studentNumber],
-    ["Course code", d?.course],
+    ["Course", d?.course],
     ["Subject code", d?.ojtSubjectCode],
     ["Year", d?.year],
     ["Email", profile.email],

@@ -176,7 +176,7 @@ public class StudentBulkController {
                 PreparedChange c = profiles.check(s, "course", course);
                 if (!c.unchanged()) {
                     c.run();
-                    changed.add("course code");
+                    changed.add("course");
                 }
             }
             if (subject != null) {
@@ -206,7 +206,7 @@ public class StudentBulkController {
         String subject = blankToNull(r.ojtSubjectCode());
         String year = blankToNull(r.year());
         if (course == null && subject == null && year == null) {
-            return "Enter a course code, subject code or year to change.";
+            return "Enter a course, subject code or year to change.";
         }
         try {
             StudentProfileService.validCourse(course);

@@ -384,8 +384,8 @@ export function CompanyInformationTable({
               </NativeSelectOption>
             ))}
           </NativeSelect>
-          <NativeSelect aria-label="Filter by course code" value={ci.section} onChange={(e) => ci.setFilter("section", e.target.value)}>
-            <NativeSelectOption value="">All course codes</NativeSelectOption>
+          <NativeSelect aria-label="Filter by course" value={ci.section} onChange={(e) => ci.setFilter("section", e.target.value)}>
+            <NativeSelectOption value="">All courses</NativeSelectOption>
             {(filters?.sections ?? []).map((s) => <NativeSelectOption key={s} value={s}>{s}</NativeSelectOption>)}
           </NativeSelect>
           {(filters?.subjectCodes ?? []).length > 0 && (

@@ -144,7 +144,7 @@ public class AnalyticsExportService {
         r = line(sh, st, r, st.bold, "OJT System - Analytics export");
         r = pair(sh, st, r, "Scope", sc.label());
         r = pair(sh, st, r, "Semesters in scope", (long) sc.count());
-        r = pair(sh, st, r, "Course code filter", sc.section() == null ? "All course codes" : sc.section());
+        r = pair(sh, st, r, "Course filter", sc.section() == null ? "All courses" : sc.section());
         r = pair(sh, st, r, "Subject code filter", sc.ojtSubjectCode() == null ? "All subject codes" : sc.ojtSubjectCode());
         r = pair(sh, st, r, "Company filter", sc.companyName() == null ? "All companies" : companyLabel(sc));
         r = pair(sh, st, r, "Generated at", LocalDateTime.now());
@@ -208,7 +208,7 @@ public class AnalyticsExportService {
 
     private int students(SXSSFWorkbook wb, Styles st, Scope sc) {
         Table t = new Table(wb, st, "Students", "Semester", "School year", "Student ID", "Last name", "First name", "M.I.",
-                "Course code", "Subject code", "Year", "Sex", "Email", "Status", "Company (current)", "Department (current)", "Deployed at",
+                "Course", "Subject code", "Year", "Sex", "Email", "Status", "Company (current)", "Department (current)", "Deployed at",
                 "Start of training", "End of training", "Completed date", "Required hours", "Rendered hours", "Hours %",
                 "Hired date", "Job related to course", "Employability level", "Predicted employability");
         stream("SELECT se.semester, s.student_number, s.lastname, s.firstname, s.middle_initial, s.subject_code, s.year, "

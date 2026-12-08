@@ -165,7 +165,7 @@ public class ReportWriteBackService {
                 case "assignment" -> checkAssignment(coordinator, s, who, c, incoming);
                 case "section" -> {
                     String old = nz(s.getSubjectCode());
-                    if (stale(c, old)) yield changed(c, who, "Course code", old, value, 1);
+                    if (stale(c, old)) yield changed(c, who, "Course", old, value, 1);
                     // Dagdag sa report (napagkasunduan): ang dati nang mga section lang
                     if (!value.isEmpty() && !sections(coordinator, report).contains(value)) {
                         throw ActionException.bad("Choose one of the existing sections.");
@@ -448,7 +448,7 @@ public class ReportWriteBackService {
     private static String labelOf(String field) {
         return switch (field == null ? "" : field) {
             case "assignment" -> "Company and department";
-            case "section" -> "Course code";
+            case "section" -> "Course";
             case "year" -> "Year";
             case "startDate" -> "Start of training";
             case "title" -> "Requirement title";

@@ -80,8 +80,8 @@ export function StudentsTable({
       case "gender":
         return <SelectCell value={s.gender} label="Gender" options={GENDERS} onSave={(v) => onSave(s, "gender", v)} />;
       case "course":
-        return <EditableCell value={s.subjectCode} label="Course code" maxLength={50}
-          validate={(v) => required("Course code")(v) ?? courseCodeError(v)} onSave={(v) => onSave(s, "course", v)} />;
+        return <EditableCell value={s.subjectCode} label="Course" maxLength={50}
+          validate={(v) => required("Course")(v) ?? courseCodeError(v)} onSave={(v) => onSave(s, "course", v)} />;
       case "ojtSubjectCode":
         return <EditableCell value={s.ojtSubjectCode ?? null} label="Subject code" maxLength={50}
           validate={subjectCodeError} onSave={(v) => onSave(s, "ojtSubjectCode", v)} />;

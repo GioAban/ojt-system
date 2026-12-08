@@ -185,7 +185,7 @@ export function AddStudentPanel({ semesterId, defaultCourse, onClose, onCreated 
             {YEARS.map((y) => <NativeSelectOption key={y} value={y}>{y}</NativeSelectOption>)}
           </NativeSelect>
         </Field>
-        <Field label="Course code" error={errors.course}
+        <Field label="Course" error={errors.course}
           hint={defaultCourse ? `Leave blank to use ${defaultCourse}.` : "e.g. BSIT"}>
           <Input value={form.course} placeholder={defaultCourse ?? ""} maxLength={50} autoCapitalize="characters"
             onChange={(e) => set("course", e.target.value)} aria-invalid={Boolean(errors.course)} />

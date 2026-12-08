@@ -233,7 +233,7 @@ export default function StudentImport() {
             </ol>
             <p className="mt-3"><span className="font-medium">Required columns:</span> Student ID, Last name, First name, Gender.</p>
             <p>
-              <span className="font-medium">Optional:</span> Middle name, Course code (leave it blank to use your program
+              <span className="font-medium">Optional:</span> Middle name, Course (leave it blank to use your program
               code), Subject code (only if a student has a different one), Year, Email, Contact. A contact cell can have
               more than one number; separate them with /. Don't add birthdays, addresses or parents.
             </p>
@@ -241,7 +241,7 @@ export default function StudentImport() {
               <p className="mb-2 text-xs font-medium text-muted-foreground">Sample row</p>
               <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-7">
                 {[["Student ID", "2099-00123"], ["Last name", "DELA CRUZ"], ["First name", "JUAN CARLOS"], ["MI", "P."],
-                  ["Gender", "MALE"], ["Course code", "BSIT"], ["Year", "4"]].map(([k, v]) => (
+                  ["Gender", "MALE"], ["Course", "BSIT"], ["Year", "4"]].map(([k, v]) => (
                   <div key={k}><dt className="text-muted-foreground">{k}</dt><dd className="font-medium">{v}</dd></div>
                 ))}
               </dl>
@@ -364,7 +364,7 @@ export default function StudentImport() {
                   <TableHead>Student ID</TableHead>
                   <TableHead>Name</TableHead>
                   <TableHead>Gender</TableHead>
-                  <TableHead>Course code</TableHead>
+                  <TableHead>Course</TableHead>
                   <TableHead>Subject code</TableHead>
                   <TableHead>Year</TableHead>
                   <TableHead>Status</TableHead>
