@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ElementType } from "react";
-import { Archive, CalendarClock, ClipboardCheck, Download, FileText, Loader2, WifiOff } from "lucide-react";
+import { Archive, CalendarClock, ClipboardCheck, Download, FileText, Loader2, Undo2, WifiOff } from "lucide-react";
 import api from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { notify } from "@/lib/notify";
@@ -17,17 +17,19 @@ interface CoordinatorSettings {
   weeklyEditor: boolean;
   dtrMaker: boolean;
   evalEncoding: boolean;
+  /** Batch 30: "Don't allow students to unsubmit" (naka-off sa simula) */
+  unsubmitLocked: boolean;
 }
 
 interface Saved {
   settings: CoordinatorSettings;
 }
 
-type ToggleKey = "weeklyEditor" | "dtrMaker" | "evalEncoding";
+type ToggleKey = "weeklyEditor" | "dtrMaker" | "evalEncoding" | "unsubmitLocked";
 
 const URL = "/coordinator/settings";
 
-const ROWS: { key: ToggleKey; icon: ElementType; title: string; text: string }[] = [
+const ROWS: { key: ToggleKey; icon: ElementType; title: string; text: string; onText?: string; offText?: string }[] = [
   {
     key: "weeklyEditor",
     icon: FileText,
@@ -45,6 +47,15 @@ const ROWS: { key: ToggleKey; icon: ElementType; title: string; text: string }[]
     icon: ClipboardCheck,
     title: "Evaluation score encoding",
     text: "Students type the scores from their Midterm and Final evaluation. When off, they only upload the signed copy and you encode the scores.",
+  },
+  {
+    // Batch 30: baligtad ang kahulugan: naka-on = hindi puwedeng bawiin
+    key: "unsubmitLocked",
+    icon: Undo2,
+    title: "Don't allow students to unsubmit",
+    text: "When on, students can't take back work they turned in. You can still return it to them for revision. When off, they can take it back, even after you checked it, and it needs to be checked again.",
+    onText: "Students can no longer unsubmit their work.",
+    offText: "Students can unsubmit their work again.",
   },
 ];
 
@@ -80,7 +91,8 @@ export default function CoordinatorSettingsPage() {
       const res = await api.put<Saved>(URL, { [key]: value });
       setSettings(res.data.settings);
       const row = ROWS.find((r) => r.key === key);
-      notify.success(`${row?.title ?? "Setting"} is now ${value ? "on" : "off"} for your students.`);
+      const custom = value ? row?.onText : row?.offText;
+      notify.success(custom ?? `${row?.title ?? "Setting"} is now ${value ? "on" : "off"} for your students.`);
     } catch (err) {
       setSettings(before);
       notify.error(getErrorMessage(err, "Couldn't save the setting."));

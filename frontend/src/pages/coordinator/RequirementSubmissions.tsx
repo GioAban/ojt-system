@@ -43,6 +43,8 @@ import {
   type PairValues,
 } from "@/components/tracking/StatusPairDialog";
 import { PrivateComments } from "@/components/requirements/PrivateComments";
+import { SubmissionHistoryList } from "@/components/requirements/SubmissionHistoryList";
+import { isStatusChanged } from "@/lib/unsubmit";
 import { EditRequirementDialog } from "@/components/requirements/EditRequirementDialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -603,6 +605,7 @@ export default function RequirementSubmissions({
           studentId: student.studentId,
           requirementId: data.requirementId,
           status,
+          expected: student.status, // Batch 30: 409 kapag binago na ng student
         });
         patchStudent(student.studentId, { status });
       } else {
@@ -611,6 +614,7 @@ export default function RequirementSubmissions({
           studentId: student.studentId,
           itemId: data.requirementId,
           status,
+          expected: student.status,
         });
         applyCell(student, res.data);
       }
@@ -619,6 +623,7 @@ export default function RequirementSubmissions({
       );
     } catch (err) {
       notify.error(getErrorMessage(err, "Failed to update the status."));
+      if (isStatusChanged(err)) setReloadToken((t) => t + 1);
     } finally {
       setPendingId(null);
     }
@@ -653,6 +658,7 @@ export default function RequirementSubmissions({
         itemId: data.requirementId,
         status,
         rating,
+        expected: student.status,
       });
       applyCell(student, res.data);
       notify.success(
@@ -662,6 +668,7 @@ export default function RequirementSubmissions({
       );
     } catch (err) {
       notify.error(getErrorMessage(err, "Failed to update the evaluation."));
+      if (isStatusChanged(err)) setReloadToken((t) => t + 1);
     } finally {
       setPendingId(null);
     }
@@ -708,6 +715,7 @@ export default function RequirementSubmissions({
         status,
         hours,
         clearHours: hours === null,
+        expected: student.status,
       });
       applyCell(student, res.data);
       notify.success(
@@ -717,6 +725,7 @@ export default function RequirementSubmissions({
       );
     } catch (err) {
       notify.error(getErrorMessage(err, "Failed to save the hours."));
+      if (isStatusChanged(err)) setReloadToken((t) => t + 1);
     } finally {
       setPendingId(null);
     }
@@ -725,15 +734,22 @@ export default function RequirementSubmissions({
   async function savePair(student: SubmissionStudent, values: PairValues) {
     if (!data) return;
 
-    const res = await api.patch<CellResult>("/coordinator/review/cell", {
-      kind,
-      studentId: student.studentId,
-      itemId: data.requirementId,
-      status: values.status,
-      ...(kind === "weekly"
-        ? { rating: values.rating }
-        : { hours: values.hours, clearHours: values.hours === null }),
-    });
+    let res;
+    try {
+      res = await api.patch<CellResult>("/coordinator/review/cell", {
+        kind,
+        studentId: student.studentId,
+        itemId: data.requirementId,
+        status: values.status,
+        expected: student.status, // Batch 30: 409 kapag binago na ng student
+        ...(kind === "weekly"
+          ? { rating: values.rating }
+          : { hours: values.hours, clearHours: values.hours === null }),
+      });
+    } catch (err) {
+      if (isStatusChanged(err)) setReloadToken((t) => t + 1);
+      throw err;
+    }
     applyCell(student, res.data);
     notify.success(
       `${nameOf(student)}: ${heading} is now ${STATUS[res.data.cell.status].label}.`,
@@ -1379,6 +1395,13 @@ export default function RequirementSubmissions({
                     </p>
                   </div>
                 )}
+
+                <SubmissionHistoryList
+                  key={`h-${kind}-${data.requirementId}-${selected.studentId}-${selected.status}`}
+                  scope={kind === "document" ? "requirement" : kind}
+                  refId={data.requirementId}
+                  studentId={selected.studentId}
+                />
 
                 <PrivateComments
                   key={`${kind}-${data.requirementId}-${selected.studentId}`}

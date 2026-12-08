@@ -11,8 +11,9 @@ import java.util.Optional;
 
 public interface SignedWeeklyReportRepository extends JpaRepository<SignedWeeklyReport, Long> {
 
+    /** Batch 30 (Q4): ang rating ng mga Checked lang (ang binawi o hindi pa chine-check ay hindi "rated") */
     @Query("select s.student.id, s.monthlyWeeklyReport.id, s.supervisorEvaluation from SignedWeeklyReport s "
-            + "where s.monthlyWeeklyReport.id in :reportIds")
+            + "where s.monthlyWeeklyReport.id in :reportIds and lower(s.status) = 'checked'")
     List<Object[]> findRatings(@Param("reportIds") Collection<Long> reportIds);
 
     /** student id, report id, status, supervisor evaluation, file path; ang pinakabago ang huli */

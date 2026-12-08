@@ -12,7 +12,10 @@ import java.util.Optional;
 
 public interface SignedDtrRepository extends JpaRepository<SignedDtr, Long> {
 
-    @Query("select s.student.id, s.monthlyDtr.id, s.hours from SignedDtr s where s.monthlyDtr.id in :dtrIds")
+    /** Batch 30 (Q4): ang oras ng mga Checked lang, gaya ng totalHours (ang inilagay ng student sa pag-turn in ay
+     *  hindi pa binibilang hangga't hindi chine-check) */
+    @Query("select s.student.id, s.monthlyDtr.id, s.hours from SignedDtr s where s.monthlyDtr.id in :dtrIds "
+            + "and lower(s.status) = 'checked'")
     List<Object[]> findHours(@Param("dtrIds") Collection<Long> dtrIds);
 
     /** student id, DTR id, status, hours, file path; ang pinakabago ang huli */

@@ -53,7 +53,12 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import com.iodev.practicum.service.StudentFeatures;
+import com.iodev.practicum.service.SubmissionTimeliness;
 import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -96,6 +101,10 @@ public class StudentWorkController {
     @Autowired private EvaluationFormService evaluationForms;
     @Autowired private com.iodev.practicum.service.SubmissionFileAccess fileAccess;
     @Autowired private com.iodev.practicum.service.PeriodMaterialService periodMaterials;
+    @Autowired private com.iodev.practicum.service.SubmissionHistory history;
+    @Autowired private com.iodev.practicum.service.StatusSwap statusSwap;
+    @Autowired private com.iodev.practicum.service.RenderedHours renderedHours;
+    @PersistenceContext private EntityManager entityManager;
 
     @GetMapping
     @Transactional
@@ -120,7 +129,7 @@ public class StudentWorkController {
         if (file.getSize() > MAX_BYTES) return ResponseEntity.badRequest().body("That file is too big. The limit is 25 MB.");
 
         Slot slot = work.slot(s, row, false);
-        ResponseEntity<?> blocked = editBlock(slot);
+        ResponseEntity<?> blocked = editBlock(slot, StudentFeatures.of(s).unsubmit());
         if (blocked != null) return blocked;
         if (count(s, scope, refId) >= MAX_ITEMS) {
             return ResponseEntity.badRequest().body("You can add up to " + MAX_ITEMS + " items.");
@@ -170,7 +179,7 @@ public class StudentWorkController {
         }
 
         Slot slot = work.slot(s, row, false);
-        ResponseEntity<?> blocked = editBlock(slot);
+        ResponseEntity<?> blocked = editBlock(slot, StudentFeatures.of(s).unsubmit());
         if (blocked != null) return blocked;
         if (row.systemKey() != null) {
             return ResponseEntity.badRequest().body("Upload the signed copy as an image or PDF instead of a link.");
@@ -203,7 +212,7 @@ public class StudentWorkController {
         if (row == null) return ResponseEntity.status(404).body("Not found.");
 
         Slot slot = work.slot(s, row, false);
-        ResponseEntity<?> blocked = editBlock(slot);
+        ResponseEntity<?> blocked = editBlock(slot, StudentFeatures.of(s).unsubmit());
         if (blocked != null) return blocked;
 
         SubmissionFile f = fileRepository.findById(itemId).orElse(null);
@@ -229,7 +238,7 @@ public class StudentWorkController {
         if (row == null) return ResponseEntity.status(404).body("Not found.");
 
         Slot slot = work.slot(s, row, false);
-        ResponseEntity<?> blocked = editBlock(slot);
+        ResponseEntity<?> blocked = editBlock(slot, StudentFeatures.of(s).unsubmit());
         if (blocked != null) return blocked;
         if (row.systemKey() != null) {
             String problem = evaluationForms.turnInProblem(evaluationForms.evaluationFor(refId), s, refId);
@@ -245,8 +254,11 @@ public class StudentWorkController {
             }
             slot.setHours(hours);
         }
+        String before = slot.statusKey();
         slot.setStatus(SubmissionStatus.FOR_CHECKING);
         slot.save();
+        // Batch 30: kasaysayan (Turned in / Resubmitted)
+        history.turnedIn(s, scope, refId, before);
         // Evaluation: itala ang criteria na ginamit, para hindi magbago kahit baguhin pa ng coordinator
         if (row.systemKey() != null) evaluationForms.freeze(evaluationForms.evaluationFor(refId), s);
 
@@ -267,18 +279,52 @@ public class StudentWorkController {
         Row row = work.find(s, scope, refId);
         if (row == null) return ResponseEntity.status(404).body("Not found.");
 
-        if (row.closed()) return ResponseEntity.status(409).body(EvaluationAccess.CLOSED_MESSAGE);
-
         Slot slot = work.slot(s, row, false);
-        if ("CHECKED".equals(slot.statusKey())) {
-            return ResponseEntity.status(409).body("This was already checked by your coordinator, so it can't be changed.");
+        String key = slot.statusKey();
+        boolean wasChecked = "CHECKED".equals(key);
+        // Batch 30 (Q10): ang Checked na hindi na maipapasa ulit (sarado ang evaluation) ay hindi binabawi
+        if (row.closed()) {
+            return ResponseEntity.status(409).body(wasChecked ? StudentWorkService.CLOSED_CHECKED_MESSAGE
+                    : EvaluationAccess.CLOSED_MESSAGE);
         }
-        if (!"FOR_CHECKING".equals(slot.statusKey())) {
+        if (!wasChecked && !"FOR_CHECKING".equals(key)) {
             return ResponseEntity.badRequest().body("This isn't turned in.");
         }
-        slot.setStatus(SubmissionStatus.ASSIGNED);
-        slot.save();
-        return ResponseEntity.ok(build(s, slot));
+        // Batch 30: ang setting ng coordinator ("Don't allow students to unsubmit"), sinusuri sa server
+        if (!StudentFeatures.of(s).unsubmit()) {
+            return ResponseEntity.status(403).body(StudentWorkService.UNSUBMIT_OFF_MESSAGE);
+        }
+
+        String raw = slot.rawStatus();
+        BigDecimal hoursBefore = slot.hours();
+        Integer ratingBefore = slot.rating();
+        Timestamp legacy = SubmissionTimeliness.legacyTurnInTime(lastUpload(s, scope, refId), slot.updatedAt());
+        Long recordId = slot.id();
+
+        // Kondisyonal: kung binago ng coordinator ngayon lang, 409 at walang nababago. Ang rating ng weekly ay
+        // binubura kasabay (Q5; nasa kasaysayan ang dati)
+        entityManager.flush();
+        statusSwap.swap(scope, recordId, raw, SubmissionStatus.ASSIGNED, wasChecked,
+                com.iodev.practicum.service.StatusSwap.STUDENT_LOST);
+        entityManager.clear();
+
+        Student fresh = current(auth);
+        // DTR na Checked: kinukuwenta ulit ang rendered hours mula sa lahat ng Checked na DTR
+        if (wasChecked && StudentWorkService.DTR.equals(scope)) renderedHours.recompute(fresh);
+        history.unsubmitted(fresh, scope, refId, key, hoursBefore, ratingBefore, legacy);
+        history.notifyUnsubmit(fresh, scope, refId, (row.systemKey() != null ? "the " : "") + row.title(), wasChecked);
+
+        Row again = work.find(fresh, scope, refId);
+        return ResponseEntity.ok(build(fresh, work.slot(fresh, again, false)));
+    }
+
+    /** Ang pinakahuling upload ng student sa gawaing ito (dating batayan ng late) */
+    private Timestamp lastUpload(Student s, String scope, Long refId) {
+        Timestamp last = null;
+        for (SubmissionFile f : fileRepository.findByStudentIdAndScopeAndRefIdOrderByIdAsc(s.getId(), scope, refId)) {
+            if (f.getCreatedAt() != null && (last == null || f.getCreatedAt().after(last))) last = f.getCreatedAt();
+        }
+        return last;
     }
 
     // ---- sariling file at template (FilePreview: bukas sa page, hindi download) ----
@@ -457,11 +503,14 @@ public class StudentWorkController {
 
     // ---- helpers ----
 
-    private static ResponseEntity<?> editBlock(Slot slot) {
+    private static ResponseEntity<?> editBlock(Slot slot, boolean canTakeBack) {
         if (slot.row().closed()) return ResponseEntity.status(409).body(EvaluationAccess.CLOSED_MESSAGE);
         String key = slot.statusKey();
         if ("CHECKED".equals(key)) {
-            return ResponseEntity.status(409).body("This was already checked by your coordinator, so it can't be changed.");
+            // Batch 30: puwede nang bawiin ang Checked kung pinapayagan ng coordinator
+            return ResponseEntity.status(409).body(canTakeBack
+                    ? "This was already checked. Unsubmit it first if you need to change it."
+                    : "This was already checked by your coordinator, so it can't be changed.");
         }
         if ("FOR_CHECKING".equals(key)) {
             return ResponseEntity.status(409).body("Unsubmit first if you want to change your work.");
@@ -521,6 +570,10 @@ public class StudentWorkController {
                         .toList();
 
         boolean closed = row.closed();
+        // Batch 30: puwedeng bawiin ang For Checking at ang Checked (bukas pa); naka-disable kapag naka-off sa setting
+        boolean takeBackState = "FOR_CHECKING".equals(statusKey) || "CHECKED".equals(statusKey);
+        boolean allowed = StudentFeatures.of(s).unsubmit();
+        String unsubmitBlocked = !closed && takeBackState && !allowed ? StudentWorkService.UNSUBMIT_OFF_MESSAGE : null;
         boolean editable = !closed && ("ASSIGNED".equals(statusKey) || "INVALID".equals(statusKey));
         // Ang evaluation ay kailangan ng signed copy; ang mga score ay sinusuri sa form at sa turn in
         boolean hasRequiredWork = row.systemKey() == null ? !items.isEmpty()
@@ -530,9 +583,10 @@ public class StudentWorkController {
                 row.scope(), row.id(), row.title(), row.subtitle(), row.type(), row.instructions(),
                 row.dueDate() == null ? null : row.dueDate().toInstant().toString(),
                 StudentWorkService.statusLabel(statusKey), templateName, templateUrl,
-                editable, editable && hasRequiredWork, !closed && "FOR_CHECKING".equals(statusKey),
+                editable, editable && hasRequiredWork, !closed && takeBackState && allowed,
                 StudentWorkService.DTR.equals(row.scope()), hours, items,
-                closed, row.locked(), !closed, materials, row.systemKey());
+                closed, row.locked(), !closed, materials, row.systemKey(), unsubmitBlocked,
+                history.lines(s.getId(), row.scope(), row.id()));
     }
 
     private Student current(Authentication authentication) {

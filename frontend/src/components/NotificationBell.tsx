@@ -1,15 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import {
-  AlertCircle,
-  Bell,
-  Building2,
-  CheckCircle2,
-  ClipboardPlus,
-  Inbox,
-  LockOpen,
-  MessageSquare,
-} from "lucide-react";
+import { AlertCircle, Bell, Building2, CheckCircle2, ClipboardPlus, Inbox, LockOpen, MessageSquare, Undo2 } from "lucide-react";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { timeAgo } from "@/lib/requirementUi";
@@ -23,6 +14,9 @@ const EVENT = "student-notifications-changed";
 function iconFor(type: string) {
   const t = type.toLowerCase();
   if (t === "turned_in") return { Icon: Inbox, cls: "bg-blue-500/10 text-blue-600 dark:text-blue-400" };
+  // Batch 30: binawi ng student; mas kapansin-pansin kapag Checked na ito
+  if (t === "unsubmitted_checked") return { Icon: Undo2, cls: "bg-amber-500/15 text-amber-700 dark:text-amber-400" };
+  if (t === "unsubmitted") return { Icon: Undo2, cls: "bg-muted text-muted-foreground" };
   if (t === "assigned") return { Icon: ClipboardPlus, cls: "bg-primary/10 text-primary" };
   if (t === "checked") return { Icon: CheckCircle2, cls: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" };
   if (t === "invalid") return { Icon: AlertCircle, cls: "bg-red-500/10 text-red-600 dark:text-red-400" };

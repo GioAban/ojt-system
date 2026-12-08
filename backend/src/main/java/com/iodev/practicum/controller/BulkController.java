@@ -86,6 +86,7 @@ public class BulkController {
 
     @Autowired private CoordinatorRepository coordinatorRepository;
     @Autowired private StudentRepository studentRepository;
+    @Autowired private com.iodev.practicum.service.RenderedHours renderedHours;
     @Autowired private DocumentRequirementRepository requirementRepository;
     @Autowired private DocumentRequirementAttachmentRepository attachmentRepository;
     @Autowired private DepartmentRepository departmentRepository;
@@ -825,8 +826,7 @@ public class BulkController {
         // Ang rendered hours ay ang kabuuan ng mga Checked na DTR
         for (Student s : scope.students()) {
             if (!touched.contains(s.getId())) continue;
-            BigDecimal total = signedDtrRepository.totalHours(s.getId());
-            s.setRenderedHours((total == null ? BigDecimal.ZERO : total).setScale(2, RoundingMode.HALF_UP));
+            renderedHours.apply(s); // Batch 30: iisang pagkuwenta
         }
         studentRepository.saveAll(scope.students());
 
@@ -889,8 +889,7 @@ public class BulkController {
                 signedDtrRepository.save(record);
             }
 
-            BigDecimal total = signedDtrRepository.totalHours(s.getId());
-            s.setRenderedHours((total == null ? BigDecimal.ZERO : total).setScale(2, RoundingMode.HALF_UP));
+            renderedHours.apply(s); // Batch 30: iisang pagkuwenta
             tally.ok();
         }
 

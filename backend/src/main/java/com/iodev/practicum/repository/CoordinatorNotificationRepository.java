@@ -13,6 +13,10 @@ public interface CoordinatorNotificationRepository extends JpaRepository<Coordin
 
     List<CoordinatorNotification> findTop50ByCoordinatorIdOrderByCreatedAtDesc(Long coordinatorId);
 
+    /** Batch 30: mga hindi pa nababasang abiso ng isang student (para sa pagsasama ng mga unsubmit) */
+    List<CoordinatorNotification> findByCoordinatorIdAndStudentIdAndReadAtIsNullOrderByIdDesc(Long coordinatorId,
+                                                                                            Long studentId);
+
     long countByCoordinatorIdAndReadAtIsNull(Long coordinatorId);
 
     @Modifying

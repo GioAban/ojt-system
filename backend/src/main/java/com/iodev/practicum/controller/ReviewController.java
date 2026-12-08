@@ -57,6 +57,8 @@ public class ReviewController {
     @Autowired private RequirementReviewService requirementReviewService;
     @Autowired private CoordinatorRepository coordinatorRepository;
     @Autowired private StudentRepository studentRepository;
+    @Autowired private com.iodev.practicum.service.RenderedHours renderedHours;
+    @Autowired private com.iodev.practicum.service.StatusSwap statusSwap;
     @Autowired private MonthlyWeeklyReportRepository reportRepository;
     @Autowired private SignedWeeklyReportRepository signedWeekly;
     @Autowired private MonthlyDtrRepository dtrRepository;
@@ -305,6 +307,14 @@ public class ReviewController {
 
         Timestamp now = new Timestamp(System.currentTimeMillis());
 
+        // Batch 30: kapag iba na ang status kaysa sa nakikita ng coordinator (hal. binawi ng student), 409
+        String expected = request.expected() == null || request.expected().isBlank() ? null
+                : request.expected().trim().toUpperCase();
+        if (expected != null && !expected.equals(currentKey(ctx))) {
+            throw new com.iodev.practicum.service.StatusChangedException(
+                    com.iodev.practicum.service.StatusSwap.COORDINATOR_LOST);
+        }
+
         if (ctx.report() != null) return updateWeekly(ctx, request, key, stored, now);
         if (ctx.dtr() != null) return updateDtr(ctx, request, key, stored, now);
         return updateRequirement(ctx, key, stored, now);
@@ -344,6 +354,9 @@ public class ReviewController {
             rec.setCreatedAt(now);
         }
 
+        // Batch 30: kondisyonal (isa lang ang mananalo kung sabay na binawi ng student)
+        if (rec.getId() != null) statusSwap.swap(com.iodev.practicum.service.StudentWorkService.WEEKLY, rec.getId(),
+                rec.getStatus(), stored, false, com.iodev.practicum.service.StatusSwap.COORDINATOR_LOST);
         rec.setStatus(stored);
         rec.setSupervisorEvaluation(resulting);
         rec.setUpdatedAt(now);
@@ -379,6 +392,9 @@ public class ReviewController {
             rec.setCreatedAt(now);
         }
 
+        // Batch 30: kondisyonal (isa lang ang mananalo kung sabay na binawi ng student)
+        if (rec.getId() != null) statusSwap.swap(com.iodev.practicum.service.StudentWorkService.DTR, rec.getId(),
+                rec.getStatus(), stored, false, com.iodev.practicum.service.StatusSwap.COORDINATOR_LOST);
         rec.setHours(resulting);
         rec.setStatus(stored);
         rec.setUpdatedAt(now);
@@ -404,13 +420,23 @@ public class ReviewController {
     // Mga helper
     // ---------------------------------------------------------------------
 
+    /** Batch 30: ang kasalukuyang status ng gawain (ASSIGNED kung wala pang talaan) */
+    private String currentKey(Ctx ctx) {
+        if (ctx.report() != null) {
+            return signedWeekly.findFirstByStudentIdAndMonthlyWeeklyReportIdOrderByIdDesc(ctx.student().getId(),
+                    ctx.report().getId()).map(r -> SubmissionStatus.key(r.getStatus())).orElse("ASSIGNED");
+        }
+        if (ctx.dtr() != null) {
+            return signedDtr.findFirstByStudentIdAndMonthlyDtrIdOrderByIdDesc(ctx.student().getId(),
+                    ctx.dtr().getId()).map(r -> SubmissionStatus.key(r.getStatus())).orElse("ASSIGNED");
+        }
+        return requirementReviewService.currentStatus(ctx.student(), ctx.requirement());
+    }
+
     /** Ang rendered hours ng student ay ang kabuuan ng mga DTR na Checked lang */
     private BigDecimal syncRenderedHours(Student student) {
-        BigDecimal total = signedDtr.totalHours(student.getId());
-        BigDecimal rounded = (total == null ? BigDecimal.ZERO : total).setScale(2, RoundingMode.HALF_UP);
-        student.setRenderedHours(rounded);
-        studentRepository.save(student);
-        return rounded;
+        // Batch 30: iisang pagkuwenta (RenderedHours)
+        return renderedHours.recompute(student);
     }
 
     private record Ctx(Coordinator coordinator, Student student, MonthlyWeeklyReport report, MonthlyDtr dtr,

@@ -64,4 +64,9 @@ public class CoordinatorNotification {
     public Timestamp getCreatedAt() { return createdAt; }
     public LocalDateTime getReadAt() { return readAt; }
     public void setReadAt(LocalDateTime readAt) { this.readAt = readAt; }
+    // Batch 30: para sa pinagsamang abiso ng mga unsubmit
+    public void setType(String type) { this.type = type; }
+    public void setTitle(String title) { this.title = title; }
+    public void setMessage(String message) { this.message = message; }
+    public void setLink(String link) { this.link = link; }
 }

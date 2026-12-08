@@ -19,6 +19,7 @@ import com.iodev.practicum.repository.SignedWeeklyReportRepository;
 import com.iodev.practicum.repository.StudentRepository;
 import com.iodev.practicum.model.StudentNotification;
 import com.iodev.practicum.repository.StudentNotificationFeed;
+import com.iodev.practicum.service.StudentProgressService;
 import com.iodev.practicum.service.SubmissionFileAccess;
 import com.iodev.practicum.storage.FileStorageService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -159,10 +160,12 @@ public class PeriodSubmissionsController {
             for (Student s : students) {
                 Integer ratingValue = null;
                 String comment = null;
+                String stored = "ASSIGNED";
                 List<SubmissionFileDto> files = new ArrayList<>();
 
                 for (SignedWeeklyReport r : byStudent.getOrDefault(s.getId(), List.of())) {
                     if (r.getSupervisorEvaluation() != null) ratingValue = r.getSupervisorEvaluation();
+                    stored = StudentProgressService.strongest(stored, StudentProgressService.normalize(r.getStatus()));
                     String c = r.getSupervisorComment();
                     if (c != null && !c.isBlank()) comment = c;
                     addFile(files, r.getId(), r.getFilePath());
@@ -172,7 +175,8 @@ public class PeriodSubmissionsController {
                 if (!own.isEmpty()) files = own;
 
                 String rating = ratingValue == null ? "NONE" : RATING_NAMES.getOrDefault(ratingValue, "NONE");
-                String status = ratingValue != null ? "CHECKED" : files.isEmpty() ? "ASSIGNED" : "FOR_CHECKING";
+                // Batch 30 (Q4): ang naka-save na status ang sinusunod, hindi ang "may rating"
+                String status = stored;
 
                 rows.add(new PeriodStudentDto(s.getId(), s.getStudentNumber(), s.getFirstname(), s.getLastname(),
                         s.getMiddleInitial(), status, files, rating, null, comment));
@@ -193,17 +197,21 @@ public class PeriodSubmissionsController {
 
         for (Student s : students) {
             BigDecimal hours = null;
+            String stored = "ASSIGNED";
             List<SubmissionFileDto> files = new ArrayList<>();
 
             for (SignedDtr r : byStudent.getOrDefault(s.getId(), List.of())) {
                 if (r.getHours() != null) hours = r.getHours();
+                stored = StudentProgressService.strongest(stored, StudentProgressService.normalize(r.getStatus()));
                 addFile(files, r.getId(), r.getFilePath());
             }
 
             List<SubmissionFileDto> own = studentFiles.list(s.getId(), "dtr", id);
             if (!own.isEmpty()) files = own;
 
-            String status = hours != null ? "CHECKED" : files.isEmpty() ? "ASSIGNED" : "FOR_CHECKING";
+            // Batch 30 (Q4): ang naka-save na status ang sinusunod, hindi ang "may oras" (ang oras na inilagay ng
+            // student sa pag-turn in ay ipinapakita pa rin, pero hindi na ito Checked hangga't hindi chine-check)
+            String status = stored;
 
             rows.add(new PeriodStudentDto(s.getId(), s.getStudentNumber(), s.getFirstname(), s.getLastname(),
                     s.getMiddleInitial(), status, files, null, hours, null));

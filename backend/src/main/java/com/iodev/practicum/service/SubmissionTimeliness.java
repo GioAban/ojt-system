@@ -20,8 +20,8 @@ import java.util.Map;
 
 /**
  * Iisang kahulugan ng on time / late / missing / hindi pa due, para sa Dashboard at Analytics (parehong bilang).
- * Bawat student at bawat requirement o buwan ng DTR. Ang "late" ay batay sa pinakahuling upload kumpara sa due
- * date (walang hiwalay na oras ng pag-turn in). Ang walang due date ay on time kapag naipasa na. Ang Post
+ * Bawat student at bawat requirement o buwan ng DTR. Ang "late" ay batay sa UNANG pag-turn in (Batch 30,
+ * submission_events) kumpara sa due date; kapag wala pa nito (naipasa bago ang Batch 30), ang pinakahuling upload. Ang walang due date ay on time kapag naipasa na. Ang Post
  * requirements at DTR ay binibilang lang sa Deployed o Completed (hindi pa nila ito makikita bago noon).
  */
 @Service
@@ -41,6 +41,7 @@ public class SubmissionTimeliness {
     @Autowired private DocumentRequirementAttachmentRepository attachmentRepository;
     @Autowired private SignedDtrRepository signedDtrRepository;
     @Autowired private SubmissionFileRepository submissionFileRepository;
+    @Autowired private com.iodev.practicum.repository.SubmissionEventRepository events;
 
     /** Para sa isang semester; kinukuha nito mismo ang snapshot at mga upload */
     public List<Item> items(Long coordinatorId, Long semesterId, List<Student> students) {
@@ -70,6 +71,13 @@ public class SubmissionTimeliness {
         Map<String, Cell> dtrCells = cells(dtrs.isEmpty() || students.isEmpty() ? List.of()
                 : signedDtrRepository.findTimeline(dtrs.stream().map(MonthlyDtr::getId).toList()));
         Timestamp nowTs = Timestamp.valueOf(now);
+        // Batch 30: ang unang pag-turn in ang batayan ng late (hindi ang muling pagpasa)
+        Map<String, Timestamp> first = new HashMap<>();
+        if (!students.isEmpty()) {
+            if (!requirements.isEmpty()) firstTurnIns(first, StudentWorkService.REQUIREMENT,
+                    requirements.stream().map(DocumentRequirement::getId).toList());
+            if (!dtrs.isEmpty()) firstTurnIns(first, StudentWorkService.DTR, dtrs.stream().map(MonthlyDtr::getId).toList());
+        }
 
         Map<Long, int[]> reqCounts = new HashMap<>();
         Map<Long, int[]> dtrCounts = new HashMap<>();
@@ -81,15 +89,15 @@ public class SubmissionTimeliness {
                 if (EvaluationAccess.isClosed(s, r)) continue;
                 if (!RequirementAudience.appliesTo(r, s)) continue;
                 Cell cell = reqCells.get(s.getId() + "-" + r.getId());
-                int k = classify(cell, slotUpload.get(s.getId() + "-" + StudentWorkService.REQUIREMENT + "-" + r.getId()),
-                        r.getDueDate(), nowTs);
+                String key = s.getId() + "-" + StudentWorkService.REQUIREMENT + "-" + r.getId();
+                int k = classify(cell, first.get(key), slotUpload.get(key), r.getDueDate(), nowTs);
                 reqCounts.computeIfAbsent(r.getId(), x -> new int[4])[k]++;
             }
             if (!deployed) continue;
             for (MonthlyDtr d : dtrs) {
                 Cell cell = dtrCells.get(s.getId() + "-" + d.getId());
-                int k = classify(cell, slotUpload.get(s.getId() + "-" + StudentWorkService.DTR + "-" + d.getId()),
-                        d.getDueDate(), nowTs);
+                String key = s.getId() + "-" + StudentWorkService.DTR + "-" + d.getId();
+                int k = classify(cell, first.get(key), slotUpload.get(key), d.getDueDate(), nowTs);
                 dtrCounts.computeIfAbsent(d.getId(), x -> new int[4])[k]++;
             }
         }
@@ -107,15 +115,26 @@ public class SubmissionTimeliness {
     }
 
     /** 0 = on time, 1 = late, 2 = missing, 3 = hindi pa due */
-    static int classify(Cell cell, Timestamp lastUpload, Timestamp due, Timestamp now) {
+    static int classify(Cell cell, Timestamp firstTurnIn, Timestamp lastUpload, Timestamp due, Timestamp now) {
         String st = cell == null ? "ASSIGNED" : cell.status();
         boolean turnedIn = st.equals("CHECKED") || st.equals("FOR_CHECKING");
         if (turnedIn) {
             if (due == null) return 0;
-            Timestamp at = lastUpload != null ? lastUpload : cell.updatedAt();
+            Timestamp at = firstTurnIn != null ? firstTurnIn : lastUpload != null ? lastUpload : cell.updatedAt();
             return at != null && at.after(due) ? 1 : 0;
         }
         return due != null && due.before(now) ? 2 : 3;
+    }
+
+    private void firstTurnIns(Map<String, Timestamp> out, String scope, List<Long> refIds) {
+        for (Object[] row : events.firstTurnIns(scope, refIds)) {
+            out.put(id(row[0]) + "-" + scope + "-" + id(row[1]), (Timestamp) row[2]);
+        }
+    }
+
+    /** Ang oras na ginagamit para sa late bago ang Batch 30 (pinakahuling upload, o ang huling pagbabago) */
+    public static Timestamp legacyTurnInTime(Timestamp lastUpload, Timestamp updatedAt) {
+        return lastUpload != null ? lastUpload : updatedAt;
     }
 
     private static Map<String, Cell> cells(List<Object[]> rows) {

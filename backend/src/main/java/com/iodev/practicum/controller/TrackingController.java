@@ -43,6 +43,9 @@ public class TrackingController {
         "INVALID", "Invalid");
 
     @Autowired
+    private com.iodev.practicum.service.StatusSwap statusSwap;
+
+    @Autowired
     private CoordinatorRepository coordinatorRepository;
 
     @Autowired
@@ -230,6 +233,20 @@ public class TrackingController {
         List<DocumentRequirementAttachment> rows = attachmentRepository
                 .findByStudentIdAndDocumentRequirementId(student.getId(), requirement.getId());
 
+        // Batch 30: kapag iba na ang status kaysa sa nakikita ng coordinator (hal. binawi ng student), 409
+        String expected = request.getExpected() == null || request.getExpected().isBlank() ? null
+                : request.getExpected().trim().toUpperCase();
+        if (expected != null) {
+            String current = "ASSIGNED";
+            for (DocumentRequirementAttachment a : rows) {
+                current = com.iodev.practicum.service.StudentProgressService.strongest(current, normalize(a.getStatus()));
+            }
+            if (!expected.equals(current)) {
+                throw new com.iodev.practicum.service.StatusChangedException(
+                        com.iodev.practicum.service.StatusSwap.COORDINATOR_LOST);
+            }
+        }
+
         if (rows.isEmpty()) {
             // Walang record at ibabalik lang sa Assigned: walang babaguhin
             if (statusKey.equals("ASSIGNED")) {
@@ -244,6 +261,11 @@ public class TrackingController {
             record.setStatus(stored);
             attachmentRepository.save(record);
         } else {
+            // Batch 30: kondisyonal na pagpalit (isa lang ang mananalo kung sabay na binawi ng student)
+            for (DocumentRequirementAttachment a : rows) {
+                statusSwap.swap(com.iodev.practicum.service.StudentWorkService.REQUIREMENT, a.getId(), a.getStatus(),
+                        stored, false, com.iodev.practicum.service.StatusSwap.COORDINATOR_LOST);
+            }
             // Hindi binubura ang file o ang mga comment, status lang ang nagbabago
             for (DocumentRequirementAttachment a : rows) {
                 a.setStatus(stored);

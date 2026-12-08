@@ -161,6 +161,13 @@ public class StudentWorkService {
         return out;
     }
 
+    /** Batch 30: kapag naka-on ang "Don't allow students to unsubmit" ng coordinator */
+    public static final String UNSUBMIT_OFF_MESSAGE = "Your coordinator turned this off. Ask them to return it to you.";
+
+    /** Batch 30: Checked na pero sarado na ang evaluation: hindi na maipapasa ulit kaya hindi binabawi */
+    public static final String CLOSED_CHECKED_MESSAGE = "This evaluation is closed, so you couldn't turn it in again. "
+            + "It stays Checked. Ask your coordinator if something needs to change.";
+
     /** Mensahe kapag Checked na: hindi na mababago ng student (iisang wording sa lahat) */
     public static final String LOCKED_MESSAGE = "This was already checked by your coordinator, so it can't be changed.";
 
@@ -213,6 +220,24 @@ public class StudentWorkService {
         }
 
         public BigDecimal hours() { return dtr == null ? null : dtr.getHours(); }
+
+        /** Batch 30: ang mismong nakasulat na status (para sa kondisyonal na pagpalit) */
+        public String rawStatus() {
+            if (att != null) return att.getStatus();
+            if (dtr != null) return dtr.getStatus();
+            if (weekly != null) return weekly.getStatus();
+            return null;
+        }
+
+        /** Batch 30: ang rating ng coordinator sa weekly report (null kung wala o hindi weekly) */
+        public Integer rating() { return weekly == null ? null : weekly.getSupervisorEvaluation(); }
+
+        public Timestamp updatedAt() {
+            if (att != null) return att.getUpdatedAt();
+            if (dtr != null) return dtr.getUpdatedAt();
+            if (weekly != null) return weekly.getUpdatedAt();
+            return null;
+        }
 
         public void setHours(BigDecimal hours) {
             if (dtr != null) dtr.setHours(hours);

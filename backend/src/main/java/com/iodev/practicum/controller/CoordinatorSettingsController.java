@@ -23,10 +23,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/coordinator/settings")
 public class CoordinatorSettingsController {
 
-    public record Settings(boolean weeklyEditor, boolean dtrMaker, boolean evalEncoding) {}
+    /** Batch 30: unsubmitLocked = "Don't allow students to unsubmit" (default false) */
+    public record Settings(boolean weeklyEditor, boolean dtrMaker, boolean evalEncoding, boolean unsubmitLocked) {}
 
     /** null = huwag galawin */
-    public record Update(Boolean weeklyEditor, Boolean dtrMaker, Boolean evalEncoding) {}
+    public record Update(Boolean weeklyEditor, Boolean dtrMaker, Boolean evalEncoding, Boolean unsubmitLocked) {}
 
     /** Ang sagot ng PUT */
     public record Saved(Settings settings) {}
@@ -53,6 +54,7 @@ public class CoordinatorSettingsController {
         if (body.weeklyEditor() != null) c.setStudentWeeklyEditor(body.weeklyEditor());
         if (body.dtrMaker() != null) c.setStudentDtrMaker(body.dtrMaker());
         if (body.evalEncoding() != null) c.setStudentEvalEncoding(body.evalEncoding());
+        if (body.unsubmitLocked() != null) c.setStudentUnsubmitLocked(body.unsubmitLocked());
         coordinatorRepository.save(c);
         return ResponseEntity.ok(new Saved(settings(c)));
     }
@@ -74,7 +76,8 @@ public class CoordinatorSettingsController {
     }
 
     private Settings settings(Coordinator c) {
-        return new Settings(c.isStudentWeeklyEditor(), c.isStudentDtrMaker(), c.isStudentEvalEncoding());
+        return new Settings(c.isStudentWeeklyEditor(), c.isStudentDtrMaker(), c.isStudentEvalEncoding(),
+                c.isStudentUnsubmitLocked());
     }
 
     private Coordinator current(Authentication auth) {

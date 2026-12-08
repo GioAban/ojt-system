@@ -233,7 +233,7 @@ public class AnalyticsExportService {
         // Batch 21: ang hindi para sa student ay wala sa sheet, maliban kung may naiwang file ("Not required for this student")
         String applies = RequirementAudience.sqlApplies("r", "s");
         stream("SELECT se.semester, s.student_number, s.lastname, s.firstname, r.title, r.type, r.due_date, a.rk, "
-                + "f.first_at, f.last_at, f.files, a.updated_at, CASE WHEN " + applies + " THEN 1 ELSE 0 END "
+                + "f.first_at, f.last_at, f.files, a.updated_at, CASE WHEN " + applies + " THEN 1 ELSE 0 END, ev.first_in "
                 + "FROM students s LEFT JOIN departments d ON d.id = s.department_id JOIN semesters se ON se.id = s.semester_id "
                 + "JOIN document_requirements r ON r.coordinator_id = s.coordinator_id AND r.semester_id = s.semester_id "
                 + "AND COALESCE(r.is_archived, 0) = 0 AND r.system_key IS NULL "
@@ -247,9 +247,11 @@ public class AnalyticsExportService {
                 + "COUNT(*) files FROM submission_files sf JOIN students fs ON fs.id = sf.student_id "
                 + "WHERE fs.coordinator_id = :c AND sf.scope = 'requirement' GROUP BY 1, 2) f "
                 + "ON f.student_id = s.id AND f.ref_id = r.id "
+                + firstTurnIn("requirement", "r.id")
                 + "WHERE " + AnalyticsService.where(sc) + " ORDER BY se.id, r.created_at, r.id, s.lastname, s.firstname", sc, r -> {
             int rk = r[7] == null ? 0 : ((Number) r[7]).intValue();
-            Object last = r[9] != null ? r[9] : r[11];
+            // Batch 30: ang unang pag-turn in ang batayan ng late; kung wala (bago ang Batch 30), ang huling upload
+            Object last = r[13] != null ? r[13] : r[9] != null ? r[9] : r[11];
             boolean required = ((Number) r[12]).intValue() == 1;
             t.add(r[0], r[1], r[2], r[3], r[4], typeLabel(r[5]), r[6], required ? RANK_LABEL[rk] : NOT_REQUIRED, r[8], r[9],
                     required ? timing(rk == 1 || rk == 2, r[6], last) : "", r[10] == null ? 0L : r[10]);
@@ -261,7 +263,7 @@ public class AnalyticsExportService {
         Table t = new Table(wb, st, "DTR", "Semester", "Student ID", "Last name", "First name", "Month", "Due date",
                 "Status", "Hours", "Uploaded at", "On time / late", "Company at that time");
         stream("SELECT se.semester, s.student_number, s.lastname, s.firstname, m.month, m.due_date, x.rk, x.hours, "
-                + "x.created_at, s.id, x.updated_at "
+                + "x.created_at, s.id, x.updated_at, ev.first_in "
                 + "FROM students s LEFT JOIN departments d ON d.id = s.department_id JOIN semesters se ON se.id = s.semester_id "
                 + "JOIN monthly_dtrs m ON m.coordinator_id = s.coordinator_id AND m.semester_id = s.semester_id "
                 + "AND COALESCE(m.is_archived, 0) = 0 "
@@ -269,11 +271,12 @@ public class AnalyticsExportService {
                 + "MAX(sd.created_at) created_at, MAX(sd.updated_at) updated_at FROM signed_dtrs sd "
                 + "JOIN students ds ON ds.id = sd.student_id WHERE ds.coordinator_id = :c GROUP BY 1, 2) x "
                 + "ON x.student_id = s.id AND x.monthly_dtr_id = m.id "
+                + firstTurnIn("dtr", "m.id")
                 + "WHERE " + AnalyticsService.where(sc) + " AND " + DEPLOYED + " ORDER BY se.id, m.id, s.lastname, s.firstname", sc, r -> {
             int rk = r[6] == null ? 0 : ((Number) r[6]).intValue();
             LocalDateTime at = CompanyHistoryService.time(r[5] != null ? r[5] : r[8]);
             t.add(r[0], r[1], r[2], r[3], r[4], r[5], RANK_LABEL[rk], r[7], r[8],
-                    timing(rk == 1 || rk == 2, r[5], r[10] != null ? r[10] : r[8]),
+                    timing(rk == 1 || rk == 2, r[5], r[11] != null ? r[11] : r[10] != null ? r[10] : r[8]),
                     CompanyHistoryService.companyAt(history.getOrDefault(((Number) r[9]).longValue(), List.of()), at));
         });
         return t.finish();
@@ -425,6 +428,13 @@ public class AnalyticsExportService {
         try (Stream<Object> rows = q.getResultStream()) {
             rows.forEach(o -> each.accept(o instanceof Object[] a ? a : new Object[]{o}));
         }
+    }
+
+    /** Batch 30: ang unang pag-turn in (submission_events) bawat student at gawain, bilang ev.first_in */
+    private static String firstTurnIn(String scope, String refColumn) {
+        return "LEFT JOIN (SELECT e.student_id, e.ref_id, MIN(e.created_at) first_in FROM submission_events e "
+                + "JOIN students es ON es.id = e.student_id WHERE es.coordinator_id = :c AND e.scope = '" + scope + "' "
+                + "AND e.action = 'TURNED_IN' GROUP BY 1, 2) ev ON ev.student_id = s.id AND ev.ref_id = " + refColumn + " ";
     }
 
     static String timing(boolean turnedIn, Object due, Object lastUpload) {

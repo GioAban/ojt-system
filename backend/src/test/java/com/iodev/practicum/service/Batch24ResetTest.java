@@ -170,6 +170,9 @@ class Batch24ResetTest {
         madeFiles.add(pp);
         jdbc.update("insert into pending_file_deletions (stored_path, source, semester_id, attempts, created_at) "
                 + "values (?, 'period_materials', ?, 1, ?)", pendingFile, target.getId(), now);
+        // Batch 30: isang linya ng kasaysayan ng turn in / unsubmit
+        jdbc.update("insert into submission_events (student_id, scope, ref_id, action, previous_status, was_checked, created_at) "
+                + "values (?, 'dtr', ?, 'UNSUBMITTED', 'CHECKED', 1, ?)", st.getId(), md, now);
     }
 
     @AfterEach
@@ -242,6 +245,8 @@ class Batch24ResetTest {
         assertEquals(0L, jdbc.queryForObject("select count(*) from period_materials where stored_name = ?", Long.class, periodFile));
         assertEquals(0L, jdbc.queryForObject("select count(*) from pending_file_deletions where semester_id = ?", Long.class,
                 target.getId()));
+        assertEquals(0L, jdbc.queryForObject("select count(*) from submission_events where student_id = ?", Long.class,
+                st.getId()), "the unsubmit history is cleared with the semester");
         assertThrows(Exception.class, () -> requirementStorage.open(submissionKey).stream().close(), "submission file deleted");
 
         // ang audit row ay nananatili

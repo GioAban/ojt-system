@@ -20,6 +20,7 @@ import java.util.List;
 public class RequirementReviewService {
 
     @Autowired private DocumentRequirementAttachmentRepository attachmentRepository;
+    @Autowired private StatusSwap statusSwap;
 
     /**
      * Isinusulat ang status. Kapag wala pang record at hindi Assigned, gumagawa ng record na walang file.
@@ -42,6 +43,11 @@ public class RequirementReviewService {
             record.setUpdatedAt(now);
             attachmentRepository.save(record);
         } else {
+            // Batch 30: kondisyonal na pagpalit (isa lang ang mananalo kung sabay na binawi ng student)
+            for (DocumentRequirementAttachment a : rows) {
+                statusSwap.swap(StudentWorkService.REQUIREMENT, a.getId(), a.getStatus(), stored, false,
+                        StatusSwap.COORDINATOR_LOST);
+            }
             // Hindi binubura ang file, status lang ang nagbabago
             for (DocumentRequirementAttachment a : rows) {
                 a.setStatus(stored);

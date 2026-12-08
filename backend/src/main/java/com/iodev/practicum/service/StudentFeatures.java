@@ -22,8 +22,13 @@ public class StudentFeatures {
     public static final String EVAL = "eval";
 
     /** Kung alin ang nakikita ng student; lahat true kapag walang coordinator (gaya ng dati) */
-    public record Features(boolean weeklyEditor, boolean dtrMaker, boolean evalEncoding) {
-        public static final Features ALL_ON = new Features(true, true, true);
+    /** Batch 30: unsubmit = puwedeng bawiin ng student ang naipasa (false kapag "Don't allow students to unsubmit") */
+    public record Features(boolean weeklyEditor, boolean dtrMaker, boolean evalEncoding, boolean unsubmit) {
+        public static final Features ALL_ON = new Features(true, true, true, true);
+
+        public Features(boolean weeklyEditor, boolean dtrMaker, boolean evalEncoding) {
+            this(weeklyEditor, dtrMaker, evalEncoding, true);
+        }
 
         public boolean allows(String feature) {
             return switch (feature) {
@@ -40,7 +45,8 @@ public class StudentFeatures {
     public static Features of(Student s) {
         Coordinator c = s == null ? null : s.getCoordinator();
         if (c == null) return Features.ALL_ON;
-        return new Features(c.isStudentWeeklyEditor(), c.isStudentDtrMaker(), c.isStudentEvalEncoding());
+        return new Features(c.isStudentWeeklyEditor(), c.isStudentDtrMaker(), c.isStudentEvalEncoding(),
+                !c.isStudentUnsubmitLocked());
     }
 
     /** Ayon sa email ng naka-login na student (pinakabagong account, gaya ng ibang student endpoint) */

@@ -47,7 +47,9 @@ public final class ReviewDtos {
     /** rating: null = huwag galawin, "NONE" = alisin. hours: null = huwag galawin (o alisin kung clearHours) */
     public record CellRequest(
             String kind, Long studentId, Long itemId, String status,
-            BigDecimal hours, Boolean clearHours, String rating) {}
+            BigDecimal hours, Boolean clearHours, String rating,
+            // Batch 30: ang status na nakikita ng coordinator (opsyonal); kapag iba na, 409 STATUS_CHANGED
+            String expected) {}
 
     /**
      * links: kapareho ng haba ng files; ang URL kapag link ang item, null kapag file (Batch 11: FilePreview)

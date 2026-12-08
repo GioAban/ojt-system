@@ -362,7 +362,8 @@ public class AnalyticsService {
                 + "JOIN monthly_weekly_reports w ON w.id = sw.monthly_weekly_report_id "
                 + "JOIN students s ON s.id = sw.student_id LEFT JOIN departments d ON d.id = s.department_id "
                 + "WHERE " + where(sc) + " AND w.coordinator_id = :c AND w.semester_id IN (:sems) "
-                + "AND sw.supervisor_evaluation IS NOT NULL GROUP BY 1 ORDER BY 1", sc)) {
+                + "AND sw.supervisor_evaluation IS NOT NULL AND LOWER(sw.status) = 'checked' " // Batch 30: Checked lang
+                + "GROUP BY 1 ORDER BY 1", sc)) {
             String k = String.valueOf(num(r[0]));
             ratings.add(new Slice("r" + k, k, num(r[1])));
         }

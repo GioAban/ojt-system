@@ -76,6 +76,7 @@ public class SemesterResetService {
             new Target("requirement_audience_changes", "requirement_id in {R}"),
             new Target("submission_files", "student_id in {S}"),
             new Target("submission_comments", "student_id in {S}"),
+            new Target("submission_events", "student_id in {S}"), // Batch 30: kasaysayan ng turn in / unsubmit
             new Target("private_document_messages",
                     "(sender_type = 'STUDENT' and sender_id in {S}) or (sender_type <> 'STUDENT' and receiver_id in {S})"),
             // evaluations

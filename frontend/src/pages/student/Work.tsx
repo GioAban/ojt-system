@@ -39,6 +39,16 @@ import { FeatureOffNote } from "@/components/student/FeatureOffNote";
 import { ALL_FEATURES_ON, type StudentFeatures } from "@/lib/studentFeatures";
 import { ARCHIVED_TOOLTIP } from "@/lib/archivedSemester";
 import { useSemesterReadOnly } from "@/hooks/useSemesterReadOnly";
+import {
+  UNSUBMIT_TITLE,
+  UNSUBMITTED_TOAST,
+  checkedNote,
+  historyTime,
+  turnInDescription,
+  turnedInNote,
+  unsubmitButton,
+  unsubmitDescription,
+} from "@/lib/unsubmit";
 
 const MAX_BYTES = 25 * 1024 * 1024;
 
@@ -261,7 +271,7 @@ export default function WorkPage() {
     await run(async () => {
       const res = await api.post<WorkDetail>(`${base}/unsubmit`);
       setData(res.data);
-    }, "Unsubmitted. You can edit your work again.");
+    }, UNSUBMITTED_TOAST);
   }
 
   function openMaterial(material: MaterialItem) {
@@ -288,6 +298,7 @@ export default function WorkPage() {
   const checked = data?.status.trim().toLowerCase() === "checked";
   const turnedIn = data?.status.trim().toLowerCase() === "for checking";
   const invalid = data?.status.trim().toLowerCase() === "invalid";
+  const unsubmitUi = unsubmitButton(data ?? { canUnsubmit: false });
   // Signed copy lang: walang score na kailangan. Encode: lahat. Dati: lahat o wala.
   const encoding = features?.evalEncoding ?? true;
   const scoresIncomplete = Boolean(data?.systemKey) && encoding && scores.mode !== "SIGNED_COPY"
@@ -445,7 +456,7 @@ export default function WorkPage() {
             {checked && (
               <div className="mt-3 flex items-start gap-2 rounded-lg border border-emerald-600/30 bg-emerald-600/10 p-3 text-sm text-emerald-800 dark:text-emerald-300">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-                <p>Your coordinator checked this. It's now locked and can't be changed.</p>
+                <p>{checkedNote(data.canUnsubmit)}</p>
               </div>
             )}
             {invalid && !data.closed && (
@@ -457,7 +468,7 @@ export default function WorkPage() {
             {turnedIn && !data.closed && (
               <div className="mt-3 flex items-start gap-2 rounded-lg border bg-muted/50 p-3 text-sm text-muted-foreground">
                 <Lock className="mt-0.5 h-4 w-4 shrink-0" />
-                <p>Turned in. Waiting for your coordinator to check it. Unsubmit if you need to change something.</p>
+                <p>{turnedInNote(data.canUnsubmit)}</p>
               </div>
             )}
 
@@ -566,13 +577,42 @@ export default function WorkPage() {
                 Fill in all the scores to turn in. Missing: {scores.missing.join(", ")}.
               </p>
             )}
-            {data.canUnsubmit && (
-              <Button className="mt-4 w-full" variant="outline" disabled={busy || readOnly} title={readOnly ? ARCHIVED_TOOLTIP : undefined} onClick={() => setConfirmUnsubmit(true)}>
-                <Undo2 className="mr-1 h-4 w-4" /> Unsubmit
-              </Button>
+            {/* Batch 30: puwede ring bawiin ang Checked; naka-disable na may dahilan kapag naka-off sa coordinator */}
+            {unsubmitUi.show && (
+              <>
+                <Button
+                  className="mt-4 w-full"
+                  variant="outline"
+                  disabled={busy || readOnly || unsubmitUi.disabled}
+                  aria-describedby={unsubmitUi.reason ? "unsubmit-reason" : undefined}
+                  title={readOnly ? ARCHIVED_TOOLTIP : undefined}
+                  onClick={() => setConfirmUnsubmit(true)}
+                >
+                  <Undo2 className="mr-1 h-4 w-4" /> Unsubmit
+                </Button>
+                {unsubmitUi.reason && (
+                  <p id="unsubmit-reason" className="mt-2 text-center text-xs text-muted-foreground">
+                    {unsubmitUi.reason}
+                  </p>
+                )}
+              </>
             )}
             {checked && data.items.length === 0 && (
               <p className="mt-3 text-sm text-muted-foreground">Nothing was attached.</p>
+            )}
+
+            {(data.history?.length ?? 0) > 0 && (
+              <div className="mt-6 border-t pt-4">
+                <h3 className="text-sm font-medium">History</h3>
+                <ul className="mt-2 flex flex-col gap-1 text-xs text-muted-foreground" aria-label="History">
+                  {data.history!.map((h, i) => (
+                    <li key={i} className={cn(h.wasChecked && "text-amber-700 dark:text-amber-400")}>
+                      {h.label}
+                      {h.at && <span> · {historyTime(h.at)}</span>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
 
             <div className="mt-6 border-t pt-4">
@@ -609,7 +649,7 @@ export default function WorkPage() {
       <ConfirmDialog
         open={confirmTurnIn}
         title="Turn in your work?"
-        description="Your coordinator will be able to check it. You can still unsubmit until it's checked."
+        description={turnInDescription(features?.unsubmit ?? true)}
         confirmLabel="Turn in"
         loading={busy}
         onConfirm={() => void turnIn()}
@@ -617,8 +657,8 @@ export default function WorkPage() {
       />
       <ConfirmDialog
         open={confirmUnsubmit}
-        title="Unsubmit?"
-        description="Your work goes back to draft so you can change it. Remember to turn it in again."
+        title={UNSUBMIT_TITLE}
+        description={unsubmitDescription(checked, !!data?.needsHours)}
         confirmLabel="Unsubmit"
         loading={busy}
         onConfirm={() => void unsubmit()}

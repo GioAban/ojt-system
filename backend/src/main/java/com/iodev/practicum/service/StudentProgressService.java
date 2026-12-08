@@ -20,7 +20,7 @@ import java.util.*;
 
 /**
  * Iisang batayan ng progress ng student (ginagamit ng Progress page ng student at ng Dashboard ng coordinator).
- * Checked ang requirement, may rating ang weekly report, at may oras ang DTR.
+ * Checked ang requirement, may rating ang weekly report, at may oras ang DTR (Batch 30: Checked lang ang binibilang).
  * Overall = karaniwan ng mga kategoryang may laman.
  */
 @Service

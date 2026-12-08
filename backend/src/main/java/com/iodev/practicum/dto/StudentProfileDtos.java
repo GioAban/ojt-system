@@ -82,7 +82,9 @@ public final class StudentProfileDtos {
                              boolean needsHours, java.math.BigDecimal hours,
                              List<SubmissionItem> items,
                              boolean closed, boolean locked, boolean canComment,
-                             List<SubmissionDtos.MaterialDto> materials, String systemKey) {}
+                             List<SubmissionDtos.MaterialDto> materials, String systemKey,
+                             String unsubmitBlocked,
+                             List<com.iodev.practicum.service.SubmissionHistory.Line> history) {}
 
     public record LinkRequest(String url, String name) {}
 

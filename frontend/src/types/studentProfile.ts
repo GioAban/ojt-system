@@ -113,6 +113,18 @@ export interface WorkDetail {
   /** Mga attachment ng coordinator */
   materials: MaterialItem[];
   systemKey: string | null;
+  /** Batch 30: kung bakit hindi mababawi (naka-off sa setting ng coordinator); wala kapag puwede o hindi naipasa */
+  unsubmitBlocked?: string | null;
+  /** Batch 30: Turned in / Unsubmitted / Resubmitted */
+  history?: HistoryLine[];
+}
+
+/** Batch 30: isang linya ng kasaysayan ng gawain */
+export interface HistoryLine {
+  action: "TURNED_IN" | "UNSUBMITTED" | "RESUBMITTED";
+  label: string;
+  at: string | null;
+  wasChecked: boolean;
 }
 
 export interface CommentItem {

@@ -54,6 +54,9 @@ public class DtrTrackingController {
     private StudentRepository studentRepository;
 
     @Autowired
+    private com.iodev.practicum.service.RenderedHours renderedHours;
+
+    @Autowired
     private SemesterRepository semesterRepository;
 
     @GetMapping
@@ -149,14 +152,8 @@ public class DtrTrackingController {
             signedRepository.save(record);
         }
 
-        BigDecimal total = signedRepository.totalHours(student.getId());
-        if (total == null) {
-            total = BigDecimal.ZERO;
-        }
-        total = total.setScale(2, RoundingMode.HALF_UP);
-
-        student.setRenderedHours(total);
-        studentRepository.save(student);
+        // Batch 30: iisang pagkuwenta (RenderedHours)
+        BigDecimal total = renderedHours.recompute(student);
 
         return ResponseEntity.ok(new DtrHoursResult(hours, total));
     }
