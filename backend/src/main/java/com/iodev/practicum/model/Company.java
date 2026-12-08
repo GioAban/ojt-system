@@ -29,13 +29,13 @@ public class Company {
 
     private String location;
 
-    @Column(name = "contact_number", nullable = false)
+    @Column(name = "contact_number") // Batch 28: opsyonal (NULL-able sa database: CompanyOptionalContactsMigration)
     private String contactNumber;
 
     @Column(name = "imsup_fullname", nullable = false)
     private String imsupFullname;
 
-    @Column(name = "imsup_position", nullable = false)
+    @Column(name = "imsup_position") // Batch 28: opsyonal
     private String imsupPosition;
 
     /** Contact ng immediate supervisor; ginagamit kapag walang supervisor ang department ng student */

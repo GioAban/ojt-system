@@ -77,13 +77,12 @@ public class CompanyLinkRequestService {
         if (address.isEmpty()) e.add("address", "Enter the company address.");
         else if (address.length() > 255) e.add("address", "Address is too long (max 255 characters).");
         if (location.length() > 255) e.add("location", "Location is too long (max 255 characters).");
-        if (contact.isEmpty()) e.add("companyContactNumber", "Enter the company contact number.");
-        else if (contact.length() > SupervisorResolver.CONTACT_MAX) {
-            e.add("companyContactNumber", SupervisorResolver.CONTACT_TOO_LONG);
-        }
+        // Batch 28: opsyonal ang contact number ng company (sinusuri kapag may laman)
+        String contactProblem = SupervisorResolver.companyContactProblem(contact);
+        if (contactProblem != null) e.add("companyContactNumber", contactProblem);
         if (description.length() > 5000) e.add("description", "The description is too long (max 5000 characters).");
-        // Immediate supervisor ng company: kailangan lahat
-        SupervisorResolver.requireAll(e, "contact", in.contactFullname(), in.contactPosition(),
+        // Immediate supervisor ng company: pangalan lang ang kailangan (Batch 28)
+        SupervisorResolver.requireName(e, "contact", in.contactFullname(), in.contactPosition(),
                 in.contactNumber(), in.contactEmail());
         if (clean(in.idType()).length() > 255) e.add("idType", "The ID type is too long.");
         if (clean(in.idNumber()).length() > 255) e.add("idNumber", "The ID number is too long.");
@@ -450,12 +449,13 @@ public class CompanyLinkRequestService {
         c.setNatureOther(CompanyNatures.storedOther(nature, in.natureOther()));
         c.setAddress(clean(in.address()));
         c.setLocation(emptyToNull(clean(in.location())));
-        c.setContactNumber(SupervisorResolver.cleanContact(in.companyContactNumber()));
+        c.setContactNumber(SupervisorResolver.cleanContactOrNull(in.companyContactNumber()));
         c.setDescription(in.description() == null ? null : emptyToNull(in.description().trim()));
         c.setImsupFullname(clean(in.contactFullname()));
-        c.setImsupPosition(clean(in.contactPosition()));
-        c.setImsupContactNumber(SupervisorResolver.cleanContact(in.contactNumber()));
-        c.setImsupEmail(clean(in.contactEmail()).toLowerCase());
+        // Batch 28: blangko = NULL (hindi "")
+        c.setImsupPosition(SupervisorResolver.cleanOrNull(in.contactPosition()));
+        c.setImsupContactNumber(SupervisorResolver.cleanContactOrNull(in.contactNumber()));
+        c.setImsupEmail(SupervisorResolver.emailOrNull(in.contactEmail()));
         c.setImsupCompEvidIdentity(emptyToNull(clean(in.idType())));
         c.setImsupCompEvidIdentityNo(emptyToNull(clean(in.idNumber())));
         c.setRequestSkills(joinSkills(in.skills()));

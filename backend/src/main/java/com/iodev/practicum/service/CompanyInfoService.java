@@ -53,11 +53,12 @@ public class CompanyInfoService {
             }
             case "contactNumber" -> {
                 // Malayang teksto (puwedeng higit sa isang numero): trim lang, walang format na tseke
+                // Batch 28: opsyonal; ang blangko ay NULL
                 String contact = SupervisorResolver.cleanContact(raw);
-                if (contact.isEmpty()) throw ActionException.bad("Contact number is required.");
-                if (contact.length() > SupervisorResolver.CONTACT_MAX) throw ActionException.bad(SupervisorResolver.CONTACT_TOO_LONG);
+                String problem = SupervisorResolver.companyContactProblem(contact);
+                if (problem != null) throw ActionException.bad(problem);
                 return change("Company contact number", nz(company.getContactNumber()), contact, affected,
-                        () -> company.setContactNumber(contact), company);
+                        () -> company.setContactNumber(contact.isEmpty() ? null : contact), company);
             }
             case "location" -> {
                 if (value.length() > 255) throw ActionException.bad("Location is too long (max 255 characters).");
@@ -80,17 +81,22 @@ public class CompanyInfoService {
         String other = partner != null
                 ? SupervisorResolver.clean(partner)
                 : SupervisorResolver.clean(isName ? company.getImsupPosition() : company.getImsupFullname());
-        String error = isName
-                ? SupervisorResolver.validate(value, other, null, null, "immediate supervisor")
-                : SupervisorResolver.validate(other, value, null, null, "immediate supervisor");
+        // Batch 28: ang pangalan lang ang kailangan; opsyonal ang posisyon (walang < >)
+        String name = isName ? value : other;
+        String position = isName ? other : value;
+        String error = name.isEmpty() ? "Enter the immediate supervisor's name."
+                : name.length() > 255 ? "The immediate supervisor's name is too long (max 255 characters)."
+                : !isName && SupervisorResolver.hasAngle(position) ? SupervisorResolver.NO_ANGLE
+                : position.length() > 255 ? "The immediate supervisor's position is too long (max 255 characters)."
+                : null;
         if (error != null) throw ActionException.bad(error);
 
         long affected = countStudents(departmentRepository.findAllByCompanyIds(List.of(company.getId())));
         String old = SupervisorResolver.clean(isName ? company.getImsupFullname() : company.getImsupPosition());
         String label = isName ? "Immediate supervisor name" : "Immediate supervisor position";
-        // Blangkong teksto (hindi null) dahil NOT NULL ang mga column na ito
+        // Batch 28: ang blangkong posisyon ay NULL (ang pangalan ay laging may laman)
         return change(label, old, value, affected,
-                () -> { if (isName) company.setImsupFullname(value); else company.setImsupPosition(value); }, company);
+                () -> { if (isName) company.setImsupFullname(value); else company.setImsupPosition(value.isEmpty() ? null : value); }, company);
     }
 
     // ---------------------------------------------------------------------

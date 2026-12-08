@@ -201,8 +201,9 @@ public class StudentCompanyController {
         boolean hasSupervisor = SupervisorResolver.anyFilled(body.supervisorFullname(), body.supervisorPosition(),
                 body.supervisorContactNumber(), body.supervisorEmail());
         if (newCompany) {
-            // Bagong company: kailangan ang immediate supervisor (lahat ng detalye) at ang pahintulot
-            SupervisorResolver.requireAll(errors, "supervisor", body.supervisorFullname(), body.supervisorPosition(),
+            // Bagong company: kailangan ang pangalan ng immediate supervisor at ang pahintulot;
+            // Batch 28: opsyonal ang posisyon, contact number at email (sinusuri kapag may laman)
+            SupervisorResolver.requireName(errors, "supervisor", body.supervisorFullname(), body.supervisorPosition(),
                     body.supervisorContactNumber(), body.supervisorEmail());
             hasSupervisor = true;
         } else {
@@ -233,8 +234,12 @@ public class StudentCompanyController {
             String address = clean(body.address());
             String contact = SupervisorResolver.cleanContact(body.contactNumber());
             if (address.isEmpty()) return bad("Company address is required.");
-            if (contact.isEmpty()) return bad("Company contact number is required.");
-            if (contact.length() > SupervisorResolver.CONTACT_MAX) return bad(SupervisorResolver.CONTACT_TOO_LONG);
+            // Batch 28: opsyonal ang contact number ng company
+            String contactProblem = SupervisorResolver.companyContactProblem(contact);
+            if (contactProblem != null) {
+                FieldErrors contactErrors = new FieldErrors();
+                return contactErrors.add("contactNumber", contactProblem).toResponse();
+            }
 
             for (Company c : companyRepository.findForAssignment(coordinator.getId(), s.getSemester().getId())) {
                 boolean same = CompanyMatch.normalize(c.getName()).equals(CompanyMatch.normalize(companyName));
@@ -249,16 +254,15 @@ public class StudentCompanyController {
             company.setSemester(s.getSemester());
             company.setName(companyName);
             company.setAddress(address);
-            company.setContactNumber(contact);
+            company.setContactNumber(contact.isEmpty() ? null : contact);
             String loc = clean(body.location());
             company.setLocation(loc.isEmpty() ? null : loc);
             // Bagong company: ang supervisor ay ang immediate supervisor ng company (blangko kapag wala).
             // Nagagawa na ang company ngayon, kaya dala na nito ang detalye pagka-approve.
             company.setImsupFullname(SupervisorResolver.clean(body.supervisorFullname()));
-            company.setImsupPosition(SupervisorResolver.clean(body.supervisorPosition()));
+            company.setImsupPosition(SupervisorResolver.cleanOrNull(body.supervisorPosition()));
             company.setImsupContactNumber(SupervisorResolver.cleanContactOrNull(body.supervisorContactNumber()));
-            String supEmail = SupervisorResolver.clean(body.supervisorEmail()).toLowerCase();
-            company.setImsupEmail(supEmail.isEmpty() ? null : supEmail);
+            company.setImsupEmail(SupervisorResolver.emailOrNull(body.supervisorEmail()));
             company = companyRepository.save(company);
         }
 

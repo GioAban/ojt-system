@@ -362,7 +362,7 @@ function ReviewBody({ request, natures, onClose, onChanged }: SheetProps & { req
                   </Field>
                 )}
               </div>
-              <Field label="Contact number" htmlFor="lr-phone" required error={err("companyContactNumber")} hint={CONTACT_HINT}>
+              <Field label="Contact number" htmlFor="lr-phone" error={err("companyContactNumber")} hint={CONTACT_HINT}>
                 <Input id="lr-phone" value={form.companyContactNumber} maxLength={CONTACT_MAX}
                   aria-invalid={Boolean(err("companyContactNumber"))}
                   onChange={(e) => set("companyContactNumber", e.target.value, "companyContactNumber")} />
@@ -387,16 +387,16 @@ function ReviewBody({ request, natures, onClose, onChanged }: SheetProps & { req
                 <Input id="lr-sup" value={form.contactFullname} maxLength={255} aria-invalid={Boolean(err("contactName"))}
                   onChange={(e) => set("contactFullname", e.target.value, "contactName")} />
               </Field>
-              <Field label="Position" htmlFor="lr-pos" required error={err("contactPosition")}>
+              <Field label="Position" htmlFor="lr-pos" error={err("contactPosition")}>
                 <Input id="lr-pos" value={form.contactPosition} maxLength={255} aria-invalid={Boolean(err("contactPosition"))}
                   onChange={(e) => set("contactPosition", e.target.value, "contactPosition")} />
               </Field>
-              <Field label="Contact number" htmlFor="lr-supphone" required error={err("contactContactNumber")} hint={CONTACT_HINT}>
+              <Field label="Contact number" htmlFor="lr-supphone" error={err("contactContactNumber")} hint={CONTACT_HINT}>
                 <Input id="lr-supphone" value={form.contactNumber} maxLength={CONTACT_MAX}
                   aria-invalid={Boolean(err("contactContactNumber"))}
                   onChange={(e) => set("contactNumber", e.target.value, "contactContactNumber")} />
               </Field>
-              <Field label="Email" htmlFor="lr-supemail" required error={err("contactEmail")}>
+              <Field label="Email" htmlFor="lr-supemail" error={err("contactEmail")}>
                 <Input id="lr-supemail" type="email" value={form.contactEmail} maxLength={255}
                   aria-invalid={Boolean(err("contactEmail"))} onChange={(e) => set("contactEmail", e.target.value, "contactEmail")} />
               </Field>

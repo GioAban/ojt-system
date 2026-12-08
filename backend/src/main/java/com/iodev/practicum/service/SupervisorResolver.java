@@ -92,6 +92,48 @@ public final class SupervisorResolver {
         else if (email.length() > 255 || !EMAIL.matcher(email).matches()) errors.add(prefix + "Email", "Enter a valid email address.");
     }
 
+    public static final String NO_ANGLE = "Don't use < or >.";
+
+    /** Batch 28: may < o > (bawal sa mga opsyonal na field ng company at ng immediate supervisor) */
+    public static boolean hasAngle(String v) {
+        return v != null && (v.indexOf('<') >= 0 || v.indexOf('>') >= 0);
+    }
+
+    /**
+     * Batch 28: immediate supervisor ng company. Ang pangalan lang ang kailangan; ang posisyon, contact number at
+     * email ay opsyonal pero sinusuri kapag may laman (haba, format ng email, walang < >).
+     */
+    public static void requireName(FieldErrors errors, String prefix, String rawName, String rawPosition,
+                                   String rawContact, String rawEmail) {
+        String name = clean(rawName);
+        String position = clean(rawPosition);
+        String contact = cleanContact(rawContact);
+        String email = clean(rawEmail);
+        if (name.isEmpty()) errors.add(prefix + "Name", "Enter the immediate supervisor's name.");
+        else if (name.length() > 255) errors.add(prefix + "Name", "The name is too long (max 255 characters).");
+        if (hasAngle(position)) errors.add(prefix + "Position", NO_ANGLE);
+        else if (position.length() > 255) errors.add(prefix + "Position", "The position is too long (max 255 characters).");
+        if (hasAngle(contact)) errors.add(prefix + "ContactNumber", NO_ANGLE);
+        else if (contact.length() > CONTACT_MAX) errors.add(prefix + "ContactNumber", CONTACT_TOO_LONG);
+        if (!email.isEmpty() && (email.length() > 255 || !EMAIL.matcher(email).matches())) {
+            errors.add(prefix + "Email", "Enter a valid email address.");
+        }
+    }
+
+    /** Batch 28: contact number ng company: opsyonal; null = ayos */
+    public static String companyContactProblem(String raw) {
+        String contact = cleanContact(raw);
+        if (hasAngle(contact)) return NO_ANGLE;
+        if (contact.length() > CONTACT_MAX) return CONTACT_TOO_LONG;
+        return null;
+    }
+
+    /** Batch 28: email na opsyonal: lowercase, null kapag blangko */
+    public static String emailOrNull(String raw) {
+        String v = clean(raw).toLowerCase();
+        return v.isEmpty() ? null : v;
+    }
+
     /**
      * Supervisor ng department: opsyonal, pero magkapares ang pangalan at posisyon; may format ang contact at email.
      * @param prefix hal. "departments[0].supervisor" -> "departments[0].supervisorName"

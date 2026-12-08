@@ -68,12 +68,12 @@ export function ApprovalBadge({ status }: { status: string }) {
   );
 }
 
-/** Kulang ang immediate supervisor ng company (luma); kailangang punan sa susunod na pag-edit */
+/** Walang pangalan ang immediate supervisor ng company (luma); kailangang punan sa susunod na pag-edit */
 export function SupervisorMissingBadge() {
   return (
     <span
       className={cn(CHIP, "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300")}
-      title="Edit the company to add the immediate supervisor's name, position, contact number and email."
+      title="Edit the company to add the immediate supervisor's name."
     >
       Supervisor info missing
     </span>

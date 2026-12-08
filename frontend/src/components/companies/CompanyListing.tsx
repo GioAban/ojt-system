@@ -3,7 +3,7 @@ import {
   Archive, ArchiveRestore, CheckCircle2, Ellipsis, Info, Paperclip, Pencil, Plus, Search, WifiOff,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { CONTACT_MAX, EMAIL_PATTERN, contactError, isApproved } from "@/lib/company";
+import { CONTACT_MAX, companyContactError, contactError, isApproved, supervisorEmailError, supervisorPositionError } from "@/lib/company";
 import {
   MOA_MAX_WARNING_DAYS, MOA_MIN_WARNING_DAYS, type MoaState, moaInfo, setMoaWarningDays, useMoaWarningDays,
 } from "@/lib/moa";
@@ -239,7 +239,7 @@ export function CompanyListing({
           {...companyField(r, "location", "location")} /> : <span className="block px-2 py-1">{text(r.location)}</span>;
       case "contact":
         return edit ? <EditableCell field="contact" value={r.contact} label="Contact no." kind="tel" maxLength={CONTACT_MAX}
-          validate={(v) => contactError(v, true, "Contact number is required.")} {...companyField(r, "contactNumber", "contact")} />
+          validate={companyContactError} {...companyField(r, "contactNumber", "contact")} />
           : <span className="block px-2 py-1">{text(r.contact)}</span>;
       case "department": {
         const c = companyOf(r);
@@ -274,15 +274,16 @@ export function CompanyListing({
         );
       case "position":
         return edit ? <EditableCell field="position" value={r.position} label="Position" maxLength={255}
+          validate={(v) => (r.supervisorEditTarget === "company" ? supervisorPositionError(v) : null)}
           {...supervisorField(r, "supervisorPosition", "position")} /> : <span className="block px-2 py-1">{text(r.position)}</span>;
       case "supervisorContact":
         return edit ? <EditableCell field="supervisorContact" value={r.supervisorContact} label="Supervisor contact" kind="tel"
-          maxLength={CONTACT_MAX} validate={(v) => contactError(v, r.supervisorEditTarget === "company")}
+          maxLength={CONTACT_MAX} validate={(v) => (r.supervisorEditTarget === "company" ? companyContactError(v) : contactError(v))}
           {...supervisorField(r, "supervisorContactNumber", "supervisorContact")} />
           : <span className="block px-2 py-1">{text(r.supervisorContact)}</span>;
       case "supervisorEmail":
         return edit ? <EditableCell field="supervisorEmail" value={r.supervisorEmail} label="Supervisor email" kind="email"
-          maxLength={255} validate={(v) => (!v && r.supervisorEditTarget !== "company") || EMAIL_PATTERN.test(v) ? null : "Enter a valid email address."}
+          maxLength={255} validate={supervisorEmailError}
           {...supervisorField(r, "supervisorEmail", "supervisorEmail")} />
           : <span className="block break-all px-2 py-1">{text(r.supervisorEmail)}</span>;
       case "moaStart":

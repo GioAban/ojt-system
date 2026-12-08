@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { ChevronDown, Info, Loader2, Plus, Trash2 } from "lucide-react";
 import api from "@/lib/api";
 import {
-  CONTACT_HINT, CONTACT_MAX, NATURE_OTHER_LABEL, NATURE_OTHER_MAX, cleanSupervisorText, contactError,
+  CONTACT_HINT, CONTACT_MAX, NATURE_OTHER_LABEL, NATURE_OTHER_MAX, cleanSupervisorText, companyContactError,
   isOtherNature, natureOtherError, validateSupervisor, validateSupervisorRequired,
   type SupervisorErrors, type SupervisorValue,
 } from "@/lib/company";
@@ -103,7 +103,7 @@ export function CompanyFormDialog({
   const [natureOther, setNatureOther] = useState(company?.natureOther ?? "");
   const otherNature = isOtherNature(natures, natureId);
   const [skills, setSkills] = useState<string[]>(company?.skills ?? []);
-  // Immediate supervisor: kailangan sa bawat company. Blangko ang lumang "N/A" para makita kung ano ang kulang.
+  // Immediate supervisor: kailangan ang pangalan (Batch 28: opsyonal ang iba). Blangko ang lumang "N/A".
   const [supervisor, setSupervisor] = useState<SupervisorValue>({
     name: cleanSupervisorText(company?.supervisorName),
     position: cleanSupervisorText(company?.supervisorPosition),
@@ -145,7 +145,8 @@ export function CompanyFormDialog({
     if (!name.trim()) e.name = "Enter the company name.";
     if (!natureId) e.natureId = "Select the nature of the company.";
     if (!address.trim()) e.address = "Enter the company address.";
-    const contactProblem = contactError(contactNumber, true);
+    // Batch 28: opsyonal ang contact number ng company (sinusuri kapag may laman)
+    const contactProblem = companyContactError(contactNumber);
     if (contactProblem) e.contactNumber = contactProblem;
     const otherProblem = natureOtherError(otherNature, natureOther);
     if (otherProblem) e.natureOther = otherProblem;
@@ -299,7 +300,7 @@ export function CompanyFormDialog({
                     </Field>
                   )}
                 </div>
-                <Field label="Contact number" htmlFor="co-contact" required error={errors.contactNumber} hint={CONTACT_HINT}>
+                <Field label="Contact number" htmlFor="co-contact" error={errors.contactNumber} hint={CONTACT_HINT}>
                   <Input id="co-contact" maxLength={CONTACT_MAX} aria-invalid={Boolean(errors.contactNumber)} value={contactNumber}
                     onChange={(e) => { setContactNumber(e.target.value); clear("contactNumber"); }} />
                 </Field>
@@ -321,7 +322,7 @@ export function CompanyFormDialog({
               </div>
             </section>
 
-            {/* ---- Immediate supervisor (kailangan) ---- */}
+            {/* ---- Immediate supervisor (kailangan ang pangalan) ---- */}
             <section className="flex flex-col gap-4 border-t pt-6">
               <SupervisorFields
                 idPrefix="co-sup"

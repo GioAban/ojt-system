@@ -113,13 +113,19 @@ public class PublicCompanyRequestController {
         Company company = requests.createPending(link, b, PRIVACY_VERSION);
 
         Coordinator coordinator = link.getCoordinator();
-        String message = company.getName() + ". Immediate supervisor: " + company.getImsupFullname()
-                + ", " + company.getImsupContactNumber();
+        String message = notificationText(company);
         coordinatorNotifier.toCoordinator(coordinator.getId(), "company_request", "New company request",
                 message.length() > 480 ? message.substring(0, 480) : message,
                 "/coordinator/host-training-establishments?tab=requests");
 
         return ResponseEntity.ok(Map.of("state", "submitted"));
+    }
+
+    /** Batch 28: ang contact number ng supervisor ay idinadagdag lang kapag mayroon (walang "null") */
+    static String notificationText(Company company) {
+        String contact = com.iodev.practicum.service.SupervisorResolver.cleanContact(company.getImsupContactNumber());
+        return company.getName() + ". Immediate supervisor: " + nz(company.getImsupFullname())
+                + (contact.isEmpty() ? "" : ", " + contact);
     }
 
     // ---------------------------------------------------------------------

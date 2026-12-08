@@ -93,15 +93,47 @@ export function validateSupervisor(s: SupervisorValue): SupervisorErrors {
   return errors;
 }
 
-/** Immediate supervisor ng company: kailangan lahat (pangalan, posisyon, contact number at email), may format */
+/** Batch 28: bawal ang < at > sa mga opsyonal na field ng company at ng immediate supervisor */
+export const NO_ANGLE = "Don't use < or >.";
+export const OPTIONAL_TEXT_MAX = 255;
+
+export function hasAngle(v: string | null | undefined) {
+  return Boolean(v && /[<>]/.test(v));
+}
+
+/** Batch 28: contact number ng company: opsyonal; sinusuri kapag may laman. null = ayos */
+export function companyContactError(v: string) {
+  if (hasAngle(v)) return NO_ANGLE;
+  return contactError(v);
+}
+
+/** Batch 28: posisyon ng immediate supervisor: opsyonal; sinusuri kapag may laman. null = ayos */
+export function supervisorPositionError(v: string) {
+  const t = v.trim();
+  if (hasAngle(t)) return NO_ANGLE;
+  return t.length > OPTIONAL_TEXT_MAX ? `Keep it under ${OPTIONAL_TEXT_MAX} characters.` : null;
+}
+
+/** Batch 28: email ng immediate supervisor: opsyonal; sinusuri kapag may laman. null = ayos */
+export function supervisorEmailError(v: string) {
+  const t = v.trim();
+  if (!t) return null;
+  return t.length > OPTIONAL_TEXT_MAX || !EMAIL_PATTERN.test(t) ? "Enter a valid email address." : null;
+}
+
+/**
+ * Immediate supervisor ng company: ang pangalan lang ang kailangan (Batch 28). Ang posisyon, contact number at
+ * email ay opsyonal pero sinusuri kapag may laman (haba, format ng email, walang < >).
+ */
 export function validateSupervisorRequired(s: SupervisorValue): SupervisorErrors {
   const errors: SupervisorErrors = {};
   if (!s.name.trim()) errors.name = "Enter the immediate supervisor's name.";
-  if (!s.position.trim()) errors.position = "Enter the immediate supervisor's position.";
-  const contactProblem = contactError(s.contact, true, "Enter the immediate supervisor's contact number.");
-  if (contactProblem) errors.contact = contactProblem;
-  if (!s.email.trim()) errors.email = "Enter the immediate supervisor's email.";
-  else if (!EMAIL_PATTERN.test(s.email.trim())) errors.email = "Enter a valid email address.";
+  const position = supervisorPositionError(s.position);
+  if (position) errors.position = position;
+  const contact = companyContactError(s.contact);
+  if (contact) errors.contact = contact;
+  const email = supervisorEmailError(s.email);
+  if (email) errors.email = email;
   return errors;
 }
 
@@ -121,8 +153,11 @@ export function ownDepartmentSupervisor<D extends { name: string | null; supervi
   return d;
 }
 
-/** Wala o kulang ang immediate supervisor ng company (para sa badge na "Supervisor info missing") */
+/**
+ * Walang immediate supervisor ang company (para sa badge na "Supervisor info missing").
+ * Batch 28: ang pangalan lang ang kailangan; ang posisyon, contact number at email ay opsyonal.
+ */
 export function supervisorMissing(c: { supervisorName: string | null; supervisorPosition: string | null; supervisorContactNumber: string | null; supervisorEmail: string | null }) {
   const blank = (v: string | null) => !v || !v.trim() || v.trim().toUpperCase() === "N/A";
-  return blank(c.supervisorName) || blank(c.supervisorPosition) || blank(c.supervisorContactNumber) || blank(c.supervisorEmail);
+  return blank(c.supervisorName);
 }

@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import {
   CalendarRange, Ellipsis, Eye, Info, Layers, Pencil, Plus, Repeat, Search, UserMinus, WifiOff,
 } from "lucide-react";
-import { CONTACT_MAX, contactError } from "@/lib/company";
+import { CONTACT_MAX, companyContactError } from "@/lib/company";
 import { formatDeployed, formatLongDate } from "@/lib/dates";
 import { getErrorMessage } from "@/lib/errors";
 import { notify } from "@/lib/notify";
@@ -170,7 +170,7 @@ export function CompanyInformationTable({
           : <span className="block px-2">{r.address ?? "—"}</span>;
       case "contact":
         return editable ? <EditableCell field="contact" value={r.contactNumber} label="Contact No." kind="tel" maxLength={CONTACT_MAX}
-          validate={(v) => contactError(v, true, "Contact number is required.")} onSave={(v, p) => saveCompany(r, "contactNumber", v, p)}
+          validate={companyContactError} onSave={(v, p) => saveCompany(r, "contactNumber", v, p)}
           onTakeTheirs={(t) => ci.patchRows((x) => x.companyId === r.companyId, { contactNumber: t })} />
           : <span className="block px-2">{r.contactNumber ?? "—"}</span>;
       case "supervisor":

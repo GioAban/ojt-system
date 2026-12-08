@@ -488,10 +488,12 @@ public class CompanyManagementController {
         if (address.isEmpty()) e.add("address", "Enter the company address.");
         else if (address.length() > 255) e.add("address", "Address is too long (max 255 characters).");
         if (location.length() > 255) e.add("location", "Location is too long (max 255 characters).");
-        if (contact.isEmpty()) e.add("contactNumber", "Enter a contact number.");
-        else if (contact.length() > SupervisorResolver.CONTACT_MAX) e.add("contactNumber", SupervisorResolver.CONTACT_TOO_LONG);
-        // Kailangan sa bawat company: ginagamit kapag walang supervisor ang department ng student
-        SupervisorResolver.requireAll(e, "supervisor", r.supervisorName(), r.supervisorPosition(),
+        // Batch 28: opsyonal ang contact number ng company (sinusuri kapag may laman)
+        String contactProblem = SupervisorResolver.companyContactProblem(contact);
+        if (contactProblem != null) e.add("contactNumber", contactProblem);
+        // Kailangan ang pangalan ng immediate supervisor (ginagamit kapag walang supervisor ang department);
+        // Batch 28: opsyonal ang posisyon, contact number at email
+        SupervisorResolver.requireName(e, "supervisor", r.supervisorName(), r.supervisorPosition(),
                 r.supervisorContactNumber(), r.supervisorEmail());
         if (idType.length() > 255 || idNumber.length() > 255) e.add("idType", "The supervisor ID details are too long.");
         if (description.length() > 5000) e.add("description", "The description is too long (max 5000 characters).");
@@ -660,13 +662,12 @@ public class CompanyManagementController {
         company.setNatureOther(CompanyNatures.storedOther(nature, r.natureOther()));
         company.setAddress(clean(r.address()));
         company.setLocation(emptyToNull(clean(r.location())));
-        // Contact number: malayang teksto, trim lang (puwedeng higit sa isang numero)
-        company.setContactNumber(SupervisorResolver.cleanContact(r.contactNumber()));
-        // Blangkong teksto (hindi null) dahil NOT NULL pa ang mga lumang column sa database
+        // Contact number: malayang teksto, trim lang (puwedeng higit sa isang numero); Batch 28: blangko = NULL
+        company.setContactNumber(SupervisorResolver.cleanContactOrNull(r.contactNumber()));
         company.setImsupFullname(SupervisorResolver.clean(r.supervisorName()));
-        company.setImsupPosition(SupervisorResolver.clean(r.supervisorPosition()));
+        company.setImsupPosition(SupervisorResolver.cleanOrNull(r.supervisorPosition()));
         company.setImsupContactNumber(SupervisorResolver.cleanContactOrNull(r.supervisorContactNumber()));
-        company.setImsupEmail(emptyToNull(SupervisorResolver.clean(r.supervisorEmail()).toLowerCase()));
+        company.setImsupEmail(SupervisorResolver.emailOrNull(r.supervisorEmail()));
 
         // Kapag hindi ipinadala (null), iniiwan ang dating laman para hindi mabura sa pag-edit
         if (r.description() != null) company.setDescription(emptyToNull(r.description().trim()));

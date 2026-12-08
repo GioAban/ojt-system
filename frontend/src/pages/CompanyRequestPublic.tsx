@@ -3,7 +3,8 @@ import { useSearchParams } from "react-router-dom";
 import { CheckCircle2, Link2Off, Loader2, Plus, ShieldCheck } from "lucide-react";
 import api from "@/lib/api";
 import { getErrorMessage, getFieldErrors } from "@/lib/errors";
-import { CONTACT_HINT, CONTACT_MAX, NATURE_OTHER_LABEL, NATURE_OTHER_MAX, contactError, isOtherNature, natureOtherError } from "@/lib/company";
+import { CONTACT_HINT, CONTACT_MAX, NATURE_OTHER_LABEL, NATURE_OTHER_MAX, companyContactError, contactError, isOtherNature, natureOtherError,
+  supervisorEmailError, supervisorPositionError } from "@/lib/company";
 import { cn } from "@/lib/utils";
 import { emptyLinkDepartment, linkDepartmentPayload, type LinkDepartmentForm } from "@/types/companyRequest";
 import { Field } from "@/components/companies/parts";
@@ -158,14 +159,16 @@ export default function CompanyRequestPublic() {
     const otherProblem = natureOtherError(otherNature, natureOther);
     if (otherProblem) e.natureOther = otherProblem;
     if (!address.trim()) e.address = "Enter the company address.";
-    const companyContactProblem = contactError(companyContactNumber, true, "Enter the company contact number.");
+    // Batch 28: opsyonal ang contact number ng company at ang posisyon, contact number at email ng supervisor
+    const companyContactProblem = companyContactError(companyContactNumber);
     if (companyContactProblem) e.companyContactNumber = companyContactProblem;
     if (!contactFullname.trim()) e.contactName = "Enter the immediate supervisor's name.";
-    if (!contactPosition.trim()) e.contactPosition = "Enter the immediate supervisor's position.";
-    const contactProblem = contactError(contactNumber, true, "Enter the immediate supervisor's contact number.");
+    const positionProblem = supervisorPositionError(contactPosition);
+    if (positionProblem) e.contactPosition = positionProblem;
+    const contactProblem = companyContactError(contactNumber);
     if (contactProblem) e.contactContactNumber = contactProblem;
-    if (!contactEmail.trim()) e.contactEmail = "Enter the immediate supervisor's email.";
-    else if (!EMAIL_RE.test(contactEmail.trim())) e.contactEmail = "Enter a valid email address.";
+    const emailProblem = supervisorEmailError(contactEmail);
+    if (emailProblem) e.contactEmail = emailProblem;
 
     const rows = hasDepartments ? departments : [naDept];
     if (hasDepartments && rows.length === 0) e.departments = "Add at least one department, or choose No.";
@@ -326,7 +329,7 @@ export default function CompanyRequestPublic() {
                   <Field label="City / Province" htmlFor="location" error={errors.location}>
                     <Input id="location" value={location} maxLength={255} onChange={(e) => setLocation(e.target.value)} />
                   </Field>
-                  <Field label="Company contact number" htmlFor="companyContact" required error={errors.companyContactNumber}
+                  <Field label="Company contact number" htmlFor="companyContact" error={errors.companyContactNumber}
                     hint={CONTACT_HINT}>
                     <Input id="companyContact" value={companyContactNumber} maxLength={CONTACT_MAX} autoComplete="tel"
                       aria-invalid={Boolean(errors.companyContactNumber)}
@@ -339,23 +342,24 @@ export default function CompanyRequestPublic() {
                 </Field>
               </Section>
 
-              <Section title="Immediate supervisor" hint="The person our coordinator will talk to. All fields are required.">
+              <Section title="Immediate supervisor"
+                hint="The person our coordinator will talk to. Only the name is required; a contact number or email helps the coordinator reach them.">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field label="Full name" htmlFor="contactName" required error={errors.contactName}>
                     <Input id="contactName" value={contactFullname} maxLength={255} aria-invalid={Boolean(errors.contactName)}
                       onChange={(e) => { setContactFullname(e.target.value); clear("contactName"); }} />
                   </Field>
-                  <Field label="Position" htmlFor="contactPosition" required error={errors.contactPosition}>
+                  <Field label="Position" htmlFor="contactPosition" error={errors.contactPosition}>
                     <Input id="contactPosition" value={contactPosition} maxLength={255} aria-invalid={Boolean(errors.contactPosition)}
                       onChange={(e) => { setContactPosition(e.target.value); clear("contactPosition"); }} />
                   </Field>
-                  <Field label="Contact number" htmlFor="contactNumber" required error={errors.contactContactNumber}
+                  <Field label="Contact number" htmlFor="contactNumber" error={errors.contactContactNumber}
                     hint={CONTACT_HINT}>
                     <Input id="contactNumber" value={contactNumber} maxLength={CONTACT_MAX}
                       aria-invalid={Boolean(errors.contactContactNumber)}
                       onChange={(e) => { setContactNumber(e.target.value); clear("contactContactNumber"); }} />
                   </Field>
-                  <Field label="Email" htmlFor="contactEmail" required error={errors.contactEmail}>
+                  <Field label="Email" htmlFor="contactEmail" error={errors.contactEmail}>
                     <Input id="contactEmail" type="email" inputMode="email" value={contactEmail} maxLength={255}
                       aria-invalid={Boolean(errors.contactEmail)}
                       onChange={(e) => { setContactEmail(e.target.value); clear("contactEmail"); }} />

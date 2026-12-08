@@ -14,7 +14,7 @@ interface SupervisorFieldsProps {
   value: SupervisorValue;
   errors: SupervisorErrors;
   onChange: (key: keyof SupervisorValue, value: string) => void;
-  /** Kailangan lahat (immediate supervisor ng company): may asterisk */
+  /** Immediate supervisor ng company: kailangan ang pangalan (may asterisk); Batch 28: opsyonal ang iba */
   required?: boolean;
   /** Walang guhit at padding sa itaas (kapag nasa sariling section na) */
   bare?: boolean;
@@ -67,7 +67,7 @@ export function SupervisorFields({
           />
         </Field>
 
-        <Field label="Position" htmlFor={`${idPrefix}-pos`} required={required} error={errors.position}>
+        <Field label="Position" htmlFor={`${idPrefix}-pos`} error={errors.position}>
           <Input
             id={`${idPrefix}-pos`}
             maxLength={255}
@@ -80,7 +80,6 @@ export function SupervisorFields({
         <Field
           label="Contact number"
           htmlFor={`${idPrefix}-contact`}
-          required={required}
           error={errors.contact}
           hint={CONTACT_HINT}
         >
@@ -93,7 +92,7 @@ export function SupervisorFields({
           />
         </Field>
 
-        <Field label="Email" htmlFor={`${idPrefix}-email`} required={required} error={errors.email}>
+        <Field label="Email" htmlFor={`${idPrefix}-email`} error={errors.email}>
           <Input
             id={`${idPrefix}-email`}
             type="email"

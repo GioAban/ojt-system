@@ -269,8 +269,8 @@ public class CompanyListingService {
         String position = fromDept ? d.supervisorPosition() : from == null ? null : c.supervisorPosition();
         String contact = fromDept ? d.supervisorContactNumber() : from == null ? null : c.supervisorContactNumber();
         String email = fromDept ? d.supervisorEmail() : from == null ? null : c.supervisorEmail();
-        boolean missing = blank(c.supervisorName()) || blank(c.supervisorPosition())
-                || blank(c.supervisorContactNumber()) || blank(c.supervisorEmail());
+        // Batch 28: ang pangalan lang ang kailangan; ang posisyon, contact number at email ay opsyonal
+        boolean missing = blank(c.supervisorName());
 
         return new Row(
                 d == null ? "c-" + c.id() : "d-" + d.id(), c.id(), d == null ? null : d.id(),
@@ -397,26 +397,27 @@ public class CompanyListingService {
         return companyInfoService.checkCompany(c, field, value);
     }
 
-    /** Immediate supervisor ng company: pangalan/posisyon sa CompanyInfoService; contact/email ay kailangan dito */
+    /** Immediate supervisor ng company: pangalan/posisyon sa CompanyInfoService; contact/email dito (Batch 28: opsyonal) */
     public PreparedChange checkCompanySupervisor(Company c, String field, String raw) {
         if (field.equals("supervisorName") || field.equals("supervisorPosition")) {
             return companyInfoService.checkCompanySupervisor(c, field, raw, null);
         }
         long affected = companyInfoService.countStudents(departmentRepository.findAllByCompanyIds(List.of(c.getId())));
         if (field.equals("supervisorContactNumber")) {
+            // Batch 28: opsyonal; ang blangko ay NULL
             String v = SupervisorResolver.cleanContact(raw);
-            if (v.isEmpty()) throw ActionException.bad("Enter the immediate supervisor's contact number.");
-            if (v.length() > SupervisorResolver.CONTACT_MAX) throw ActionException.bad(SupervisorResolver.CONTACT_TOO_LONG);
+            String problem = SupervisorResolver.companyContactProblem(v);
+            if (problem != null) throw ActionException.bad(problem);
             return change("Immediate supervisor contact number", c.getImsupContactNumber(), v, affected,
-                    () -> { c.setImsupContactNumber(v); companyRepository.save(c); });
+                    () -> { c.setImsupContactNumber(v.isEmpty() ? null : v); companyRepository.save(c); });
         }
         if (field.equals("supervisorEmail")) {
-            String v = SupervisorResolver.clean(raw);
-            if (v.isEmpty()) throw ActionException.bad("Enter the immediate supervisor's email.");
+            // Batch 28: opsyonal; ang blangko ay NULL, ang may laman ay sinusuri
+            String v = SupervisorResolver.clean(raw).toLowerCase();
             String error = SupervisorResolver.validate(null, null, null, v, "immediate supervisor");
             if (error != null) throw ActionException.bad("Enter a valid email address.");
             return change("Immediate supervisor email", c.getImsupEmail(), v, affected,
-                    () -> { c.setImsupEmail(v); companyRepository.save(c); });
+                    () -> { c.setImsupEmail(v.isEmpty() ? null : v); companyRepository.save(c); });
         }
         throw ActionException.bad("That field can't be edited here.");
     }
