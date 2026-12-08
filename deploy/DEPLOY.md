@@ -116,6 +116,10 @@ crontab -e
 - **Subukan ang restore** kahit isang beses sa ibang environment bago mo ito pagkatiwalaan.
 - Ang auto-snapshot ng Lightsail ay ikalawang layer, hindi kapalit ng dump.
 
+**Mga file ng coordinator (volume na `uploads`).** Ang mga attachment ng requirement, file ng weekly report period / DTR month, announcement, MOA at logo ng college ay nasa named volume na `deploy_uploads` (`/home/app/uploads` sa backend container, may-ari ang user `app` na uid/gid 999). Nananatili ang mga ito kahit i-recreate ang container sa bawat deploy. Ang mga file na ina-upload ng student ay nasa S3, hindi rito.
+- Hindi ito kasama sa `backup.sh` (database lang iyon). Ang Lightsail snapshot ang sumasaklaw dito, kaya mag-snapshot bago ang malaking deploy.
+- **HUWAG gamitin ang `docker compose down -v`**: binubura nito ang lahat ng volume, pati ang database (`deploy_dbdata`) at ang mga file na ito. Ang `docker compose down` (walang `-v`) ay ligtas.
+
 ## 9. Pag-update ng app
 
 ```bash

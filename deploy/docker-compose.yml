@@ -67,6 +67,13 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_SIGNIN_ENABLED: ${GOOGLE_SIGNIN_ENABLED:-true}
       SPRING_JPA_SHOW_SQL: "false"
+      # Batch 32: dito sine-save ang mga file ng coordinator (attachments, period files, announcements, MOA, logo).
+      # Pareho sa dati (WORKDIR + uploads), isinulat lang para hindi mapunta sa labas ng volume
+      APP_UPLOAD_DIR: /home/app/uploads
+    volumes:
+      # Batch 32: nananatili ang mga file kahit i-recreate ang container sa bawat deploy.
+      # HUWAG gamitin ang "docker compose down -v": binubura nito ang lahat ng volume, pati ang database
+      - uploads:/home/app/uploads
 
   web:
     build:
@@ -88,3 +95,4 @@ volumes:
   dbdata:
   caddy_data:
   caddy_config:
+  uploads:
