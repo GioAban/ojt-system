@@ -10,6 +10,7 @@ import {
   Search,
 } from "lucide-react";
 import api from "@/lib/api";
+import { notify } from "@/lib/notify";
 import { getErrorMessage } from "@/lib/errors";
 import type { College } from "@/types/college";
 import { DashboardLayout } from "@/components/DashboardLayout";
@@ -153,7 +154,7 @@ export default function Colleges() {
 
   async function handleSaved(message: string) {
     await loadColleges();
-    setNotice({ type: "success", text: message });
+    notify.success(message);
   }
 
   async function handleConfirm() {
@@ -166,7 +167,7 @@ export default function Colleges() {
     try {
       await api.patch(`/colleges/${college.id}/${type}`);
       await loadColleges();
-      setNotice({ type: "success", text: copy.success });
+      notify.success(copy.success);
     } catch (err) {
       setNotice({
         type: "error",

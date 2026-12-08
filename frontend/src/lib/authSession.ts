@@ -9,6 +9,7 @@ export interface AuthData {
   email: string;
   fullname: string;
   role: string;
+  /** Batch 24: hindi na ginagamit (iisang uri ng coordinator); null mula sa server */
   coordinatorType?: string | null;
   mustChangePassword?: boolean;
 }
@@ -22,7 +23,8 @@ export function startSession(data: AuthData, shared = false) {
   localStorage.setItem("email", data.email);
   localStorage.setItem("fullname", data.fullname);
   localStorage.setItem("role", data.role);
-  localStorage.setItem("coordinatorType", data.coordinatorType ?? "");
+  // Batch 24: wala nang coordinatorType; tinatanggal ang luma
+  localStorage.removeItem("coordinatorType");
   setSharedDevice(shared);
   if (shared) void deleteCachedForOwner(String(data.email ?? "").toLowerCase());
   setAuthExpired(false);

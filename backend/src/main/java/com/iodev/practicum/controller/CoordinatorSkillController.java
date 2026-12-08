@@ -1,7 +1,6 @@
 package com.iodev.practicum.controller;
 
 import com.iodev.practicum.model.Coordinator;
-import com.iodev.practicum.model.CoordinatorType;
 import com.iodev.practicum.model.Student;
 import com.iodev.practicum.repository.CoordinatorRepository;
 import com.iodev.practicum.repository.StudentRepository;
@@ -22,6 +21,10 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/coordinator/skills")
 public class CoordinatorSkillController {
+
+    /** Batch 24: walang "admin" na coordinator; pahintulot ito sa shared skills list */
+    static final String NO_SKILLS_PERMISSION =
+            "Only coordinators allowed to edit the skills list can rename, merge or delete skills.";
 
     public record SkillsBody(List<String> skills) {}
     public record CatalogResponse(boolean canManage, List<SkillService.SkillUsage> skills) {}
@@ -72,7 +75,7 @@ public class CoordinatorSkillController {
     public ResponseEntity<?> catalog(Authentication auth) {
         Coordinator c = current(auth);
         if (c == null) return noProfile();
-        return ResponseEntity.ok(new CatalogResponse(isAdmin(c), skillService.catalog()));
+        return ResponseEntity.ok(new CatalogResponse(c.canEditSkills(), skillService.catalog()));
     }
 
     @PatchMapping("/{id}")
@@ -99,17 +102,13 @@ public class CoordinatorSkillController {
     private ResponseEntity<?> adminOnly(Authentication auth, Runnable action) {
         Coordinator c = current(auth);
         if (c == null) return noProfile();
-        if (!isAdmin(c)) return ResponseEntity.status(403).body("Only admin coordinators can change the skills list.");
+        if (!c.canEditSkills()) return ResponseEntity.status(403).body(NO_SKILLS_PERMISSION);
         try {
             action.run();
             return ResponseEntity.ok().build();
         } catch (ActionException e) {
             return e.toResponse();
         }
-    }
-
-    private static boolean isAdmin(Coordinator c) {
-        return c.getType() == CoordinatorType.ADMIN;
     }
 
     private Coordinator current(Authentication auth) {

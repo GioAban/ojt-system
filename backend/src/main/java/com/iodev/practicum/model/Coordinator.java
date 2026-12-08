@@ -105,6 +105,9 @@ public class Coordinator {
     public void setProgram(Program program) { this.program = program; }
 
     public CoordinatorType getType() { return type; }
+
+    /** Batch 24: ang lumang ADMIN ay ang pahintulot na baguhin ang shared skills list lang (walang ibang epekto) */
+    public boolean canEditSkills() { return type == CoordinatorType.ADMIN; }
     public void setType(CoordinatorType type) { this.type = type; }
 
     public String getEmployeeNumber() { return employeeNumber; }

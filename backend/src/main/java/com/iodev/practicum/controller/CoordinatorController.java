@@ -102,7 +102,8 @@ public class CoordinatorController {
         Coordinator coordinator = new Coordinator();
         coordinator.setUser(user);
         coordinator.setProgram(program);
-        coordinator.setType(parseType(request.getType()));
+        // Batch 24: iisang uri ng coordinator; ang lumang ADMIN = pahintulot sa shared skills list lang
+        coordinator.setType(skillsPermission(request, CoordinatorType.STAFF));
         coordinator.setEmployeeNumber(employeeNumber);
         coordinator.setProfessionalTitles(emptyToNull(clean(request.getProfessionalTitles())));
 
@@ -150,7 +151,7 @@ public class CoordinatorController {
         userRepository.save(user);
 
         coordinator.setProgram(program);
-        coordinator.setType(parseType(request.getType()));
+        coordinator.setType(skillsPermission(request, coordinator.getType()));
         coordinator.setEmployeeNumber(employeeNumber);
         coordinator.setProfessionalTitles(emptyToNull(clean(request.getProfessionalTitles())));
 
@@ -221,7 +222,7 @@ public class CoordinatorController {
         return new CoordinatorResponse(
                 c.getId(), u.getId(), u.getFullname(), u.getEmail(),
                 p.getId(), p.getName(), p.getAbbreviation(), p.getIsArchived(),
-                p.getCollege().getAbbreviation(), c.getType().name(),
+                p.getCollege().getAbbreviation(), c.canEditSkills(),
                 c.getEmployeeNumber(), c.getProfessionalTitles(),
                 u.getIsArchived(), studentsCount, c.getCreatedAt());
     }
@@ -232,6 +233,18 @@ public class CoordinatorController {
 
     private String emptyToNull(String value) {
         return value.isEmpty() ? null : value;
+    }
+
+    /**
+     * Batch 24: ang naka-imbak na type ay ang pahintulot na "Can rename, merge and delete skills" lang.
+     * canEditSkills (bago) o type (lumang client); kapag wala, mananatili ang dati (o STAFF sa bago).
+     */
+    private CoordinatorType skillsPermission(CoordinatorRequest request, CoordinatorType current) {
+        if (request.getCanEditSkills() != null) {
+            return request.getCanEditSkills() ? CoordinatorType.ADMIN : CoordinatorType.STAFF;
+        }
+        CoordinatorType legacy = parseType(request.getType());
+        return legacy != null ? legacy : (current != null ? current : CoordinatorType.STAFF);
     }
 
     private CoordinatorType parseType(String value) {
@@ -269,7 +282,7 @@ public class CoordinatorController {
         if (employeeNumber.length() > 50) return "Employee number is too long (max 50 characters).";
         if (titles.length() > 255) return "Professional titles are too long (max 255 characters).";
         if (request.getProgramId() == null) return "Please select a program.";
-        if (parseType(request.getType()) == null) return "Coordinator type must be ADMIN or STAFF.";
+        // Batch 24: walang "type" na pinipili; ang lumang client na nagpapadala ng mali ay hindi pinapansin
 
         if (creating) {
             return passwordError(request.getPassword());

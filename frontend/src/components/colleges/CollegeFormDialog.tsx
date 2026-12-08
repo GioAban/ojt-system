@@ -8,6 +8,7 @@ import { CollegeLogo, collegeLogoSrc } from "@/components/colleges/CollegeLogo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { FormField } from "@/components/forms/FormField";
 import {
   Dialog,
   DialogBody,
@@ -38,6 +39,8 @@ export function CollegeFormDialog({
   const [abbreviation, setAbbreviation] = useState(college?.abbreviation ?? "");
   const [dean, setDean] = useState(college?.dean ?? "");
   const [error, setError] = useState("");
+  // Batch 24: error sa ilalim ng bawat field (FormField), gaya ng ibang form
+  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [saving, setSaving] = useState(false);
 
   // Logo: bagong file na napili, o hiling na tanggalin ang kasalukuyan
@@ -78,10 +81,13 @@ export function CollegeFormDialog({
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
 
-    if (!name.trim() || !abbreviation.trim() || !dean.trim()) {
-      setError("Please fill in all fields.");
-      return;
-    }
+    const found = {
+      name: name.trim() ? undefined : "Enter the college name.",
+      abbreviation: abbreviation.trim() ? undefined : "Enter the abbreviation.",
+      dean: dean.trim() ? undefined : "Enter the dean.",
+    };
+    setErrors(found);
+    if (found.name || found.abbreviation || found.dean) return;
 
     setSaving(true);
     setError("");
@@ -138,35 +144,35 @@ export function CollegeFormDialog({
           </DialogHeader>
 
           <DialogBody className="flex flex-col gap-4">
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="college-name" required>College name</Label>
+            <FormField id="college-name" label="College name" required error={errors.name}>
               <Input
                 id="college-name"
+                aria-invalid={errors.name ? true : undefined}
                 maxLength={255}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
-            </div>
+            </FormField>
 
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="college-abbreviation" required>Abbreviation</Label>
+            <FormField id="college-abbreviation" label="Abbreviation" required error={errors.abbreviation}>
               <Input
                 id="college-abbreviation"
+                aria-invalid={errors.abbreviation ? true : undefined}
                 maxLength={20}
                 value={abbreviation}
                 onChange={(e) => setAbbreviation(e.target.value.toUpperCase())}
               />
-            </div>
+            </FormField>
 
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="college-dean" required>Dean</Label>
+            <FormField id="college-dean" label="Dean" required error={errors.dean}>
               <Input
                 id="college-dean"
+                aria-invalid={errors.dean ? true : undefined}
                 maxLength={45}
                 value={dean}
                 onChange={(e) => setDean(e.target.value)}
               />
-            </div>
+            </FormField>
 
             <div className="flex flex-col gap-2">
               <Label>

@@ -3,6 +3,7 @@ package com.iodev.practicum.controller;
 import com.iodev.practicum.dto.SemesterRequest;
 import com.iodev.practicum.model.Semester;
 import com.iodev.practicum.repository.SemesterRepository;
+import com.iodev.practicum.util.SemesterNames;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
@@ -10,15 +11,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 @RestController
 @RequestMapping("/api/semesters")
 public class SemesterController {
-
-   private static final Pattern NAME_PATTERN =
-        Pattern.compile("^(1st Semester|2nd Semester|Midyear) (\\d{4})-(\\d{4})$");
 
     @Autowired
     private SemesterRepository semesterRepository;
@@ -34,11 +30,12 @@ public class SemesterController {
     @PostMapping
     @Transactional
     public ResponseEntity<?> create(@RequestBody SemesterRequest request) {
-        String name = normalize(request);
-        String error = nameError(name);
-        if (error != null) {
-            return ResponseEntity.badRequest().body(error);
+        // Batch 24: ang tatlong term o "Other" (sariling pangalan + school year)
+        SemesterNames.Result checked = SemesterNames.check(request == null ? null : request.getSemester());
+        if (!checked.ok()) {
+            return ResponseEntity.badRequest().body(checked.error());
         }
+        String name = checked.name();
         if (semesterRepository.existsBySemesterIgnoreCase(name)) {
             return ResponseEntity.status(409).body("That semester already exists.");
         }
@@ -61,11 +58,11 @@ public class SemesterController {
             return ResponseEntity.notFound().build();
         }
 
-        String name = normalize(request);
-        String error = nameError(name);
-        if (error != null) {
-            return ResponseEntity.badRequest().body(error);
+        SemesterNames.Result checked = SemesterNames.check(request == null ? null : request.getSemester());
+        if (!checked.ok()) {
+            return ResponseEntity.badRequest().body(checked.error());
         }
+        String name = checked.name();
         if (semesterRepository.existsBySemesterIgnoreCaseAndIdNot(name, id)) {
             return ResponseEntity.status(409).body("That semester already exists.");
         }
@@ -120,25 +117,5 @@ public class SemesterController {
 
         semester.setIsArchived(false);
         return ResponseEntity.ok(semesterRepository.save(semester));
-    }
-
-    private String normalize(SemesterRequest request) {
-        if (request == null || request.getSemester() == null) {
-            return "";
-        }
-        return request.getSemester().trim().replaceAll("\\s+", " ");
-    }
-
-    private String nameError(String name) {
-        Matcher matcher = NAME_PATTERN.matcher(name);
-        if (!matcher.matches()) {
-            return "Semester must look like \"1st Semester 2025-2026\", \"2nd Semester 2025-2026\" or \"Midyear 2025-2026\".";
-        }
-        int start = Integer.parseInt(matcher.group(2));
-        int end = Integer.parseInt(matcher.group(3));
-        if (end != start + 1) {
-            return "The end year must be one year after the start year.";
-        }
-        return null;
     }
 }

@@ -123,7 +123,7 @@ export function SkillsManagerDialog({ open, onOpenChange }: { open: boolean; onO
           <DialogBody className="flex flex-col gap-3">
             {!canManage && skills !== null && (
               <Alert>
-                <AlertDescription>Only admin coordinators can rename, merge or delete skills.</AlertDescription>
+                <AlertDescription>Only coordinators allowed to edit the skills list can rename, merge or delete skills. Ask the director.</AlertDescription>
               </Alert>
             )}
             <div className="relative">

@@ -3,7 +3,6 @@ package com.iodev.practicum.controller;
 import com.iodev.practicum.dto.TrackingResponse;
 import com.iodev.practicum.dto.TrackingStatusRequest;
 import com.iodev.practicum.model.Coordinator;
-import com.iodev.practicum.model.CoordinatorType;
 import com.iodev.practicum.model.Department;
 import com.iodev.practicum.model.DocumentRequirement;
 import com.iodev.practicum.model.DocumentRequirementAttachment;

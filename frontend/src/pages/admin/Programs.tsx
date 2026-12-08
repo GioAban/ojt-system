@@ -10,6 +10,7 @@ import {
   Search,
 } from "lucide-react";
 import api from "@/lib/api";
+import { notify } from "@/lib/notify";
 import { getErrorMessage } from "@/lib/errors";
 import type { College } from "@/types/college";
 import type { Program } from "@/types/program";
@@ -165,7 +166,7 @@ export default function Programs() {
 
   async function handleSaved(message: string) {
     await loadAll();
-    setNotice({ type: "success", text: message });
+    notify.success(message);
   }
 
   async function handleConfirm() {
@@ -178,7 +179,7 @@ export default function Programs() {
     try {
       await api.patch(`/programs/${program.id}/${type}`);
       await loadAll();
-      setNotice({ type: "success", text: copy.success });
+      notify.success(copy.success);
     } catch (err) {
       setNotice({
         type: "error",

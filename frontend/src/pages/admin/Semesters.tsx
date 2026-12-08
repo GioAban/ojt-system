@@ -11,6 +11,7 @@ import {
   Star,
 } from "lucide-react";
 import api from "@/lib/api";
+import { notify } from "@/lib/notify";
 import { getErrorMessage } from "@/lib/errors";
 import type { Semester } from "@/types/semester";
 import { DashboardLayout } from "@/components/DashboardLayout";
@@ -169,7 +170,7 @@ export default function Semesters() {
 
   async function handleSaved(message: string) {
     await loadSemesters();
-    setNotice({ type: "success", text: message });
+    notify.success(message);
   }
 
   async function handleConfirm() {
@@ -182,7 +183,7 @@ export default function Semesters() {
     try {
       await api.patch(`/semesters/${semester.id}/${type}`);
       await loadSemesters();
-      setNotice({ type: "success", text: copy.success });
+      notify.success(copy.success);
     } catch (err) {
       setNotice({
         type: "error",

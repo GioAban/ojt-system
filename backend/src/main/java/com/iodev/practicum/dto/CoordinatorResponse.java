@@ -12,7 +12,8 @@ public class CoordinatorResponse {
     private final String programAbbreviation;
     private final Boolean programArchived;
     private final String collegeAbbreviation;
-    private final String type;
+    /** Batch 24: kapalit ng type (ADMIN/STAFF); ang pahintulot sa shared skills list lang */
+    private final boolean canEditSkills;
     private final String employeeNumber;
     private final String professionalTitles;
     private final Boolean isArchived;
@@ -21,7 +22,7 @@ public class CoordinatorResponse {
 
     public CoordinatorResponse(Long id, Long userId, String fullname, String email,
                                Long programId, String programName, String programAbbreviation,
-                               Boolean programArchived, String collegeAbbreviation, String type,
+                               Boolean programArchived, String collegeAbbreviation, boolean canEditSkills,
                                String employeeNumber, String professionalTitles,
                                Boolean isArchived, long studentsCount, Timestamp createdAt) {
         this.id = id;
@@ -33,7 +34,7 @@ public class CoordinatorResponse {
         this.programAbbreviation = programAbbreviation;
         this.programArchived = programArchived;
         this.collegeAbbreviation = collegeAbbreviation;
-        this.type = type;
+        this.canEditSkills = canEditSkills;
         this.employeeNumber = employeeNumber;
         this.professionalTitles = professionalTitles;
         this.isArchived = isArchived;
@@ -50,7 +51,7 @@ public class CoordinatorResponse {
     public String getProgramAbbreviation() { return programAbbreviation; }
     public Boolean getProgramArchived() { return programArchived; }
     public String getCollegeAbbreviation() { return collegeAbbreviation; }
-    public String getType() { return type; }
+    public boolean isCanEditSkills() { return canEditSkills; }
     public String getEmployeeNumber() { return employeeNumber; }
     public String getProfessionalTitles() { return professionalTitles; }
     public Boolean getIsArchived() { return isArchived; }

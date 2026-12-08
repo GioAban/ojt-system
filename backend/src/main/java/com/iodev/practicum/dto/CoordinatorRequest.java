@@ -5,7 +5,10 @@ public class CoordinatorRequest {
     private String email;
     private String password;
     private Long programId;
+    /** Lumang client lang (ADMIN/STAFF); ang bago ay canEditSkills */
     private String type;
+    /** Batch 24: "Can rename, merge and delete skills in the shared skills list" */
+    private Boolean canEditSkills;
     private String employeeNumber;
     private String professionalTitles;
 
@@ -20,6 +23,9 @@ public class CoordinatorRequest {
 
     public Long getProgramId() { return programId; }
     public void setProgramId(Long programId) { this.programId = programId; }
+
+    public Boolean getCanEditSkills() { return canEditSkills; }
+    public void setCanEditSkills(Boolean canEditSkills) { this.canEditSkills = canEditSkills; }
 
     public String getType() { return type; }
     public void setType(String type) { this.type = type; }

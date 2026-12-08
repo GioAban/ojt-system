@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from "react";
 import api from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
-import type { Coordinator, CoordinatorType } from "@/types/coordinator";
+import type { Coordinator } from "@/types/coordinator";
 import type { Program } from "@/types/program";
+import { FormField } from "@/components/forms/FormField";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import {
   NativeSelect,
   NativeSelectOption,
@@ -28,6 +29,9 @@ interface CoordinatorFormDialogProps {
   onSaved: (message: string) => void;
 }
 
+type Field = "fullname" | "email" | "employeeNumber" | "programId" | "password";
+
+/** Batch 24: iisang uri ng coordinator (walang Staff / Admin); FormField gaya ng ibang form */
 export function CoordinatorFormDialog({
   open,
   onOpenChange,
@@ -44,11 +48,10 @@ export function CoordinatorFormDialog({
   const [programId, setProgramId] = useState(
     coordinator ? String(coordinator.programId) : "",
   );
-  const [type, setType] = useState<CoordinatorType>(
-    coordinator?.type ?? "STAFF",
-  );
+  const [canEditSkills, setCanEditSkills] = useState(coordinator?.canEditSkills ?? false);
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [saving, setSaving] = useState(false);
 
   const programOptions = programs.filter(
@@ -58,18 +61,14 @@ export function CoordinatorFormDialog({
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
 
-    if (!fullname.trim() || !email.trim() || !employeeNumber.trim()) {
-      setError("Please fill in name, email, and employee number.");
-      return;
-    }
-    if (!programId) {
-      setError("Please select a program.");
-      return;
-    }
-    if (!coordinator && password.length < 8) {
-      setError("Password must be at least 8 characters.");
-      return;
-    }
+    const found: Partial<Record<Field, string>> = {};
+    if (!fullname.trim()) found.fullname = "Enter the full name.";
+    if (!email.trim()) found.email = "Enter the email.";
+    if (!employeeNumber.trim()) found.employeeNumber = "Enter the employee number.";
+    if (!programId) found.programId = "Select a program.";
+    if (!coordinator && password.length < 8) found.password = "Use at least 8 characters.";
+    setErrors(found);
+    if (Object.keys(found).length > 0) return;
 
     setSaving(true);
     setError("");
@@ -80,7 +79,7 @@ export function CoordinatorFormDialog({
       employeeNumber: employeeNumber.trim(),
       professionalTitles: titles.trim(),
       programId: Number(programId),
-      type,
+      canEditSkills,
       ...(coordinator ? {} : { password }),
     };
 
@@ -119,96 +118,64 @@ export function CoordinatorFormDialog({
           </DialogHeader>
 
           <DialogBody className="flex flex-col gap-4">
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="coord-fullname" required>Full name</Label>
-              <Input
-                id="coord-fullname"
-                maxLength={100}
-                value={fullname}
-                onChange={(e) => setFullname(e.target.value)}
-              />
-            </div>
+            <FormField id="coord-fullname" label="Full name" required error={errors.fullname}>
+              <Input id="coord-fullname" maxLength={100} value={fullname}
+                aria-invalid={errors.fullname ? true : undefined}
+                onChange={(e) => setFullname(e.target.value)} />
+            </FormField>
 
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="coord-email" required>Email</Label>
-              <Input
-                id="coord-email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
+            <FormField id="coord-email" label="Email" required error={errors.email}>
+              <Input id="coord-email" type="email" value={email}
+                aria-invalid={errors.email ? true : undefined}
+                onChange={(e) => setEmail(e.target.value)} />
+            </FormField>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="coord-employee" required>Employee number</Label>
-                <Input
-                  id="coord-employee"
-                  maxLength={50}
-                  value={employeeNumber}
-                  onChange={(e) => setEmployeeNumber(e.target.value)}
-                />
-              </div>
+              <FormField id="coord-employee" label="Employee number" required error={errors.employeeNumber}>
+                <Input id="coord-employee" maxLength={50} value={employeeNumber}
+                  aria-invalid={errors.employeeNumber ? true : undefined}
+                  onChange={(e) => setEmployeeNumber(e.target.value)} />
+              </FormField>
 
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="coord-titles">Professional titles</Label>
-                <Input
-                  id="coord-titles"
-                  maxLength={255}
-                  placeholder="e.g. LPT, MIT"
-                  value={titles}
-                  onChange={(e) => setTitles(e.target.value)}
-                />
-              </div>
+              <FormField id="coord-titles" label="Professional titles">
+                <Input id="coord-titles" maxLength={255} placeholder="e.g. LPT, MIT" value={titles}
+                  onChange={(e) => setTitles(e.target.value)} />
+              </FormField>
             </div>
 
-            <div className="flex flex-col gap-2 [&>div]:w-full">
-              <Label htmlFor="coord-program" required>Program</Label>
-              <NativeSelect
-                id="coord-program"
-                className="w-full"
-                value={programId}
-                onChange={(e) => setProgramId(e.target.value)}
-              >
-                <NativeSelectOption value="">Select a program</NativeSelectOption>
-                {programOptions.map((p) => (
-                  <NativeSelectOption key={p.id} value={String(p.id)}>
-                    {p.collegeAbbreviation} · {p.abbreviation} — {p.name}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <Label required>Coordinator type</Label>
-              <div className="grid grid-cols-2 gap-2">
-                {(["STAFF", "ADMIN"] as CoordinatorType[]).map((value) => (
-                  <Button
-                    key={value}
-                    type="button"
-                    variant={type === value ? "default" : "outline"}
-                    onClick={() => setType(value)}
-                  >
-                    {value === "ADMIN" ? "Admin" : "Staff"}
-                  </Button>
-                ))}
+            <FormField id="coord-program" label="Program" required error={errors.programId}>
+              <div className="[&>div]:w-full">
+                <NativeSelect id="coord-program" className="w-full" value={programId}
+                  aria-invalid={errors.programId ? true : undefined}
+                  onChange={(e) => setProgramId(e.target.value)}>
+                  <NativeSelectOption value="">Select a program</NativeSelectOption>
+                  {programOptions.map((p) => (
+                    <NativeSelectOption key={p.id} value={String(p.id)}>
+                      {p.collegeAbbreviation} · {p.abbreviation} — {p.name}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
               </div>
+            </FormField>
+
+            <div className="flex items-start justify-between gap-3 rounded-lg border px-3 py-2">
+              <label htmlFor="coord-skills" className="text-sm">
+                <span className="font-medium">Can rename, merge and delete skills</span>
+                <span className="block text-xs text-muted-foreground">
+                  In the shared skills list used by every coordinator. Everyone can still add skills.
+                </span>
+              </label>
+              <Switch id="coord-skills" className="mt-0.5 shrink-0" checked={canEditSkills}
+                onCheckedChange={setCanEditSkills} />
             </div>
 
             {!coordinator && (
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="coord-password" required>Initial password</Label>
-                <Input
-                  id="coord-password"
-                  type="password"
-                  autoComplete="new-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-                <p className="text-xs text-muted-foreground">
-                  At least 8 characters.
-                </p>
-              </div>
+              <FormField id="coord-password" label="Initial password" required error={errors.password}
+                hint="At least 8 characters.">
+                <Input id="coord-password" type="password" autoComplete="new-password" value={password}
+                  aria-invalid={errors.password ? true : undefined}
+                  onChange={(e) => setPassword(e.target.value)} />
+              </FormField>
             )}
 
             {error && <p className="text-sm text-destructive">{error}</p>}

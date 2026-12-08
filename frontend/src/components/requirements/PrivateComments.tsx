@@ -9,14 +9,16 @@ import { getErrorMessage } from "@/lib/errors";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import type { CommentItem } from "@/types/requirements";
+import { senderLabel } from "@/lib/accountLabels";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 
+// Batch 24: ang lumang COORDINATOR_STAFF ay "Coordinator" na rin (iisang uri ng coordinator)
 const ROLE_LABELS: Record<CommentItem["senderType"], string> = {
-  COORDINATOR: "Coordinator",
-  COORDINATOR_STAFF: "Staff",
-  STUDENT: "Student",
+  COORDINATOR: senderLabel("COORDINATOR"),
+  COORDINATOR_STAFF: senderLabel("COORDINATOR_STAFF"),
+  STUDENT: senderLabel("STUDENT"),
 };
 
 const commentDrafts = createDraftStore<string>(FEATURE_DBS.comment);

@@ -1,5 +1,3 @@
-export type CoordinatorType = "ADMIN" | "STAFF";
-
 export interface Coordinator {
   id: number;
   userId: number;
@@ -10,7 +8,8 @@ export interface Coordinator {
   programAbbreviation: string;
   programArchived: boolean;
   collegeAbbreviation: string;
-  type: CoordinatorType;
+  /** Batch 24: iisang uri ng coordinator; ito lang ang natira sa dating "type" */
+  canEditSkills: boolean;
   employeeNumber: string;
   professionalTitles: string | null;
   isArchived: boolean;

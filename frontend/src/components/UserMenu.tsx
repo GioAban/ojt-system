@@ -10,6 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { roleLabel } from "@/lib/accountLabels";
 
 interface UserMenuProps {
   variant?: "sidebar" | "topnav";
@@ -19,7 +20,8 @@ export function UserMenu({ variant = "sidebar" }: UserMenuProps) {
   const navigate = useNavigate();
   const fullname = localStorage.getItem("fullname") || "User";
   const email = localStorage.getItem("email") || "";
-  const role = localStorage.getItem("role") || "";
+  // Batch 24: "Director" / "Coordinator" / "Student", hindi ang internal na code
+  const role = roleLabel(localStorage.getItem("role"));
 
   const initials = fullname
     .split(" ")

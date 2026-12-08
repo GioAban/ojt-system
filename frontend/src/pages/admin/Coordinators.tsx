@@ -11,6 +11,7 @@ import {
   Search,
 } from "lucide-react";
 import api from "@/lib/api";
+import { notify } from "@/lib/notify";
 import { getErrorMessage } from "@/lib/errors";
 import type { Coordinator } from "@/types/coordinator";
 import type { Program } from "@/types/program";
@@ -174,7 +175,7 @@ export default function Coordinators() {
 
   async function handleSaved(message: string) {
     await loadAll();
-    setNotice({ type: "success", text: message });
+    notify.success(message);
   }
 
   async function handleConfirm() {
@@ -187,7 +188,7 @@ export default function Coordinators() {
     try {
       await api.patch(`/coordinators/${coordinator.id}/${type}`);
       await loadAll();
-      setNotice({ type: "success", text: copy.success });
+      notify.success(copy.success);
     } catch (err) {
       setNotice({
         type: "error",
@@ -297,7 +298,6 @@ export default function Coordinators() {
               <TableHead>Coordinator</TableHead>
               <TableHead>Employee no.</TableHead>
               <TableHead>Program</TableHead>
-              <TableHead>Type</TableHead>
               <TableHead>Students</TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="w-12 text-right">Actions</TableHead>
@@ -307,7 +307,7 @@ export default function Coordinators() {
             {loading &&
               Array.from({ length: 5 }).map((_, i) => (
                 <TableRow key={i}>
-                  <TableCell colSpan={7}>
+                  <TableCell colSpan={6}>
                     <Skeleton className="h-6 w-full" />
                   </TableCell>
                 </TableRow>
@@ -316,7 +316,7 @@ export default function Coordinators() {
             {!loading && pageRows.length === 0 && (
               <TableRow>
                 <TableCell
-                  colSpan={7}
+                  colSpan={6}
                   className="max-md:text-center! py-10 text-center text-muted-foreground"
                 >
                   No coordinators found.
@@ -348,13 +348,6 @@ export default function Coordinators() {
                       <Badge variant="outline">{c.programAbbreviation}</Badge>
                       <Badge variant="secondary">{c.collegeAbbreviation}</Badge>
                     </div>
-                  </TableCell>
-                  <TableCell data-label="Type">
-                    <Badge
-                      variant={c.type === "ADMIN" ? "default" : "secondary"}
-                    >
-                      {c.type === "ADMIN" ? "Admin" : "Staff"}
-                    </Badge>
                   </TableCell>
                   <TableCell data-label="Students">{c.studentsCount}</TableCell>
                   <TableCell data-label="Status">
@@ -454,7 +447,7 @@ export default function Coordinators() {
             if (!open) setResetTarget(null);
           }}
           coordinator={resetTarget}
-          onDone={(message) => setNotice({ type: "success", text: message })}
+          onDone={(message) => notify.success(message)}
         />
       )}
 

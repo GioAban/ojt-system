@@ -2,7 +2,6 @@ package com.iodev.practicum.controller;
 
 import com.iodev.practicum.dto.SubmissionDtos.*;
 import com.iodev.practicum.model.Coordinator;
-import com.iodev.practicum.model.CoordinatorType;
 import com.iodev.practicum.model.MessageFileType;
 import com.iodev.practicum.model.MessageSenderType;
 import com.iodev.practicum.model.MonthlyDtr;
@@ -385,12 +384,11 @@ public class PeriodSubmissionsController {
             }
         }
 
-        boolean admin = coordinator.getType() == CoordinatorType.ADMIN;
-
         PrivateDocumentMessage message = new PrivateDocumentMessage();
         message.setFileType(weekly ? MessageFileType.SIGNED_WEEKLY_REPORT : MessageFileType.SIGNED_DTR);
         message.setFileId(targetId);
-        message.setSenderType(admin ? MessageSenderType.COORDINATOR : MessageSenderType.COORDINATOR_STAFF);
+        // Batch 24: iisang uri ng coordinator; ang lumang COORDINATOR_STAFF ay ipinapakita ring "Coordinator"
+        message.setSenderType(MessageSenderType.COORDINATOR);
         message.setSenderId(coordinator.getId());
         message.setReceiverId(student.getId());
         message.setMessage(text);

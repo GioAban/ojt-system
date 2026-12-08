@@ -5,7 +5,7 @@ import type { College } from "@/types/college";
 import type { Program } from "@/types/program";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { FormField } from "@/components/forms/FormField";
 import {
   NativeSelect,
   NativeSelectOption,
@@ -45,6 +45,8 @@ export function ProgramFormDialog({
     program ? String(program.trainingDuration) : "300",
   );
   const [error, setError] = useState("");
+  // Batch 24: error sa ilalim ng bawat field (FormField), gaya ng ibang form
+  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [saving, setSaving] = useState(false);
   /** Batch 13: ilang student ang susunod sa bagong required hours (kumpirmasyon bago i-save) */
   const [impact, setImpact] = useState<{ students: number; custom: number; coordinators: number; hours: number } | null>(null);
@@ -59,23 +61,16 @@ export function ProgramFormDialog({
 
     const hoursNumber = Number(hours);
 
-    if (!collegeId) {
-      setError("Please select a college.");
-      return;
-    }
-    if (!name.trim() || !abbreviation.trim() || !programHead.trim()) {
-      setError("Please fill in all fields.");
-      return;
-    }
-    if (
-      !hours ||
-      Number.isNaN(hoursNumber) ||
-      hoursNumber <= 0 ||
-      hoursNumber > 5000
-    ) {
-      setError("Training hours must be between 1 and 5000.");
-      return;
-    }
+    const found = {
+      collegeId: collegeId ? undefined : "Select a college.",
+      name: name.trim() ? undefined : "Enter the program name.",
+      abbreviation: abbreviation.trim() ? undefined : "Enter the abbreviation.",
+      programHead: programHead.trim() ? undefined : "Enter the program head.",
+      hours: !hours || Number.isNaN(hoursNumber) || hoursNumber <= 0 || hoursNumber > 5000
+        ? "Use a number from 1 to 5000." : undefined,
+    };
+    setErrors(found);
+    if (Object.values(found).some(Boolean)) return;
 
     setSaving(true);
     setError("");
@@ -135,48 +130,50 @@ export function ProgramFormDialog({
           </DialogHeader>
 
           <DialogBody className="flex flex-col gap-4">
-            <div className="flex flex-col gap-2 [&>div]:w-full">
-              <Label htmlFor="program-college" required>College</Label>
-              <NativeSelect
-                id="program-college"
-                className="w-full"
-                value={collegeId}
-                onChange={(e) => setCollegeId(e.target.value)}
-              >
-                <NativeSelectOption value="">Select a college</NativeSelectOption>
-                {collegeOptions.map((c) => (
-                  <NativeSelectOption key={c.id} value={String(c.id)}>
-                    {c.abbreviation} — {c.name}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            </div>
+            <FormField id="program-college" label="College" required error={errors.collegeId}>
+              <div className="[&>div]:w-full">
+                <NativeSelect
+                  id="program-college"
+                  aria-invalid={errors.collegeId ? true : undefined}
+                  className="w-full"
+                  value={collegeId}
+                  onChange={(e) => setCollegeId(e.target.value)}
+                >
+                  <NativeSelectOption value="">Select a college</NativeSelectOption>
+                  {collegeOptions.map((c) => (
+                    <NativeSelectOption key={c.id} value={String(c.id)}>
+                      {c.abbreviation} — {c.name}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              </div>
+            </FormField>
 
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="program-name" required>Program name</Label>
+            <FormField id="program-name" label="Program name" required error={errors.name}>
               <Input
                 id="program-name"
+                aria-invalid={errors.name ? true : undefined}
                 maxLength={255}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
-            </div>
+            </FormField>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="program-abbreviation" required>Abbreviation</Label>
+              <FormField id="program-abbreviation" label="Abbreviation" required error={errors.abbreviation}>
                 <Input
                   id="program-abbreviation"
+                  aria-invalid={errors.abbreviation ? true : undefined}
                   maxLength={20}
                   value={abbreviation}
                   onChange={(e) => setAbbreviation(e.target.value.toUpperCase())}
                 />
-              </div>
+              </FormField>
 
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="program-hours" required>Training hours</Label>
+              <FormField id="program-hours" label="Training hours" required error={errors.hours}>
                 <Input
                   id="program-hours"
+                  aria-invalid={errors.hours ? true : undefined}
                   inputMode="decimal"
                   value={hours}
                   onChange={(e) =>
@@ -186,18 +183,18 @@ export function ProgramFormDialog({
                     }
                   }
                 />
-              </div>
+              </FormField>
             </div>
 
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="program-head" required>Program head</Label>
+            <FormField id="program-head" label="Program head" required error={errors.programHead}>
               <Input
                 id="program-head"
+                aria-invalid={errors.programHead ? true : undefined}
                 maxLength={45}
                 value={programHead}
                 onChange={(e) => setProgramHead(e.target.value)}
               />
-            </div>
+            </FormField>
 
             {impact && program && (
               <div role="alert" className="rounded-lg border border-[var(--chart-3)]/50 bg-[var(--chart-3)]/10 p-3 text-sm">

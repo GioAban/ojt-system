@@ -78,7 +78,7 @@ public class AuthController {
         builtInRequirements.ensureFor(coordinator);
 
         String token = jwtUtil.generateToken(user.getEmail());
-        return ResponseEntity.ok(new AuthResponse(token, user.getEmail(), user.getFullname(), user.getRoleAs().name(), coordinator.getType().name()));
+        return ResponseEntity.ok(new AuthResponse(token, user.getEmail(), user.getFullname(), user.getRoleAs().name(), null));
     }
 
     @PostMapping("/login")
@@ -96,11 +96,8 @@ public class AuthController {
             return ResponseEntity.status(403).body("This account has been deactivated.");
         }
 
-        String coordinatorType = coordinatorRepository.findByUserId(user.getId())
-                .map(c -> c.getType().name())
-                .orElse(null);
-
+        // Batch 24: wala nang coordinatorType sa sagot (iisang uri ng coordinator); null para sa lumang client
         String token = jwtUtil.generateToken(user.getEmail());
-        return ResponseEntity.ok(new AuthResponse(token, user.getEmail(), user.getFullname(), user.getRoleAs().name(), coordinatorType));
+        return ResponseEntity.ok(new AuthResponse(token, user.getEmail(), user.getFullname(), user.getRoleAs().name(), null));
     }
 }
