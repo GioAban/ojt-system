@@ -25,8 +25,8 @@ import java.util.concurrent.ConcurrentHashMap;
 @Component
 public class ArchivedSemesterGuard {
 
-    /** non-null = naka-on sa thread na ito; ang laman ay cache ng semesterId → read-only */
-    private static final ThreadLocal<Map<Long, Boolean>> ACTIVE = new ThreadLocal<>();
+    /** non-null = naka-on sa thread na ito; ang laman ay cache ng semesterId → dahilan ("" = puwedeng baguhin) */
+    private static final ThreadLocal<Map<Long, String>> ACTIVE = new ThreadLocal<>();
     private static volatile JdbcTemplate jdbc;
 
     /** Mga magulang na sinusundan (unang may laman ang ginagamit) */
@@ -78,7 +78,7 @@ public class ArchivedSemesterGuard {
 
     /** Pansamantalang patayin (hal. ang mga account action sa loob ng isang bulk na request) */
     public static <T> T suspended(java.util.function.Supplier<T> work) {
-        Map<Long, Boolean> saved = ACTIVE.get();
+        Map<Long, String> saved = ACTIVE.get();
         ACTIVE.remove();
         try {
             return work.get();
@@ -89,10 +89,12 @@ public class ArchivedSemesterGuard {
 
     /** Hinaharangan kapag naka-on at read-only ang semester */
     public static void checkSemester(Long semesterId) {
-        Map<Long, Boolean> cache = ACTIVE.get();
+        Map<Long, String> cache = ACTIVE.get();
         if (cache == null || semesterId == null || jdbc == null) return;
-        if (cache.computeIfAbsent(semesterId, ArchivedSemesterGuard::readOnly)) {
-            throw new SemesterArchivedException();
+        String reason = cache.computeIfAbsent(semesterId, ArchivedSemesterGuard::blockReason);
+        if (SemesterArchivedException.CODE.equals(reason)) throw new SemesterArchivedException();
+        if (SemesterResetService.RESETTING_CODE.equals(reason)) {
+            throw new SemesterArchivedException(SemesterResetService.RESETTING_CODE, SemesterResetService.RESETTING_MESSAGE);
         }
     }
 
@@ -103,8 +105,19 @@ public class ArchivedSemesterGuard {
         return !r.isEmpty() && Boolean.TRUE.equals(r.get(0));
     }
 
-    static boolean readOnly(Long semesterId) {
-        return isArchived(semesterId);
+    /** Bakit hindi mababago: naka-archive, o nire-reset ngayon (Batch 24 commit 3); "" kung puwede */
+    static String blockReason(Long semesterId) {
+        if (isArchived(semesterId)) return SemesterArchivedException.CODE;
+        if (isResetting(semesterId)) return SemesterResetService.RESETTING_CODE;
+        return "";
+    }
+
+    /** May sariwang RUNNING na reset (ang luma ay hindi humaharang; tingnan ang SemesterResetService.LOCK_FRESH) */
+    static boolean isResetting(Long semesterId) {
+        Long n = jdbc.queryForObject("select count(*) from semester_resets where semester_id = ? and status = 'RUNNING' "
+                + "and started_at > ?", Long.class, semesterId,
+                java.time.LocalDateTime.now().minus(SemesterResetService.LOCK_FRESH));
+        return n != null && n > 0;
     }
 
     // ------------------------------------------------------------------ entity listener

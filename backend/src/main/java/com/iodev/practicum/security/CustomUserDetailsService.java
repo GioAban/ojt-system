@@ -54,6 +54,8 @@ public class CustomUserDetailsService implements UserDetailsService {
                     student.getPasswordChangedAt());
         }
 
+        // Batch 24: walang row kahit saan (hal. binura ng reset ng semester): iba ang sagot ng JwtAuthFilter
+        if (student == null) throw new AccountGoneException("No account found with email: " + email);
         throw new UsernameNotFoundException("No account found with email: " + email);
     }
 }

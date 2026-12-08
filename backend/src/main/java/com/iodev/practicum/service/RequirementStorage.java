@@ -122,6 +122,19 @@ public class RequirementStorage {
         client().deleteObject(DeleteObjectRequest.builder().bucket(bucket).key(key).build());
     }
 
+    /**
+     * Batch 24: gaya ng delete, pero ibinabato ang pagkabigo (para sa reset ng semester: ang hindi nabura ay
+     * nananatili sa listahan para sa "Try again"). Walang storage = walang file na mabubura.
+     */
+    public void deleteStrict(String key) throws IOException {
+        if (!configured() || key == null || key.isBlank()) return;
+        if (local()) {
+            Files.deleteIfExists(localPath(key));
+            return;
+        }
+        client().deleteObject(DeleteObjectRequest.builder().bucket(bucket).key(key).build());
+    }
+
     /** Buksan ang isang file para i-stream (hal. sa coordinator na may sariling login, hindi sa S3 mismo) */
     public Opened open(String key) {
         requireConfigured();

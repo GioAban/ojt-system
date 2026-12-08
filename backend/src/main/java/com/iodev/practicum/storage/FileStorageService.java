@@ -113,6 +113,16 @@ public class FileStorageService {
         return path.startsWith(root) ? path : null;
     }
 
+    /**
+     * Batch 24: gaya ng delete, pero ibinabato ang pagkabigo (para sa reset ng semester). Ang path na labas sa upload
+     * folder ay hindi ginagalaw.
+     */
+    public void deleteStrict(String stored) throws IOException {
+        Path path = resolve(stored);
+        if (path == null) return;
+        Files.deleteIfExists(path);
+    }
+
     public void delete(String stored) {
         Path path = resolve(stored);
         if (path == null) {

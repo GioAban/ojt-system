@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
 import api from "@/lib/api";
@@ -9,6 +10,7 @@ import { homeFor, startSession, type AuthData } from "@/lib/authSession";
 import { saveSetupSession } from "@/lib/setupSession";
 import { isWaitingResponse, type WaitingResponse } from "@/lib/verification";
 import { saveWaitingSession } from "@/lib/waitingSession";
+import { clearSignInNotice, peekSignInNotice, subscribeSignInNotice } from "@/lib/accountGone";
 
 /** Batch 16: pansamantalang password = setup token lang, walang session */
 interface SetupRequired {
@@ -34,6 +36,8 @@ export default function Login() {
   const state = useLocation().state as { relogin?: boolean; setupAgain?: boolean } | null;
   const relogin = Boolean(state?.relogin);
   const setupAgain = Boolean(state?.setupAgain);
+  // Batch 24: hal. "Please sign in again." pagkatapos mabura ang account (isang beses lang)
+  const signInNotice = useSyncExternalStore(subscribeSignInNotice, peekSignInNotice, () => undefined);
 
   if (localStorage.getItem("token")) {
     return <Navigate to={homeFor(localStorage.getItem("role"))} replace />;
@@ -41,6 +45,7 @@ export default function Login() {
 
   // identifier = email O Student ID. Ipinapasa sa "email" field; ang backend ang nagre-resolve.
   async function handleLogin(identifier: string, password: string, shared: boolean) {
+    clearSignInNotice();
     let blockedMessage = "";
     let sawNetworkError = false;
 
@@ -84,6 +89,7 @@ export default function Login() {
 
   /** Sign in with Google: student lang; hindi gumagawa ng account (404 = mag-register muna) */
   async function handleGoogle(credential: string, nonce: string, shared: boolean) {
+    clearSignInNotice();
     try {
       const res = await api.post<AuthData>("/auth/student/google", { credential, nonce });
       startSession(res.data, shared);
@@ -109,7 +115,7 @@ export default function Login() {
             ? "Your session expired. Log in again with the same account to send the changes saved on this device."
             : setupAgain
               ? "Please sign in again with your Student ID and temporary password to finish setting up your account."
-              : undefined
+              : signInNotice
         }
       />
     </LoginLayout>

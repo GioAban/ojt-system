@@ -7,6 +7,7 @@ import {
   Ellipsis,
   Pencil,
   Plus,
+  RotateCcw,
   Search,
   Star,
 } from "lucide-react";
@@ -18,6 +19,17 @@ import { DashboardLayout } from "@/components/DashboardLayout";
 import { PageHeader } from "@/components/PageHeader";
 import { DataTablePagination } from "@/components/DataTablePagination";
 import { SemesterFormDialog } from "@/components/semesters/SemesterFormDialog";
+import { ResetSemesterDialog } from "@/components/semesters/ResetSemesterDialog";
+import {
+  RESET_COPY,
+  filesPendingText,
+  lastResetBySemester,
+  lastResetText,
+  pendingResets,
+  resultMessage,
+  type ResetItem,
+  type ResetResult,
+} from "@/lib/semesterReset";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -25,6 +37,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -109,6 +122,11 @@ export default function Semesters() {
   const [confirm, setConfirm] = useState<ConfirmAction | null>(null);
   const [confirming, setConfirming] = useState(false);
 
+  // Batch 24: Reset data (director lang)
+  const [resetTarget, setResetTarget] = useState<Semester | null>(null);
+  const [resets, setResets] = useState<ResetItem[]>([]);
+  const [retrying, setRetrying] = useState<number | null>(null);
+
   const loadSemesters = useCallback(async () => {
     try {
       const res = await api.get<Semester[]>("/semesters");
@@ -121,10 +139,23 @@ export default function Semesters() {
     }
   }, []);
 
+  const loadResets = useCallback(async () => {
+    try {
+      const res = await api.get<ResetItem[]>("/director/semesters/resets");
+      setResets(res.data);
+    } catch {
+      // hindi kritikal: ang listahan ng semester ay gumagana pa rin
+    }
+  }, []);
+
   useEffect(() => {
     void loadSemesters();
-  }, [loadSemesters]);
-  useOnRefresh(() => void loadSemesters());
+    void loadResets();
+  }, [loadSemesters, loadResets]);
+  useOnRefresh(() => {
+    void loadSemesters();
+    void loadResets();
+  });
 
   useEffect(() => {
     if (!notice) return;
@@ -197,6 +228,33 @@ export default function Semesters() {
 
   const copy = confirm ? confirmCopy(confirm, currentDefault) : null;
 
+  const lastReset = useMemo(() => lastResetBySemester(resets), [resets]);
+  const pending = pendingResets(resets);
+
+  async function handleResetDone(result: ResetResult) {
+    setResetTarget(null);
+    notify.success(resultMessage(result));
+    await Promise.all([loadSemesters(), loadResets()]);
+  }
+
+  async function retryFiles(item: ResetItem) {
+    setRetrying(item.id);
+    try {
+      const res = await api.post<ResetResult>(`/director/semesters/resets/${item.id}/retry-files`);
+      if (res.data.filesFailed === 0) notify.success("The remaining files were deleted.");
+      else
+        setNotice({
+          type: "error",
+          text: `${res.data.filesFailed} file${res.data.filesFailed === 1 ? "" : "s"} still couldn't be deleted. Try again later.`,
+        });
+      await loadResets();
+    } catch (err) {
+      setNotice({ type: "error", text: getErrorMessage(err, "Couldn't delete the files. Try again later.") });
+    } finally {
+      setRetrying(null);
+    }
+  }
+
   const filters: { value: StatusFilter; label: string }[] = [
     { value: "all", label: "All" },
     { value: "active", label: "Active" },
@@ -224,6 +282,22 @@ export default function Semesters() {
           <AlertDescription>{notice.text}</AlertDescription>
         </Alert>
       )}
+
+      {pending.map((item) => (
+        <Alert key={item.id} variant="destructive" className="mb-4">
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            {filesPendingText(item)}
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={retrying === item.id}
+              onClick={() => void retryFiles(item)}
+            >
+              {retrying === item.id ? "Trying…" : "Try again"}
+            </Button>
+          </AlertDescription>
+        </Alert>
+      ))}
 
       {loadError && (
         <Alert variant="destructive" className="mb-4">
@@ -316,6 +390,11 @@ export default function Semesters() {
                         </Badge>
                       )}
                     </div>
+                    {lastReset.get(s.id) && (
+                      <p className="mt-0.5 text-xs font-normal text-muted-foreground">
+                        {lastResetText(lastReset.get(s.id)!)}
+                      </p>
+                    )}
                   </TableCell>
                   <TableCell data-label="Status">
                     <Badge variant={s.isArchived ? "outline" : "secondary"}>
@@ -380,6 +459,16 @@ export default function Semesters() {
                             Unarchive
                           </DropdownMenuItem>
                         )}
+
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          variant="destructive"
+                          className="gap-2"
+                          onClick={() => setResetTarget(s)}
+                        >
+                          <RotateCcw className="h-4 w-4" />
+                          {RESET_COPY.menu}
+                        </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>
@@ -406,6 +495,13 @@ export default function Semesters() {
         onOpenChange={setFormOpen}
         semester={editing}
         onSaved={(message) => void handleSaved(message)}
+      />
+
+      <ResetSemesterDialog
+        key={resetTarget?.id ?? "none"}
+        semester={resetTarget}
+        onClose={() => setResetTarget(null)}
+        onDone={(r) => void handleResetDone(r)}
       />
 
       <ConfirmDialog

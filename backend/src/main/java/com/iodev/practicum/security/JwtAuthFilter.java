@@ -53,6 +53,19 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             UserDetails userDetails = null;
             try {
                 userDetails = userDetailsService.loadUserByUsername(email);
+            } catch (AccountGoneException e) {
+                // Batch 24: token ng student na wala nang row (hal. binura ng reset ng semester): 401 ACCOUNT_GONE
+                // sa mga student endpoint, para mag-sign out ang app ("Please sign in again."). Walang dagdag na query:
+                // ang paghahanap sa itaas na mismo ang nakaalam. Ang ibang path ay gaya ng dati (hindi naka-login).
+                String path = request.getRequestURI().substring(request.getContextPath().length());
+                if (path.startsWith("/api/student/")) {
+                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                    response.setHeader("X-Auth-Error", AccountGoneException.CODE);
+                    response.setContentType("application/json;charset=UTF-8");
+                    response.getWriter().write("{\"code\":\"" + AccountGoneException.CODE
+                            + "\",\"message\":\"Please sign in again.\"}");
+                    return;
+                }
             } catch (UsernameNotFoundException e) {
                 // Lumang token ng account na wala na: ituring na hindi naka-login para hindi masira ang mga public page
             }
