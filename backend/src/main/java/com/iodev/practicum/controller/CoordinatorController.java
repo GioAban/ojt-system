@@ -2,6 +2,8 @@ package com.iodev.practicum.controller;
 
 import com.iodev.practicum.dto.CoordinatorRequest;
 import com.iodev.practicum.dto.CoordinatorResponse;
+import com.iodev.practicum.model.StaffAccountEvent;
+import com.iodev.practicum.service.StaffAccountEvents;
 import com.iodev.practicum.model.Coordinator;
 import com.iodev.practicum.model.CoordinatorType;
 import com.iodev.practicum.model.Program;
@@ -30,6 +32,12 @@ import java.util.regex.Pattern;
 public class CoordinatorController {
 
     private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
+
+    @Autowired
+    private com.iodev.practicum.repository.DirectorRepository directorRepository;
+
+    @Autowired
+    private StaffAccountEvents staffEvents;
 
     @Autowired
     private CoordinatorRepository coordinatorRepository;
@@ -114,7 +122,8 @@ public class CoordinatorController {
 
     @PutMapping("/{id}")
     @Transactional
-    public ResponseEntity<?> update(@PathVariable Long id, @RequestBody CoordinatorRequest request) {
+    public ResponseEntity<?> update(@PathVariable Long id, @RequestBody CoordinatorRequest request,
+                                    org.springframework.security.core.Authentication authentication) {
         Coordinator coordinator = coordinatorRepository.findById(id).orElse(null);
         if (coordinator == null) {
             return ResponseEntity.notFound().build();
@@ -146,7 +155,18 @@ public class CoordinatorController {
             return ResponseEntity.badRequest().body("You can't move a coordinator into an archived program.");
         }
 
-        user.setFullname(clean(request.getFullname()));
+        // Batch 27: itinatala ang binago ng director sa pangalan at email ng coordinator (walang password)
+        Long directorId = directorIdOf(authentication);
+        String newName = clean(request.getFullname());
+        if (!newName.equals(user.getFullname())) {
+            staffEvents.record(StaffAccountEvent.USER, user.getId(), StaffAccountEvent.DIRECTOR, directorId,
+                    StaffAccountEvent.NAME_CHANGED, StaffAccountEvents.change(user.getFullname(), newName));
+        }
+        if (!email.equalsIgnoreCase(user.getEmail() == null ? "" : user.getEmail())) {
+            staffEvents.record(StaffAccountEvent.USER, user.getId(), StaffAccountEvent.DIRECTOR, directorId,
+                    StaffAccountEvent.EMAIL_CHANGED_BY_DIRECTOR, StaffAccountEvents.change(user.getEmail(), email));
+        }
+        user.setFullname(newName);
         user.setEmail(email);
         userRepository.save(user);
 
@@ -198,7 +218,8 @@ public class CoordinatorController {
 
     @PatchMapping("/{id}/password")
     @Transactional
-    public ResponseEntity<?> resetPassword(@PathVariable Long id, @RequestBody CoordinatorRequest request) {
+    public ResponseEntity<?> resetPassword(@PathVariable Long id, @RequestBody CoordinatorRequest request,
+                                           org.springframework.security.core.Authentication authentication) {
         Coordinator coordinator = coordinatorRepository.findById(id).orElse(null);
         if (coordinator == null) {
             return ResponseEntity.notFound().build();
@@ -211,9 +232,19 @@ public class CoordinatorController {
 
         User user = coordinator.getUser();
         user.setPassword(passwordEncoder.encode(request.getPassword()));
+        // Batch 27 (Q10): ang ibang session ng coordinator ay kailangang mag-sign in ulit (buong segundo, gaya ng
+        // Change password)
+        user.setPasswordChangedAt(java.time.LocalDateTime.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS));
         userRepository.save(user);
+        staffEvents.record(StaffAccountEvent.USER, user.getId(), StaffAccountEvent.DIRECTOR, directorIdOf(authentication),
+                StaffAccountEvent.PASSWORD_RESET_BY_DIRECTOR, null);
 
         return ResponseEntity.ok().build();
+    }
+
+    private Long directorIdOf(org.springframework.security.core.Authentication authentication) {
+        if (authentication == null) return null;
+        return directorRepository.findByEmail(authentication.getName()).map(com.iodev.practicum.model.Director::getId).orElse(null);
     }
 
     private CoordinatorResponse toResponse(Coordinator c, long studentsCount) {

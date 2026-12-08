@@ -12,6 +12,9 @@ import type { StudentProfile } from "@/types/studentProfile";
 import { rememberProfile } from "@/lib/studentSession";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import ComingSoon from "@/pages/ComingSoon";
+import CoordinatorProfilePage from "@/pages/coordinator/Profile";
+import DirectorProfilePage from "@/pages/admin/Profile";
+import { profileKind } from "@/lib/staffProfile";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StudentSkillsEditor } from "@/components/skills/StudentSkillsEditor";
@@ -312,6 +315,11 @@ function StudentProfileView() {
 }
 
 export default function ProfilePage() {
-  if (localStorage.getItem("role") === "STUDENT") return <StudentProfileView />;
-  return <ComingSoon title="Profile" />;
+  // Batch 27: may sariling Profile na rin ang coordinator at ang director
+  switch (profileKind(localStorage.getItem("role"))) {
+    case "student": return <StudentProfileView />;
+    case "coordinator": return <CoordinatorProfilePage />;
+    case "director": return <DirectorProfilePage />;
+    default: return <ComingSoon title="Profile" />;
+  }
 }

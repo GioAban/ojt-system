@@ -37,11 +37,11 @@ public class CustomUserDetailsService implements UserDetailsService {
 
         Director director = directorRepository.findByEmail(email).orElse(null);
         if (director != null) {
-            return new org.springframework.security.core.userdetails.User(
-                    director.getEmail(),
-                    director.getPassword(),
-                    List.of(new SimpleGrantedAuthority("ROLE_DIRECTOR"))
-            );
+            // Batch 27: kasama ang password_changed_at para hindi na tanggapin ang token ng ibang device pagkapalit
+            // ng password (null = gaya ng dati)
+            return new AccountDetails(director.getEmail(), director.getPassword(), true,
+                    List.of(new SimpleGrantedAuthority("ROLE_DIRECTOR")),
+                    director.getPasswordChangedAt());
         }
 
         Student student = studentRepository.findByEmail(email).orElse(null);

@@ -29,6 +29,14 @@ public class Coordinator {
     @Column(name = "professional_titles", length = 255)
     private String professionalTitles;
 
+    /** Batch 27: mga contact number ng coordinator (hanggang 5, isa bawat linya; ang una ang pangunahin). Sa Profile lang */
+    @Column(name = "contact_numbers", length = 1300)
+    private String contactNumbers;
+
+    /** Batch 27: maikling posisyon / opisina (hal. "OJT Coordinator, CITE Office"). Sa Profile lang */
+    @Column(name = "position", length = 100)
+    private String position;
+
     /** Kapag false, hindi na makakapag-request ang students ng bagong company/department */
     @Column(name = "accepting_company_requests", nullable = false,
             columnDefinition = "TINYINT(1) NOT NULL DEFAULT 1")
@@ -115,6 +123,12 @@ public class Coordinator {
 
     public String getProfessionalTitles() { return professionalTitles; }
     public void setProfessionalTitles(String professionalTitles) { this.professionalTitles = professionalTitles; }
+
+    public String getContactNumbers() { return contactNumbers; }
+    public void setContactNumbers(String contactNumbers) { this.contactNumbers = contactNumbers; }
+
+    public String getPosition() { return position; }
+    public void setPosition(String position) { this.position = position; }
 
     public Timestamp getCreatedAt() { return createdAt; }
     public void setCreatedAt(Timestamp createdAt) { this.createdAt = createdAt; }
