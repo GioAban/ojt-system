@@ -3,6 +3,8 @@ package com.iodev.practicum.model;
 import jakarta.persistence.*;
 
 /** Skill ng isang student (marami sa marami) */
+// Batch 24: read-only kapag naka-archive ang semester (ArchivedSemesterGuard)
+@jakarta.persistence.EntityListeners(com.iodev.practicum.service.ArchivedSemesterGuard.class)
 @Entity
 @Table(name = "student_skill", uniqueConstraints = @UniqueConstraint(name = "uk_student_skill", columnNames = {"student_id", "skill_id"}))
 public class StudentSkill {

@@ -38,6 +38,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ARCHIVED_TOOLTIP } from "@/lib/archivedSemester";
+import { useSemesterReadOnly } from "@/hooks/useSemesterReadOnly";
 
 const NUM_W = 44;
 const ACT_W = 52;
@@ -81,6 +83,8 @@ export function CompanyListing({
 }: CompanyListingProps) {
   const list = useCompanyListing(semesterId, version);
   const { view } = list;
+  // Batch 24: read-only kapag naka-archive ang semester
+  const { readOnly } = useSemesterReadOnly();
   const { online } = useConnection();
   const columns = useHiddenColumns(LISTING_STORAGE_KEY, LISTING_DEFAULT_HIDDEN);
   const visible = LISTING_COLUMNS.filter((c) => LISTING_LOCKED.includes(c.key) || !columns.isHidden(c.key));
@@ -598,7 +602,7 @@ export function CompanyListing({
             {list.filtered ? (
               <Button type="button" variant="outline" size="sm" onClick={list.resetFilters}>Reset filters</Button>
             ) : online && (
-              <Button type="button" size="sm" onClick={onAddCompany}>
+              <Button type="button" size="sm" disabled={readOnly} title={readOnly ? ARCHIVED_TOOLTIP : undefined} onClick={onAddCompany}>
                 <Plus className="h-3.5 w-3.5" /> Add company
               </Button>
             )}

@@ -6,7 +6,7 @@ import java.sql.Timestamp;
 import java.time.LocalDate;
 
 @Entity
-@EntityListeners(com.iodev.practicum.service.StatusChangeListener.class)
+@EntityListeners({com.iodev.practicum.service.StatusChangeListener.class, com.iodev.practicum.service.ArchivedSemesterGuard.class})
 @Table(name = "students", indexes = {
         // Isang Google account, isang student (maraming NULL ang puwede sa MySQL)
         @Index(name = "uk_students_google_sub", columnList = "google_sub", unique = true)

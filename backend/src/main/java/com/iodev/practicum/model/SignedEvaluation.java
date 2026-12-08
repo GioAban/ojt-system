@@ -4,6 +4,8 @@ import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 
+// Batch 24: read-only kapag naka-archive ang semester (ArchivedSemesterGuard)
+@jakarta.persistence.EntityListeners(com.iodev.practicum.service.ArchivedSemesterGuard.class)
 @Entity
 @Table(name = "signed_evaluations", uniqueConstraints = @UniqueConstraint(
         name = "uk_signed_evaluations_student",

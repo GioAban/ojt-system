@@ -3,6 +3,7 @@ import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
 import { TopNav } from "@/components/TopNav";
 import { OfflineBanner } from "@/components/offline/OfflineBanner";
+import { ArchivedSemesterBanner } from "@/components/ArchivedSemesterBanner";
 import { cn } from "@/lib/utils";
 import { useEventStream } from "@/lib/eventStream";
 import { startUploadQueue } from "@/offline/uploadQueue";
@@ -28,6 +29,8 @@ export function DashboardLayout({
       <SidebarInset className="min-w-0 overflow-x-clip bg-muted/30">
         <TopNav />
         <OfflineBanner />
+        {/* Batch 24: read-only kapag naka-archive ang semester */}
+        <ArchivedSemesterBanner />
         <main className={cn("min-w-0 flex-1 px-4 py-5 sm:p-6", wide ? "md:p-4" : "md:p-8")}>
           <div
             className={cn("mx-auto min-w-0", wide ? "max-w-none" : "max-w-8xl")}

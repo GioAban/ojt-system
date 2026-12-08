@@ -247,7 +247,7 @@ public class StudentManagementController {
     // Inline edit
     // ---------------------------------------------------------------------
 
-    @PatchMapping("/{id}")
+    @PatchMapping("/{id:\\d+}")
     @Transactional
     public ResponseEntity<?> edit(@PathVariable Long id, @RequestBody StudentEdit request,
                                   Authentication authentication) {
@@ -278,7 +278,7 @@ public class StudentManagementController {
     // Archive / restore / reset password
     // ---------------------------------------------------------------------
 
-    @PatchMapping("/{id}/archive")
+    @PatchMapping("/{id:\\d+}/archive")
     @Transactional
     public ResponseEntity<?> archive(@PathVariable Long id, @RequestParam boolean archived,
                                      Authentication authentication) {
@@ -293,7 +293,7 @@ public class StudentManagementController {
     }
 
     /** Batch 16: Disable (nananatili ang datos; hindi makakapag-sign in) */
-    @PostMapping("/{id}/disable")
+    @PostMapping("/{id:\\d+}/disable")
     @Transactional
     public ResponseEntity<?> disable(@PathVariable Long id, @RequestBody(required = false) DisableRequest request,
                                      Authentication authentication) {
@@ -307,7 +307,7 @@ public class StudentManagementController {
         }
     }
 
-    @PostMapping("/{id}/enable")
+    @PostMapping("/{id:\\d+}/enable")
     @Transactional
     public ResponseEntity<?> enable(@PathVariable Long id, Authentication authentication) {
         Coordinator coordinator = current(authentication);
@@ -321,7 +321,7 @@ public class StudentManagementController {
     }
 
     /** Batch 16: ang huling 20 pangyayari sa account (ano, sino, kailan) */
-    @GetMapping("/{id}/account-events")
+    @GetMapping("/{id:\\d+}/account-events")
     @Transactional(readOnly = true)
     public ResponseEntity<?> accountEvents(@PathVariable Long id, Authentication authentication) {
         Coordinator coordinator = current(authentication);
@@ -346,7 +346,7 @@ public class StudentManagementController {
     }
 
     /** Ang coordinator ang nagtatakda ng bagong password ng student na may account na */
-    @PostMapping("/{id}/password")
+    @PostMapping("/{id:\\d+}/password")
     @Transactional
     public ResponseEntity<?> setPassword(@PathVariable Long id, @RequestBody SetPasswordRequest request,
                                          Authentication authentication) {
@@ -377,7 +377,7 @@ public class StudentManagementController {
      * Batch 16: Give login (dating Create account). Pansamantalang password (Student ID + inisyal, 30 araw) at
      * setup sa unang sign in. Hindi na kailangan ang email. Walang password sa sagot: ang tuntunin lang.
      */
-    @PostMapping("/{id}/create-account")
+    @PostMapping("/{id:\\d+}/create-account")
     @Transactional
     public ResponseEntity<?> createAccount(@PathVariable Long id, @RequestBody(required = false) CreateAccountRequest request,
                                            Authentication authentication) {
@@ -391,7 +391,7 @@ public class StudentManagementController {
     }
 
     /** Batch 16: pansamantalang password ulit (30 araw); napapaalis ang session; walang password sa sagot */
-    @PostMapping("/{id}/reset-password")
+    @PostMapping("/{id:\\d+}/reset-password")
     @Transactional
     public ResponseEntity<?> resetPassword(@PathVariable Long id, Authentication authentication) {
         Coordinator coordinator = current(authentication);
@@ -404,7 +404,7 @@ public class StudentManagementController {
     }
 
     /** Binabawi ang account: puwedeng mag-claim ulit ang student gamit ang QR */
-    @PostMapping("/{id}/reset-account")
+    @PostMapping("/{id:\\d+}/reset-account")
     @Transactional
     public ResponseEntity<?> resetAccount(@PathVariable Long id, Authentication authentication) {
         Coordinator coordinator = current(authentication);
@@ -440,7 +440,7 @@ public class StudentManagementController {
     // Detail (drawer)
     // ---------------------------------------------------------------------
 
-    @GetMapping("/{id}")
+    @GetMapping("/{id:\\d+}")
     @Transactional(readOnly = true)
     public ResponseEntity<?> detail(@PathVariable Long id, Authentication authentication) {
         Coordinator coordinator = current(authentication);

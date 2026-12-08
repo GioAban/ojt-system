@@ -3,6 +3,8 @@ package com.iodev.practicum.model;
 import jakarta.persistence.*;
 
 /** Skill na hinahanap ng isang company (para sa buong company, hindi bawat department) */
+// Batch 24: read-only kapag naka-archive ang semester (ArchivedSemesterGuard)
+@jakarta.persistence.EntityListeners(com.iodev.practicum.service.ArchivedSemesterGuard.class)
 @Entity
 @Table(name = "company_skill", uniqueConstraints = @UniqueConstraint(name = "uk_company_skill", columnNames = {"company_id", "skill_id"}))
 public class CompanySkill {

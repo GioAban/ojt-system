@@ -5,6 +5,8 @@ import java.sql.Date;
 import java.sql.Time;
 import java.sql.Timestamp;
 
+// Batch 24: read-only kapag naka-archive ang semester (ArchivedSemesterGuard)
+@jakarta.persistence.EntityListeners(com.iodev.practicum.service.ArchivedSemesterGuard.class)
 @Entity
 @Table(name = "cms_daily_time_records")
 public class CmsDailyTimeRecord {

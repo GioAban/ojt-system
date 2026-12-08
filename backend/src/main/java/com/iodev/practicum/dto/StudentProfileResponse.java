@@ -64,4 +64,9 @@ public class StudentProfileResponse {
     public void setCompanyName(String companyName) { this.companyName = companyName; }
     public String getDepartmentName() { return departmentName; }
     public void setDepartmentName(String departmentName) { this.departmentName = departmentName; }
+
+    /** Batch 24: naka-archive ang semester ng student (read-only) */
+    private boolean semesterArchived;
+    public boolean isSemesterArchived() { return semesterArchived; }
+    public void setSemesterArchived(boolean semesterArchived) { this.semesterArchived = semesterArchived; }
 }

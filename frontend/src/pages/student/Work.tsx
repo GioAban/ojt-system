@@ -36,6 +36,8 @@ import { enqueue, isServerRejection, onQueueChanged, queuedFor, removeQueued, re
 import type { EvaluationMode } from "@/types/evaluation";
 import { FeatureOffNote } from "@/components/student/FeatureOffNote";
 import { ALL_FEATURES_ON, type StudentFeatures } from "@/lib/studentFeatures";
+import { ARCHIVED_TOOLTIP } from "@/lib/archivedSemester";
+import { useSemesterReadOnly } from "@/hooks/useSemesterReadOnly";
 
 const MAX_BYTES = 25 * 1024 * 1024;
 
@@ -86,6 +88,8 @@ function ItemRow({
 export default function WorkPage() {
   const { scope, id } = useParams();
   const base = `/student/work/${scope}/${id}`;
+  // Batch 24: naka-archive ang semester = tingin at download lang
+  const { readOnly } = useSemesterReadOnly();
   // Bukas sa page ang mga file (FilePreview), hindi download
   const preview = useFilePreview();
   const [data, setData] = useState<WorkDetail | null>(null);
@@ -498,11 +502,11 @@ export default function WorkPage() {
                 {busy ? <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /> : <Upload className="h-5 w-5 text-muted-foreground" />}
                 <p className="text-sm text-muted-foreground">Drag a file here, or</p>
                 <div className="flex flex-wrap justify-center gap-2">
-                  <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => fileRef.current?.click()}>
+                  <Button type="button" variant="outline" size="sm" disabled={busy || readOnly} title={readOnly ? ARCHIVED_TOOLTIP : undefined} onClick={() => fileRef.current?.click()}>
                     <Plus className="mr-1 h-4 w-4" /> Upload file
                   </Button>
                   {!data.systemKey && (
-                    <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => setLinkOpen(true)}>
+                    <Button type="button" variant="outline" size="sm" disabled={busy || readOnly} title={readOnly ? ARCHIVED_TOOLTIP : undefined} onClick={() => setLinkOpen(true)}>
                       <Link2 className="mr-1 h-4 w-4" /> Add link
                     </Button>
                   )}
@@ -537,7 +541,7 @@ export default function WorkPage() {
             )}
 
             {data.canEdit && (
-              <Button className="mt-4 w-full" disabled={busy || !data.canTurnIn || scoresIncomplete || queued.length > 0 || (data.needsHours && !hoursValid)} onClick={() => setConfirmTurnIn(true)}>
+              <Button className="mt-4 w-full" title={readOnly ? ARCHIVED_TOOLTIP : undefined} disabled={readOnly || busy || !data.canTurnIn || scoresIncomplete || queued.length > 0 || (data.needsHours && !hoursValid)} onClick={() => setConfirmTurnIn(true)}>
                 Turn in
               </Button>
             )}
@@ -557,7 +561,7 @@ export default function WorkPage() {
               </p>
             )}
             {data.canUnsubmit && (
-              <Button className="mt-4 w-full" variant="outline" disabled={busy} onClick={() => setConfirmUnsubmit(true)}>
+              <Button className="mt-4 w-full" variant="outline" disabled={busy || readOnly} title={readOnly ? ARCHIVED_TOOLTIP : undefined} onClick={() => setConfirmUnsubmit(true)}>
                 <Undo2 className="mr-1 h-4 w-4" /> Unsubmit
               </Button>
             )}

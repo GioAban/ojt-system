@@ -5,7 +5,7 @@ import java.sql.Timestamp;
 import java.math.BigDecimal;
 
 @Entity
-@EntityListeners(com.iodev.practicum.service.StatusChangeListener.class)
+@EntityListeners({com.iodev.practicum.service.StatusChangeListener.class, com.iodev.practicum.service.ArchivedSemesterGuard.class})
 @Table(name = "signed_dtrs")
 public class SignedDtr {
 

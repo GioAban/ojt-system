@@ -126,6 +126,8 @@ public class PublicCompanyRequestController {
 
     private String statusOf(CompanyRequestLink link) {
         if (!link.isOpen()) return "closed";
+        // Batch 24: ang link ng naka-archive na semester ay sarado (read-only ang semester)
+        if (link.getSemester() != null && Boolean.TRUE.equals(link.getSemester().getIsArchived())) return "closed";
         return CompanyRequestLinkController.isActive(link) ? "open" : "expired";
     }
 

@@ -3,8 +3,9 @@ import api from "@/lib/api";
 import { notify } from "@/lib/notify";
 import { deleteReportDraft, loadReportDraft, saveReportDraft } from "@/lib/reportDraftStore";
 import type { ReportSource, SavedReportDetail } from "@/types/reports";
+import { ARCHIVED_DRAFT, isArchivedError } from "@/lib/archivedSemester";
 
-export type SyncStatus = "local" | "syncing" | "synced" | "offline" | "error";
+export type SyncStatus = "local" | "syncing" | "synced" | "offline" | "error" | "archived";
 
 export const SYNC_TEXT: Record<SyncStatus, string> = {
   local: "Saving...",
@@ -12,6 +13,8 @@ export const SYNC_TEXT: Record<SyncStatus, string> = {
   synced: "Saved",
   offline: "Offline, will sync",
   error: "Couldn't save to your account. Saved on this device, will retry",
+  // Batch 24: naka-archive ang semester: hindi na ipapadala
+  archived: ARCHIVED_DRAFT,
 };
 
 const RETRY_MS = 15000;
@@ -119,6 +122,12 @@ export function useReportDraft<C>({ reportId, build, parse }: Options<C>) {
         window.clearTimeout(saveTimer.current);
         void deleteReportDraft(key);
         setGone(true);
+        return false;
+      }
+      // Batch 24: naka-archive ang semester = huling sagot; walang retry
+      if (isArchivedError(err)) {
+        window.clearTimeout(pushTimer.current);
+        setStatus("archived");
         return false;
       }
       setStatus(navigator.onLine ? "error" : "offline");

@@ -189,7 +189,7 @@ public class WeeklyTrackingController {
             return ResponseEntity.badRequest().body("Selected semester was not found.");
         }
         if (Boolean.TRUE.equals(semester.getIsArchived())) {
-            return ResponseEntity.badRequest().body("That semester is archived.");
+            throw new com.iodev.practicum.service.SemesterArchivedException(); // Batch 24: pare-parehong 409
         }
 
         java.sql.Date sqlFrom = java.sql.Date.valueOf(from);

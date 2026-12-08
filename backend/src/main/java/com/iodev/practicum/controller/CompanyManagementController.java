@@ -154,7 +154,7 @@ public class CompanyManagementController {
         if (request.semesterId() == null) return bad("Please select a semester.");
         Semester semester = semesterRepository.findById(request.semesterId()).orElse(null);
         if (semester == null) return bad("Selected semester was not found.");
-        if (Boolean.TRUE.equals(semester.getIsArchived())) return bad("That semester is archived.");
+        if (Boolean.TRUE.equals(semester.getIsArchived())) throw new com.iodev.practicum.service.SemesterArchivedException(); // Batch 24: pare-parehong 409
 
         FieldErrors errors = validateCompany(request);
         validateDepartments(errors, request, null);

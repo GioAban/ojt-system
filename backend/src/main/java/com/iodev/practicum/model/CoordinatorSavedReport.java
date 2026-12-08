@@ -4,6 +4,8 @@ import jakarta.persistence.*;
 import java.sql.Timestamp;
 
 /** Naka-save na report o listahan ng coordinator para sa isang semester; JSON ang laman */
+// Batch 24: read-only kapag naka-archive ang semester (ArchivedSemesterGuard)
+@jakarta.persistence.EntityListeners(com.iodev.practicum.service.ArchivedSemesterGuard.class)
 @Entity
 @Table(
         name = "coordinator_saved_reports",

@@ -41,6 +41,7 @@ import {
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ARCHIVED_TOOLTIP } from "@/lib/archivedSemester";
 
 type Tab = "companies" | "listing" | "requests";
 type StatusFilter = "active" | "archived" | "all";
@@ -86,7 +87,8 @@ function departmentText(d: DepartmentItem) {
 }
 
 export default function HostTraining() {
-  const { semesterId, semester, loaded, error: semesterError } = useSemester();
+  // Batch 24: readOnly = naka-archive ang semester
+  const { semesterId, semester, loaded, error: semesterError, readOnly } = useSemester();
   const { data, error, loading, reload, refresh } =
     useSectionData<CompaniesData>("/coordinator/companies", semesterId);
 
@@ -384,7 +386,8 @@ export default function HostTraining() {
             </Button>
             <Button
               type="button"
-              disabled={semesterId === null}
+              disabled={semesterId === null || readOnly}
+              title={readOnly ? ARCHIVED_TOOLTIP : undefined}
               onClick={() => setCompanyForm({ company: null })}
             >
               <Plus className="h-4 w-4" />

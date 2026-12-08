@@ -68,17 +68,17 @@ function confirmCopy(action: ConfirmAction, currentDefault?: Semester) {
   if (action.type === "archive") {
     return {
       title: "Archive this semester?",
-      description: `${name} will be moved to the archived list. You can restore it anytime.`,
+      description: `${name} becomes read-only: coordinators and students can still view and export its records, but nobody can change them. You can unarchive it anytime.`,
       label: "Archive",
       success: `${name} was archived.`,
     };
   }
 
   return {
-    title: "Restore this semester?",
-    description: `${name} will be moved back to the active list.`,
-    label: "Restore",
-    success: `${name} was restored.`,
+    title: "Unarchive this semester?",
+    description: `${name} will be moved back to the active list, and its records can be changed again.`,
+    label: "Unarchive",
+    success: `${name} was unarchived.`,
   };
 }
 
@@ -377,7 +377,7 @@ export default function Semesters() {
                             }
                           >
                             <ArchiveRestore className="h-4 w-4" />
-                            Restore
+                            Unarchive
                           </DropdownMenuItem>
                         )}
                       </DropdownMenuContent>

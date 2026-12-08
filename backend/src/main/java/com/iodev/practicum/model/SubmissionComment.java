@@ -4,6 +4,8 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 /** Private na usapan ng isang student at ng coordinator niya tungkol sa isang isinumite. */
+// Batch 24: read-only kapag naka-archive ang semester (ArchivedSemesterGuard)
+@jakarta.persistence.EntityListeners(com.iodev.practicum.service.ArchivedSemesterGuard.class)
 @Entity
 @Table(name = "submission_comments", indexes = @Index(name = "idx_submission_comments_lookup", columnList = "student_id,scope,ref_id"))
 public class SubmissionComment {

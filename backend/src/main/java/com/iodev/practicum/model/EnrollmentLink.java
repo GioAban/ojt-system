@@ -9,6 +9,8 @@ import java.time.LocalDateTime;
  * Ang link/QR na ibinabahagi ng coordinator para makapag-create ng account ang mga student.
  * Isa lang bawat coordinator kada semester.
  */
+// Batch 24: read-only kapag naka-archive ang semester (ArchivedSemesterGuard)
+@jakarta.persistence.EntityListeners(com.iodev.practicum.service.ArchivedSemesterGuard.class)
 @Entity
 @Table(name = "enrollment_links",
         uniqueConstraints = @UniqueConstraint(columnNames = {"coordinator_id", "semester_id"}))

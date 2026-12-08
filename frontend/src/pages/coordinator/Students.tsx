@@ -54,6 +54,7 @@ import {
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ARCHIVED_TOOLTIP } from "@/lib/archivedSemester";
 
 const BASE = "/coordinator/student-management";
 
@@ -145,7 +146,8 @@ function TabButton({
 
 export default function Students() {
   const navigate = useNavigate();
-  const { semesterId, semester, loaded, error: semesterError } = useSemester();
+  // Batch 24: readOnly = naka-archive ang semester (nakikita, hindi mababago)
+  const { semesterId, semester, loaded, error: semesterError, readOnly } = useSemester();
   const { data, error, loading, reload, update, refresh } =
     useSectionData<StudentListData>(BASE, semesterId);
 
@@ -370,14 +372,16 @@ export default function Students() {
             <Button
               type="button"
               variant="outline"
-              disabled={semesterId === null}
+              disabled={semesterId === null || readOnly}
+              title={readOnly ? ARCHIVED_TOOLTIP : undefined}
               onClick={() => navigate("/coordinator/students/import")}
             >
               <Upload className="h-4 w-4" /> Import
             </Button>
             <Button
               type="button"
-              disabled={semesterId === null}
+              disabled={semesterId === null || readOnly}
+              title={readOnly ? ARCHIVED_TOOLTIP : undefined}
               onClick={() => setAdding(true)}
             >
               <Plus className="h-4 w-4" /> Add student

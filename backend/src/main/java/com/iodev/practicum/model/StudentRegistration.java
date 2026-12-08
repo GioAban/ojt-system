@@ -11,6 +11,8 @@ import java.time.LocalDateTime;
  * VERIFIED (may Student na), REJECTED, REVOKED (inalis ng coordinator ang account).
  * Ang EMAIL_PENDING, REJECTED at REVOKED ay hindi humaharang sa muling pagpaparehistro.
  */
+// Batch 24: read-only kapag naka-archive ang semester (ArchivedSemesterGuard)
+@jakarta.persistence.EntityListeners(com.iodev.practicum.service.ArchivedSemesterGuard.class)
 @Entity
 @Table(name = "student_registrations", indexes = {
         @Index(name = "idx_student_reg_lookup", columnList = "coordinator_id,semester_id,status"),

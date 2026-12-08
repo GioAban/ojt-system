@@ -89,7 +89,7 @@ public class CoordinatorRequirementController {
             return ResponseEntity.badRequest().body("Selected semester was not found.");
         }
         if (Boolean.TRUE.equals(semester.getIsArchived())) {
-            return ResponseEntity.badRequest().body("That semester is archived.");
+            throw new com.iodev.practicum.service.SemesterArchivedException(); // Batch 24: pare-parehong 409
         }
 
         if (documentRequirementRepository.titleExists(coordinator.getId(), semester.getId(), type, title)) {

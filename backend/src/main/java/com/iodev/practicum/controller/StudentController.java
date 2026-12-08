@@ -41,6 +41,8 @@ public class StudentController {
         r.setRenderedHours(s.getRenderedHours());
         r.setTrainingDuration(s.getTrainingDuration());
         r.setSemester(s.getSemester().getSemester());
+        // Batch 24: read-only ang naka-archive na semester (banner at naka-disable na mga button)
+        r.setSemesterArchived(Boolean.TRUE.equals(s.getSemester().getIsArchived()));
         r.setCoordinatorName(s.getCoordinator().getUser().getFullname());
 
         if (s.getDepartment() != null) {

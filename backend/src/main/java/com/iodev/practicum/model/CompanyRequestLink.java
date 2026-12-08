@@ -9,6 +9,8 @@ import java.time.LocalDateTime;
  * Ang public link/QR na ibinabahagi ng coordinator para ang mga company mismo ang makapagpadala
  * ng hiling na maidagdag bilang Host Training Establishment. Isa lang bawat coordinator kada semester.
  */
+// Batch 24: read-only kapag naka-archive ang semester (ArchivedSemesterGuard)
+@jakarta.persistence.EntityListeners(com.iodev.practicum.service.ArchivedSemesterGuard.class)
 @Entity
 @Table(name = "company_request_links",
         uniqueConstraints = @UniqueConstraint(columnNames = {"coordinator_id", "semester_id"}))

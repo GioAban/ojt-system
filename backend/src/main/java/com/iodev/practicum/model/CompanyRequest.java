@@ -9,6 +9,8 @@ import java.time.LocalDateTime;
  * Ang coordinator ang nag-aapprove o nagde-decline. Status: PENDING, APPROVED, DECLINED.
  * Hindi pa ito totoong Company/Department hangga't hindi naa-approve.
  */
+// Batch 24: read-only kapag naka-archive ang semester (ArchivedSemesterGuard)
+@jakarta.persistence.EntityListeners(com.iodev.practicum.service.ArchivedSemesterGuard.class)
 @Entity
 @Table(name = "company_requests")
 public class CompanyRequest {

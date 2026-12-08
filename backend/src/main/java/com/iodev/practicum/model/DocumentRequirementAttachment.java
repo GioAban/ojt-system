@@ -4,7 +4,7 @@ import jakarta.persistence.*;
 import java.sql.Timestamp;
 
 @Entity
-@EntityListeners(com.iodev.practicum.service.StatusChangeListener.class)
+@EntityListeners({com.iodev.practicum.service.StatusChangeListener.class, com.iodev.practicum.service.ArchivedSemesterGuard.class})
 @Table(name = "document_requirement_attachments")
 public class DocumentRequirementAttachment {
 

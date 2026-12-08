@@ -138,7 +138,12 @@ public class StudentBulkController {
                 items.add(new BulkItem(id, name, false, null, reason, null));
                 problems.add((name == null ? "#" + id : name) + ": " + reason);
             } catch (RuntimeException e) {
-                items.add(new BulkItem(id, nameOf(c, id), false, null, "Couldn't save. Try again.", null));
+                // Batch 24: ang naka-archive na semester ay may sariling malinaw na dahilan
+                com.iodev.practicum.service.SemesterArchivedException archived =
+                        com.iodev.practicum.config.ApiErrorAdvice.find(e);
+                String reason = archived != null ? "This semester is archived." : "Couldn't save. Try again.";
+                items.add(new BulkItem(id, nameOf(c, id), false, null, reason, null));
+                if (archived != null) problems.add(nameOf(c, id) + ": " + reason);
             }
         }
         return ResponseEntity.ok(new BulkResult(done, ids.size() - done, problems, items, 0));

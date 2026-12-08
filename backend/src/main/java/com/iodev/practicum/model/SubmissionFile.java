@@ -7,6 +7,8 @@ import java.sql.Timestamp;
  * Isang file o link na inilagay ng student sa isang requirement, weekly report o DTR.
  * scope = requirement | weekly | dtr, at refId = id ng requirement / linggo / buwan.
  */
+// Batch 24: read-only kapag naka-archive ang semester (ArchivedSemesterGuard)
+@jakarta.persistence.EntityListeners(com.iodev.practicum.service.ArchivedSemesterGuard.class)
 @Entity
 @Table(name = "submission_files", indexes = @Index(name = "idx_submission_files_lookup", columnList = "student_id,scope,ref_id"))
 public class SubmissionFile {

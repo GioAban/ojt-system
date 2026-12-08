@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RequiredMark } from "@/components/ui/label";
+import { ARCHIVED_TOOLTIP } from "@/lib/archivedSemester";
 
 const BASE = "/coordinator/announcements";
 const ACCEPT = ".pdf,.png,.jpg,.jpeg,.gif,.webp";
@@ -297,7 +298,8 @@ function AnnouncementForm({
 }
 
 export default function CoordinatorAnnouncements() {
-  const { semesterId, semester } = useSemester();
+  // Batch 24: readOnly = naka-archive ang semester
+  const { semesterId, semester, readOnly } = useSemester();
   const { data, loading, error, reload, refresh } = useSectionData<
     AnnouncementItem[]
   >(BASE, semesterId);
@@ -337,7 +339,8 @@ export default function CoordinatorAnnouncements() {
         actions={
           <Button
             type="button"
-            disabled={semesterId == null}
+            disabled={semesterId == null || readOnly}
+            title={readOnly ? ARCHIVED_TOOLTIP : undefined}
             onClick={() => setForm({ editing: null })}
           >
             <Plus className="h-4 w-4" /> New announcement

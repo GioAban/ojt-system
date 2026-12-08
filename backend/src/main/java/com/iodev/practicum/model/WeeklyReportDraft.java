@@ -4,6 +4,8 @@ import jakarta.persistence.*;
 import java.sql.Timestamp;
 
 /** Draft ng weekly report na isinusulat ng student sa system (JSON ang laman) */
+// Batch 24: read-only kapag naka-archive ang semester (ArchivedSemesterGuard)
+@jakarta.persistence.EntityListeners(com.iodev.practicum.service.ArchivedSemesterGuard.class)
 @Entity
 @Table(
         name = "weekly_report_drafts",

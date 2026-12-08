@@ -4,7 +4,7 @@ import jakarta.persistence.*;
 import java.sql.Timestamp;
 
 @Entity
-@EntityListeners(com.iodev.practicum.service.StatusChangeListener.class)
+@EntityListeners({com.iodev.practicum.service.StatusChangeListener.class, com.iodev.practicum.service.ArchivedSemesterGuard.class})
 @Table(name = "signed_weekly_reports")
 public class SignedWeeklyReport {
 

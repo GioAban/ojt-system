@@ -9,6 +9,8 @@ import java.sql.Timestamp;
  * affected_students = ilang student ang tumigil o nagsimulang mangailangan nito; files_kept = sa mga tumigil,
  * ilan ang may naiwang file (hindi binubura ang file).
  */
+// Batch 24: read-only kapag naka-archive ang semester (ArchivedSemesterGuard)
+@jakarta.persistence.EntityListeners(com.iodev.practicum.service.ArchivedSemesterGuard.class)
 @Entity
 @Table(name = "requirement_audience_changes", indexes = @Index(name = "idx_rac_requirement", columnList = "requirement_id"))
 public class RequirementAudienceChange {

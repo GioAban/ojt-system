@@ -8,6 +8,8 @@ import java.time.LocalDateTime;
  * Hiling ng student na magkaroon ng account (galing sa enrollment link).
  * Ang coordinator ang nag-aapprove o nagre-reject. Status: PENDING, APPROVED, REJECTED.
  */
+// Batch 24: read-only kapag naka-archive ang semester (ArchivedSemesterGuard)
+@jakarta.persistence.EntityListeners(com.iodev.practicum.service.ArchivedSemesterGuard.class)
 @Entity
 @Table(name = "enrollment_requests")
 public class EnrollmentRequest {

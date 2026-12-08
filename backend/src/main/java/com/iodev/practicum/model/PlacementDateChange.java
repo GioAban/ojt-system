@@ -8,6 +8,8 @@ import java.sql.Timestamp;
  * Talaan ng pagbabago ng petsa ng training (simula o katapusan). Idinadagdag lang, hindi binabago o binubura.
  * history_id = ang panahon sa student_department_history na kasalukuyan noong binago (null kung wala pang company).
  */
+// Batch 24: read-only kapag naka-archive ang semester (ArchivedSemesterGuard)
+@jakarta.persistence.EntityListeners(com.iodev.practicum.service.ArchivedSemesterGuard.class)
 @Entity
 @Table(name = "placement_date_changes", indexes = @Index(name = "idx_pdc_student", columnList = "student_id"))
 public class PlacementDateChange {

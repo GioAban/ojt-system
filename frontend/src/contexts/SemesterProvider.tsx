@@ -24,7 +24,10 @@ function hasToken() {
 }
 
 export function SemesterProvider({ children }: { children: ReactNode }) {
-  const [semesters, setSemesters] = useState<Semester[]>([]);
+  const [all, setAll] = useState<Semester[]>([]);
+  // Batch 24: hiwalay ang naka-archive; nakikita at napipili pa rin (read-only)
+  const semesters = useMemo(() => all.filter((s) => !s.isArchived), [all]);
+  const archivedSemesters = useMemo(() => all.filter((s) => s.isArchived), [all]);
   const [selectedId, setSelectedId] = useState<number | null>(readStoredId);
   const [loaded, setLoaded] = useState(() => !hasToken());
   const [error, setError] = useState("");
@@ -38,7 +41,7 @@ export function SemesterProvider({ children }: { children: ReactNode }) {
       .get<Semester[]>("/semesters")
       .then((res) => {
         if (cancelled) return;
-        setSemesters(res.data.filter((s) => !s.isArchived));
+        setAll(res.data);
         setError("");
       })
       .catch((err) => {
@@ -54,13 +57,13 @@ export function SemesterProvider({ children }: { children: ReactNode }) {
     };
   }, [reloadToken]);
 
-  // Ang napili kung valid pa; kung hindi, ang default na semester; kung wala, ang una
+  // Ang napili kung valid pa (kahit naka-archive); kung hindi, ang default na semester; kung wala, ang unang active
   const semesterId = useMemo(() => {
-    if (selectedId !== null && semesters.some((s) => s.id === selectedId))
+    if (selectedId !== null && all.some((s) => s.id === selectedId))
       return selectedId;
     const fallback = semesters.find((s) => s.isDefault) ?? semesters[0];
     return fallback ? fallback.id : null;
-  }, [selectedId, semesters]);
+  }, [selectedId, all, semesters]);
 
   const setSemesterId = useCallback((id: number) => {
     localStorage.setItem(STORAGE_KEY, String(id));
@@ -68,16 +71,21 @@ export function SemesterProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({
+    () => {
+      const semester = all.find((s) => s.id === semesterId) ?? null;
+      return {
       semesters,
+      archivedSemesters,
+      readOnly: Boolean(semester?.isArchived),
       semesterId,
-      semester: semesters.find((s) => s.id === semesterId) ?? null,
+      semester,
       setSemesterId,
       loaded,
       error,
       reload: () => setReloadToken((t) => t + 1),
-    }),
-    [semesters, semesterId, setSemesterId, loaded, error],
+      };
+    },
+    [all, semesters, archivedSemesters, semesterId, setSemesterId, loaded, error],
   );
 
   return (

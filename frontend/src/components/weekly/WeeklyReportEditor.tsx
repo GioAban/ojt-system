@@ -19,6 +19,7 @@ import {
   loadDraft, saveDraft,
   type WeeklyContent, type WeeklyHeader, type WeeklyRow,
 } from "@/lib/weeklyDraftStore";
+import { ARCHIVED_DRAFT, isArchivedError } from "@/lib/archivedSemester";
 
 interface ServerDetail {
   /** Checked na ng coordinator: babasahin lang */
@@ -31,7 +32,7 @@ interface SaveResult {
   draft: { content: string; clientUpdatedAt: number };
 }
 
-type Status = "local" | "syncing" | "synced" | "offline" | "error" | "locked";
+type Status = "local" | "syncing" | "synced" | "offline" | "error" | "locked" | "archived";
 
 const MAX_ROWS = 14;
 
@@ -95,6 +96,8 @@ const STATUS_TEXT: Record<Status, string> = {
   offline: "Offline: saved on this device, will sync when you're back online",
   error: "Saved on this device. Couldn't reach the server, will retry",
   locked: "Checked by your coordinator. It can't be changed anymore.",
+  // Batch 24: naka-archive ang semester: hindi na ipapadala (nananatili sa device)
+  archived: ARCHIVED_DRAFT,
 };
 
 function ReadOnly({ label, value }: { label: string; value: string }) {
@@ -178,6 +181,8 @@ function WeeklyReportEditorBody({ refId, onClose }: { refId: string; onClose: ()
         pushTimer.current = window.setTimeout(() => void push(), 800);
       }
     } catch (err) {
+      // Batch 24: naka-archive ang semester = huling sagot (hindi na inuulit; nananatili ang kopya sa device)
+      if (isArchivedError(err)) { lock(); setStatus("archived"); return; }
       // 409 = Checked na ng coordinator habang nag-e-edit
       if (axios.isAxiosError(err) && err.response?.status === 409) { lock(); return; }
       setStatus(navigator.onLine ? "error" : "offline");

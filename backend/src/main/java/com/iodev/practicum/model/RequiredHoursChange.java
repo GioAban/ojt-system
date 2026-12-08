@@ -10,6 +10,8 @@ import java.sql.Timestamp;
  * kind: "program" (binago ng director ang program; students_updated = ilang student na sumusunod sa program ang
  * nagbago), "student" (custom na halaga ng coordinator), "reset" (ibinalik sa program) o "backfill" (unang pag-start).
  */
+// Batch 24: read-only kapag naka-archive ang semester (ArchivedSemesterGuard)
+@jakarta.persistence.EntityListeners(com.iodev.practicum.service.ArchivedSemesterGuard.class)
 @Entity
 @Table(name = "required_hours_changes", indexes = {
         @Index(name = "idx_rhc_student", columnList = "student_id"),

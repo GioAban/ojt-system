@@ -6,8 +6,8 @@ import { useRefreshKey } from "@/lib/refresh";
 
 /** Ang semester na napili sa top nav */
 export function useSemesterSelection() {
-  const { semesters, loaded, error, semesterId, setSemesterId } = useSemester();
-  return { semesters, loaded, error, semesterId, setSemesterId };
+  const { semesters, archivedSemesters, loaded, error, semesterId, setSemesterId } = useSemester();
+  return { semesters, archivedSemesters, loaded, error, semesterId, setSemesterId };
 }
 
 interface SectionResult<T> {

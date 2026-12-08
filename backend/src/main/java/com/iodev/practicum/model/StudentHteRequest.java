@@ -3,6 +3,8 @@ package com.iodev.practicum.model;
 import jakarta.persistence.*;
 import java.sql.Timestamp;
 
+// Batch 24: read-only kapag naka-archive ang semester (ArchivedSemesterGuard)
+@jakarta.persistence.EntityListeners(com.iodev.practicum.service.ArchivedSemesterGuard.class)
 @Entity
 @Table(name = "student_hte_requests",
        uniqueConstraints = @UniqueConstraint(columnNames = {"student_id", "department_id"}))

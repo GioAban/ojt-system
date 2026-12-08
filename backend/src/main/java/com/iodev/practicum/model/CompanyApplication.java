@@ -10,6 +10,8 @@ import java.time.LocalDateTime;
  * Batch 19: inalis na ang pag-apply; ang talaan ay kasaysayan na lang. Ang naiwang PENDING ay naging RETIRED
  * (RetirePendingApplications). Walang binubura.
  */
+// Batch 24: read-only kapag naka-archive ang semester (ArchivedSemesterGuard)
+@jakarta.persistence.EntityListeners(com.iodev.practicum.service.ArchivedSemesterGuard.class)
 @Entity
 @Table(name = "company_applications",
         indexes = {

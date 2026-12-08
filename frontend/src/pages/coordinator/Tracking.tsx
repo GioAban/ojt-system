@@ -88,6 +88,8 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RequirementsBulkActions } from "@/components/tracking/BulkActions";
 import { useRowSelection } from "@/hooks/useRowSelection";
+import { ARCHIVED_TOOLTIP } from "@/lib/archivedSemester";
+import { useSemesterReadOnly } from "@/hooks/useSemesterReadOnly";
 
 type View = "requirements" | "weekly" | "dtr" | "midterm" | "final";
 type EmploymentField = "hiredDate" | "jobRelated" | "employabilityLevel";
@@ -286,8 +288,11 @@ function FilterChips<T extends string>({
 }
 
 export default function Tracking() {
+  // Batch 24: read-only kapag naka-archive ang semester
+  const { readOnly } = useSemesterReadOnly();
   const {
     semesters,
+    archivedSemesters,
     loaded: semestersLoaded,
     error: semestersError,
     semesterId,
@@ -422,7 +427,8 @@ export default function Tracking() {
   }, [notice]);
 
   const semesterName =
-    semesters.find((s) => s.id === semesterId)?.semester ?? "";
+    // Batch 24: kasama ang naka-archive na semester (napipili pa rin, read-only)
+    [...semesters, ...archivedSemesters].find((s) => s.id === semesterId)?.semester ?? "";
 
   const allStudents = data?.students ?? [];
   const placementCounts = {
@@ -1118,6 +1124,8 @@ export default function Tracking() {
                 </p>
                 <Button
                   type="button"
+                  disabled={readOnly}
+                  title={readOnly ? ARCHIVED_TOOLTIP : undefined}
                   onClick={() => setAddRequirementOpen(true)}
                 >
                   <Plus className="h-4 w-4" />
