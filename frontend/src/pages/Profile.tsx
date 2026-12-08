@@ -17,6 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { StudentSkillsEditor } from "@/components/skills/StudentSkillsEditor";
 import { ProfileSection, type ProfileField } from "@/components/profile/ProfileSection";
 import { EmailChangeDialog } from "@/components/profile/EmailChangeDialog";
+import { NamePlate } from "@/components/profile/NamePlate";
 import { useRefreshKey } from "@/lib/refresh";
 
 function formatHours(value: number | null) {
@@ -155,31 +156,31 @@ function StudentProfileView() {
 
   return (
     <DashboardLayout>
-      <h1 className="mb-4 text-xl font-bold tracking-tight sm:text-2xl">Profile</h1>
+      {/* Batch 25: maliit na label lang; ang pangalan sa name plate ang heading ng page */}
+      <p className="mb-2 text-sm font-medium text-muted-foreground">Profile</p>
       {error && <p className="text-sm text-destructive">{error}</p>}
       {!profile && !error && (
         <div className="grid gap-4 md:grid-cols-2" aria-busy="true">
-          <Skeleton className="h-24 w-full md:col-span-2" />
+          <Skeleton className="mx-auto aspect-[3.3/1] w-full max-w-[1100px] rounded-xl md:col-span-2" />
           <Skeleton className="h-56 w-full" />
           <Skeleton className="h-56 w-full" />
         </div>
       )}
       {profile && (
         <div className="flex flex-col gap-4">
-          <Card>
-            <CardContent className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <h2 className="min-w-0 break-words text-lg font-semibold">
-                {profile.firstname}{profile.details?.middleInitial ? ` ${profile.details.middleInitial.replace(/\.?$/, ".")}` : ""} {profile.lastname}
-              </h2>
+          <div className="flex flex-col gap-2">
+            <NamePlate profile={profile} />
+            {/* Batch 25: ang status at ang dating linya, sa ilalim ng plate */}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1">
               <span className={cn("rounded-full border px-2.5 py-0.5 text-xs font-medium", statusTone(profile.status))}>
                 {profile.status}
               </span>
-              <p className="w-full text-sm text-muted-foreground">
+              <p className="min-w-0 break-words text-sm text-muted-foreground">
                 {[profile.studentNumber, courseLine({ subjectCode: profile.details?.course, ojtSubjectCode: profile.details?.ojtSubjectCode }),
                   profile.semester].filter(Boolean).join(" · ")}
               </p>
-            </CardContent>
-          </Card>
+            </div>
+          </div>
 
           <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
             <div className="flex min-w-0 flex-col gap-4">

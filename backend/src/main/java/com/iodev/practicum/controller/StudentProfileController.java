@@ -90,7 +90,23 @@ public class StudentProfileController {
                 new ProfileDetails(s.getMiddleInitial(), s.getGender(), s.getYear(), s.getSubjectCode(),
                         s.getContact(), s.getBirthday(), s.getAddress(), s.getParent(), s.getGuardian(), s.getOjtSubjectCode(),
                         ContactNumbers.of(s)),
-                emailChanges.pending(s), StudentEmailChangeService.allowed(s), s.getEmailVerifiedAt() != null);
+                emailChanges.pending(s), StudentEmailChangeService.allowed(s), s.getEmailVerifiedAt() != null,
+                plateOf(coordinator));
+    }
+
+    /** Batch 25: program at college ng coordinator para sa name plate; null ang wala */
+    static com.iodev.practicum.dto.StudentProfileDtos.Plate plateOf(Coordinator coordinator) {
+        com.iodev.practicum.model.Program program = coordinator == null ? null : coordinator.getProgram();
+        com.iodev.practicum.model.College college = program == null ? null : program.getCollege();
+        return new com.iodev.practicum.dto.StudentProfileDtos.Plate(
+                blankToNull(program == null ? null : program.getName()),
+                blankToNull(college == null ? null : college.getName()));
+    }
+
+    private static String blankToNull(String v) {
+        if (v == null) return null;
+        String t = v.trim().replaceAll("\\s+", " ");
+        return t.isEmpty() ? null : t;
     }
 
     // ---------------------------------------------------------------------

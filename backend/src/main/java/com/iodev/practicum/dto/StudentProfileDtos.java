@@ -17,7 +17,15 @@ public final class StudentProfileDtos {
             /* Batch 11: naghihintay na bagong email (hindi pa nakukumpirma), at kung puwedeng magpalit */
             String pendingEmail, boolean emailChangeAllowed,
             /* Batch 16: napatunayan na ba ang email (kailangan ng Forgot password) */
-            boolean emailConfirmed) {}
+            boolean emailConfirmed,
+            /* Batch 25: para sa name plate sa Profile (read-only; galing sa program ng coordinator) */
+            Plate plate) {}
+
+    /**
+     * Batch 25: ang program (buong pangalan) at college ng coordinator ng student, para sa name plate.
+     * Ang null ay hindi ipinapakita (walang "null" o bakanteng linya).
+     */
+    public record Plate(String programName, String collegeName) {}
 
     /** PATCH /student/profile: ang mga field na puwedeng baguhin ng student (null = hindi babaguhin) */
     public record ProfileUpdate(String firstname, String lastname, String middleInitial, String gender,

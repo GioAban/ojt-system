@@ -25,6 +25,8 @@ export interface StudentProfile {
   emailChangeAllowed?: boolean;
   /** Batch 16: napatunayan na ang email (kailangan ng Forgot password) */
   emailConfirmed?: boolean;
+  /** Batch 25: para sa name plate (program at college ng coordinator); wala sa lumang naka-cache */
+  plate?: { programName: string | null; collegeName: string | null } | null;
 }
 
 export interface StudentProfileDetails {

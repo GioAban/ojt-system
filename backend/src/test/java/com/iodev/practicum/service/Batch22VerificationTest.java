@@ -784,7 +784,8 @@ class Batch22VerificationTest {
     void failedSendsAndTheDeliveryFlagShowTheWarning() throws Exception {
         World w = world(Coordinator.VERIFY_EMAIL);
         Student s = make(w, S.VERIFY_EMAIL);
-        LocalDateTime sentAt = LocalDateTime.now().minusSeconds(5);
+        // Batch 25: microseconds lang ang naiimbak ng MySQL (ni-round); ang 100 ns ng Windows ay minsang nagiging "mas bago"
+        LocalDateTime sentAt = LocalDateTime.now().minusSeconds(5).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
         s.setVerifyLinkSentAt(sentAt);
         em.flush();
         // Mas bagong link na: hindi minamarkahan ang lumang pumalya
