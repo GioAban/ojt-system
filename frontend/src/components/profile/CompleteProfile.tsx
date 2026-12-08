@@ -9,21 +9,26 @@ import { ContactNumbersEditor } from "@/components/students/ContactNumbersEditor
 import type { StudentProfile } from "@/types/studentProfile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { useSafeLogout } from "@/hooks/useSafeLogout";
 import { LogoutDialog } from "@/components/offline/LogoutDialog";
 import { RequiredMark } from "@/components/ui/label";
+import { AddressEditor } from "@/components/address/AddressEditor";
+import {
+  ADDRESS_ERROR_KEYS, type AddressErrors, addressErrorsOf, addressPayload, type AddressFormState, initialAddressState,
+  isAddressState, validateAddressState,
+} from "@/lib/address";
 
 interface Form {
   /** Batch 16: mga numero sa iisang linya ("a / b"), opsyonal */
   contact: string;
   birthday: string;
-  address: string;
+  /** Batch 29: bahagi-bahaging address (ang lumang tinype mula sa coordinator ay iniiwan kapag hindi binago) */
+  address: AddressFormState;
   parent: string;
   guardian: string;
 }
 
-type Errors = Partial<Record<keyof Form, string>>;
+type Errors = Partial<Record<keyof Form, string>> & AddressErrors;
 
 /** yyyy-MM-dd ngayon (oras ng browser), pinakamataas na petsa ng birthday */
 function todayIso() {
@@ -44,7 +49,7 @@ function validate(f: Form): Errors {
   else if (Object.keys(c.errors).length > 0) e.contact = Object.values(c.errors)[0];
   if (!f.birthday) e.birthday = "Birthday is required.";
   else if (f.birthday < "1950-01-01" || f.birthday > todayIso()) e.birthday = "Birthday is out of range.";
-  if (!f.address.trim()) e.address = "Address is required.";
+  Object.assign(e, validateAddressState(f.address));
   if (!f.parent.trim()) e.parent = "Parent's name is required.";
   return e;
 }
@@ -99,7 +104,7 @@ export function CompleteProfile({ profile, onDone }: { profile: StudentProfile; 
   const [form, setForm] = useState<Form>({
     contact: joinContacts(d ? contactsOf(d) : []) ?? "",
     birthday: d?.birthday ? d.birthday.slice(0, 10) : "",
-    address: d?.address ?? "",
+    address: initialAddressState(d?.address, d?.addressParts),
     parent: d?.parent ?? "",
     guardian: d?.guardian ?? "",
   });
@@ -112,17 +117,21 @@ export function CompleteProfile({ profile, onDone }: { profile: StudentProfile; 
     "complete-profile",
     { label: "Profile details (not saved)", link: "/student/home" },
     form,
-    setForm,
+    // Batch 29: ang lumang draft (tinype na address) ay hindi ginagamit para sa address
+    (v) => setForm((f) => ({ ...f, ...v, address: isAddressState(v?.address) ? v.address : f.address })),
   );
 
-  function set(key: keyof Form, value: string) {
+  function set(key: Exclude<keyof Form, "address">, value: string) {
     setForm((f) => ({ ...f, [key]: value }));
     if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }));
   }
 
   function focusFirst(found: Errors) {
     const first = Object.keys(found)[0];
-    if (first) document.getElementById(`cp-${first}`)?.focus();
+    if (!first) return;
+    // Batch 29: ang mga error ng address ay nasa AddressFields (aria-invalid)
+    if (first.startsWith("address")) document.querySelector<HTMLElement>('#cp-address [aria-invalid="true"]')?.focus();
+    else document.getElementById(`cp-${first}`)?.focus();
   }
 
   async function submit(e: FormEvent) {
@@ -136,7 +145,7 @@ export function CompleteProfile({ profile, onDone }: { profile: StudentProfile; 
     }
     setSaving(true);
     try {
-      await api.put("/student/profile/complete", form);
+      await api.put("/student/profile/complete", { ...form, ...addressPayload(form.address) });
       await draft.clear();
       onDone();
     } catch (err) {
@@ -208,17 +217,17 @@ export function CompleteProfile({ profile, onDone }: { profile: StudentProfile; 
             />
           </Field>
 
-          <Field id="address" label="Address" required hint="House no., street, barangay, town/city, province" error={errors.address}>
-            <Textarea
-              id="cp-address"
-              rows={2}
-              maxLength={255}
-              autoComplete="street-address"
-              value={form.address}
-              onChange={(e) => set("address", e.target.value)}
-              {...describe("address")}
-            />
-          </Field>
+          <div id="cp-address">
+            <AddressEditor idPrefix="cp-addr" label="Address" state={form.address} errors={addressErrorsOf(errors)}
+              onChange={(next) => {
+                setForm((f) => ({ ...f, address: next }));
+                setErrors((e) => {
+                  const n = { ...e };
+                  ADDRESS_ERROR_KEYS.forEach((k) => delete n[k]);
+                  return n;
+                });
+              }} />
+          </div>
 
           <Field id="parent" label="Parent's name" required error={errors.parent}>
             <Input

@@ -1,3 +1,4 @@
+import type { AddressView } from "@/lib/address";
 export interface StudentRow {
   id: number;
   studentNumber: string;
@@ -10,6 +11,8 @@ export interface StudentRow {
   email: string | null;
   birthday: string | null;
   address: string | null;
+  /** Batch 29: null = lumang tinype na address */
+  addressParts?: AddressView | null;
   subjectCode: string;
   status: string;
   archived: boolean;

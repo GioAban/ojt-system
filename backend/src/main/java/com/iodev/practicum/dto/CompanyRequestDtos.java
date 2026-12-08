@@ -56,7 +56,9 @@ public final class CompanyRequestDtos {
             List<String> skills,
             Boolean consent, Boolean supervisorPermission, String website,
             /* Kailangan kapag "Other" ang nature */
-            String natureOther) {}
+            String natureOther,
+            /* Batch 29: bahagi-bahaging address (kailangan sa public form); null = ang "address" na teksto */
+            com.iodev.practicum.service.AddressRules.Input addressParts) {}
 
     public record LinkMoaFile(Long id, String name, String contentType, long size) {}
 
@@ -80,7 +82,9 @@ public final class CompanyRequestDtos {
             boolean hasDepartments, List<LinkDepartmentView> departments, List<String> skills,
             String consentAt, String privacyVersion, List<DuplicateView> duplicates,
             /* Paliwanag ng "Other" (para sa Edit); ang "nature" ay ang ipinapakita */
-            String natureOther) {}
+            String natureOther,
+            /* Batch 29: null = lumang tinype na address */
+            com.iodev.practicum.service.AddressRules.View addressParts) {}
 
     public record RejectRequest(String reason) {}
 

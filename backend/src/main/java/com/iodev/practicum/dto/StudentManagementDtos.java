@@ -55,7 +55,9 @@ public class StudentManagementDtos {
             String moaState,
             Integer moaDaysLeft,
             /* Batch 22: pag-verify pagkatapos ng setup; null kapag hindi kailanman tinanong (hal. dating Registered) */
-            Verification verification) {}
+            Verification verification,
+            /* Batch 29: null = lumang tinype na address (o wala) */
+            com.iodev.practicum.service.AddressRules.View addressParts) {}
 
     /**
      * Batch 22. status: WAITING_EMAIL, WAITING_YOU, VERIFIED; verifiedBy: "Email", "You", o pangalan ng ibang

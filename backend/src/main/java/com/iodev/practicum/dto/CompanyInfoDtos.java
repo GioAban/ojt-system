@@ -12,7 +12,9 @@ public final class CompanyInfoDtos {
             String address, String contactNumber, String location,
             String supervisorName, String supervisorPosition, String startDate,
             /* Saan isusulat ang pagbabago ng supervisor: "department" o "company" (immediate supervisor) */
-            String supervisorEditTarget) {}
+            String supervisorEditTarget,
+            /* Batch 29: null = lumang tinype na address */
+            com.iodev.practicum.service.AddressRules.View addressParts) {}
 
     public record CompanyInfoResponse(Long semesterId, List<CompanyInfoRow> students) {}
 
@@ -27,4 +29,12 @@ public final class CompanyInfoDtos {
     }
 
     public record CompanyInfoEditResult(String value, long affected) {}
+
+    /** Batch 29: ang address form (bahagi-bahagi, o ang buong tinype kapag addressParts = null) */
+    public record AddressEdit(com.iodev.practicum.service.AddressRules.Input addressParts, String address,
+                              String previous) {}
+
+    /** Batch 29: ang naka-save na address, ang location (City, Province) at ang mga bahagi (null = tinype) */
+    public record AddressEditResult(String value, String location, long affected,
+                                    com.iodev.practicum.service.AddressRules.View addressParts) {}
 }

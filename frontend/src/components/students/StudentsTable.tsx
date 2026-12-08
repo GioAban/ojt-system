@@ -1,3 +1,5 @@
+import { AddressCell } from "@/components/address/AddressCell";
+import type { AddressInput } from "@/lib/address";
 import type { ReactNode } from "react";
 import { Archive, ArchiveRestore, Eye } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -36,7 +38,7 @@ const ACTIONS_W = 120;
  * ay laging nandiyan (bulk bar, View, Archive).
  */
 export function StudentsTable({
-  rows, offset, columns, hidden, view, selectedIds, pageAllSelected, onToggleSelect, onTogglePage, onSave,
+  rows, offset, columns, hidden, view, selectedIds, pageAllSelected, onToggleSelect, onTogglePage, onSave, onSaveAddress,
   onRequiredHours, onView, onArchive,
 }: {
   rows: StudentRow[];
@@ -50,6 +52,8 @@ export function StudentsTable({
   onToggleSelect: (id: number) => void;
   onTogglePage: () => void;
   onSave: (row: StudentRow, field: StudentField, value: string) => Promise<void>;
+  /** Batch 29: ang address form (dialog) */
+  onSaveAddress?: (row: StudentRow, payload: { address: string | null; addressParts: AddressInput | null; previous: string }) => Promise<void>;
   onRequiredHours: (row: StudentRow, hours: number | null, previous: number | null) => Promise<void>;
   onView: (id: number) => void;
   onArchive: (row: StudentRow) => void;
@@ -102,7 +106,9 @@ export function StudentsTable({
           : <span className="block px-2 py-1">{cellText(s, key) || empty()}</span>;
       case "address":
         return s.registered
-          ? <EditableCell value={s.address} label="Address" maxLength={255} onSave={(v) => onSave(s, "address", v)} />
+          ? <AddressCell address={s.address} parts={s.addressParts} required={false}
+              dialogTitle={`Address of ${s.firstname} ${s.lastname}`}
+              onSave={(payload) => (onSaveAddress ? onSaveAddress(s, payload) : Promise.resolve())} />
           : <span className="block break-words px-2 py-1">{s.address || empty()}</span>;
       case "company":
         return s.companyName ? <span className="block break-words">{s.companyName}</span> : empty("Not placed");

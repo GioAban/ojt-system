@@ -1,3 +1,5 @@
+import { AddressEditor } from "@/components/address/AddressEditor";
+import { ADDRESS_ERROR_KEYS, addressErrorsOf, addressPayload, type AddressFormState, initialAddressState, validateAddressState } from "@/lib/address";
 import { useRef, useState, type FormEvent } from "react";
 import { ChevronDown, Info, Loader2, Plus, Trash2 } from "lucide-react";
 import api from "@/lib/api";
@@ -96,7 +98,8 @@ export function CompanyFormDialog({
 
   const [name, setName] = useState(company?.name ?? "");
   const [natureId, setNatureId] = useState(company?.natureId ? String(company.natureId) : "");
-  const [address, setAddress] = useState(company?.address ?? "");
+  // Batch 29: bahagi-bahaging address; ang lumang tinype ay iniiwan hangga't hindi pinipindot ang "Update address"
+  const [address, setAddress] = useState<AddressFormState>(() => initialAddressState(company?.address, company?.addressParts));
   const [location, setLocation] = useState(company?.location ?? "");
   const [contactNumber, setContactNumber] = useState(company?.contactNumber ?? "");
   // "Other": kailangan ang paliwanag (nakalagay na kapag ine-edit)
@@ -144,7 +147,7 @@ export function CompanyFormDialog({
     const e: Record<string, string> = {};
     if (!name.trim()) e.name = "Enter the company name.";
     if (!natureId) e.natureId = "Select the nature of the company.";
-    if (!address.trim()) e.address = "Enter the company address.";
+    Object.assign(e, validateAddressState(address));
     // Batch 28: opsyonal ang contact number ng company (sinusuri kapag may laman)
     const contactProblem = companyContactError(contactNumber);
     if (contactProblem) e.contactNumber = contactProblem;
@@ -214,8 +217,9 @@ export function CompanyFormDialog({
       name: name.trim(),
       natureId: Number(natureId),
       natureOther: otherNature ? natureOther.trim() : null,
-      address: address.trim(),
-      location: location.trim(),
+      ...addressPayload(address),
+      // Batch 29: sa bahagi-bahaging address, ang location ay "City, Province" (ginagawa ng server)
+      location: address.mode === "parts" ? null : location.trim(),
       contactNumber: contactNumber.trim(),
       supervisorName: supervisor.name.trim(),
       supervisorPosition: supervisor.position.trim(),
@@ -304,13 +308,16 @@ export function CompanyFormDialog({
                   <Input id="co-contact" maxLength={CONTACT_MAX} aria-invalid={Boolean(errors.contactNumber)} value={contactNumber}
                     onChange={(e) => { setContactNumber(e.target.value); clear("contactNumber"); }} />
                 </Field>
-                <Field label="Address" htmlFor="co-address" required error={errors.address} className="sm:col-span-2">
-                  <Input id="co-address" maxLength={255} aria-invalid={Boolean(errors.address)} value={address}
-                    onChange={(e) => { setAddress(e.target.value); clear("address"); }} />
-                </Field>
-                <Field label="Location or landmark" htmlFor="co-location" error={errors.location} className="sm:col-span-2">
-                  <Input id="co-location" maxLength={255} value={location} onChange={(e) => setLocation(e.target.value)} />
-                </Field>
+                <div className="sm:col-span-2">
+                  <AddressEditor idPrefix="co-address" label="Company address" state={address} allowText
+                    errors={addressErrorsOf(errors)}
+                    onChange={(next) => { setAddress(next); clear(...ADDRESS_ERROR_KEYS); }} />
+                </div>
+                {address.mode !== "parts" && (
+                  <Field label="Location or landmark" htmlFor="co-location" error={errors.location} className="sm:col-span-2">
+                    <Input id="co-location" maxLength={255} value={location} onChange={(e) => setLocation(e.target.value)} />
+                  </Field>
+                )}
                 <Field label="Skills needed" htmlFor="co-skills" error={errors.skills} className="sm:col-span-2"
                   hint="Used to suggest this company to students. Press Enter or a comma after each skill.">
                   <div data-error={errors.skills ? "" : undefined}>

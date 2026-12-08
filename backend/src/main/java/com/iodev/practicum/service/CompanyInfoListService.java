@@ -50,7 +50,9 @@ public class CompanyInfoListService {
                       /* Batch 16: Student.accountDisplay (REGISTERED, NOT_REGISTERED, IMPORTED, TEMPORARY, EXPIRED, DISABLED) */
                       String accountState,
                       /* Batch 16: Subject code (hal. C223-C224) */
-                      String ojtSubjectCode) {
+                      String ojtSubjectCode,
+                      /* Batch 29: null = lumang tinype na address */
+                      AddressRules.View addressParts) {
 
         public Row(Long id, String studentNumber, String firstname, String lastname, String middleInitial,
                    String subjectCode, String year, String status,
@@ -63,7 +65,7 @@ public class CompanyInfoListService {
             this(id, studentNumber, firstname, lastname, middleInitial, subjectCode, year, status, companyId,
                     companyName, departmentId, departmentName, address, contactNumber, location, supervisorName,
                     supervisorPosition, supervisorEditTarget, startDate, endDate, deployedAt, requiredHours,
-                    requiredSource, programHours, renderedHours, null, null);
+                    requiredSource, programHours, renderedHours, null, null, null);
         }
 
         /** Ang dating anyo (walang required hours) */
@@ -75,7 +77,7 @@ public class CompanyInfoListService {
                    String startDate, String endDate, String deployedAt) {
             this(id, studentNumber, firstname, lastname, middleInitial, subjectCode, year, status, companyId,
                     companyName, departmentId, departmentName, address, contactNumber, location, supervisorName,
-                    supervisorPosition, supervisorEditTarget, startDate, endDate, deployedAt, null, null, null, null, null, null);
+                    supervisorPosition, supervisorEditTarget, startDate, endDate, deployedAt, null, null, null, null, null, null, null);
         }
 
         /** % ng required hours (0-100), hanggang 100 lang gaya ng Dashboard; null kapag walang required */
@@ -358,7 +360,8 @@ public class CompanyInfoListService {
                 s.getTrainingDuration(), RequiredHoursService.sourceOf(s),
                 RequiredHoursService.programHours(s.getCoordinator()),
                 s.getRenderedHours() == null ? BigDecimal.ZERO : s.getRenderedHours(),
-                s.accountDisplay(java.time.LocalDateTime.now()), s.getOjtSubjectCode());
+                s.accountDisplay(java.time.LocalDateTime.now()), s.getOjtSubjectCode(),
+                AddressRules.view(c.getAddressParts(), c.getAddress()));
     }
 
     /** Kung saan isusulat ang pagbabago ng supervisor: "department" o "company" (immediate supervisor) */

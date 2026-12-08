@@ -46,11 +46,13 @@ public final class StudentProfileDtos {
     public record ProfileDetails(
             String middleInitial, String gender, String year, String course,
             String contact, String birthday, String address, String parent, String guardian, String ojtSubjectCode,
-            List<String> contacts) {
+            List<String> contacts,
+            /* Batch 29: null = lumang tinype na address (o wala) */
+            com.iodev.practicum.service.AddressRules.View addressParts) {
         public ProfileDetails(String middleInitial, String gender, String year, String course, String contact,
                               String birthday, String address, String parent, String guardian) {
             this(middleInitial, gender, year, course, contact, birthday, address, parent, guardian, null,
-                    contact == null || contact.isBlank() ? List.of() : List.of(contact.trim()));
+                    contact == null || contact.isBlank() ? List.of() : List.of(contact.trim()), null);
         }
     }
 

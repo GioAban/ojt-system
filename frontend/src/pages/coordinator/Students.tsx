@@ -1,3 +1,4 @@
+import type { AddressInput } from "@/lib/address";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -320,6 +321,13 @@ export default function Students() {
     if (semesterId === null) return;
     const format = kind === "xlsx" ? "xlsx" : "csv";
     await downloadPost(`${BASE}/export`, exportBody(semesterId, sorted, shown, kind === "csv-all", format), `students.${format}`);
+  }
+
+  /** Batch 29: ang address form ng student (dialog sa table) */
+  async function saveAddress(row: StudentRow, payload: { address: string | null; addressParts: AddressInput | null; previous: string }) {
+    const res = await api.patch<StudentRow>(`${BASE}/${row.id}/address`, payload);
+    replaceRow(res.data);
+    notify.success(`Address updated for ${row.firstname} ${row.lastname}.`);
   }
 
   async function save(row: StudentRow, field: StudentField, value: string) {
@@ -658,6 +666,7 @@ export default function Students() {
                     onToggleSelect={toggleSelect}
                     onTogglePage={togglePage}
                     onSave={save}
+                    onSaveAddress={saveAddress}
                     onRequiredHours={saveRequiredHours}
                     onView={setViewId}
                     onArchive={setConfirm}

@@ -21,6 +21,7 @@ import { StudentSkillsEditor } from "@/components/skills/StudentSkillsEditor";
 import { ProfileSection, type ProfileField } from "@/components/profile/ProfileSection";
 import { EmailChangeDialog } from "@/components/profile/EmailChangeDialog";
 import { NamePlate } from "@/components/profile/NamePlate";
+import { ProfileAddress } from "@/components/profile/ProfileAddress";
 import { useRefreshKey } from "@/lib/refresh";
 
 function formatHours(value: number | null) {
@@ -42,8 +43,7 @@ const PERSONAL: ProfileField[] = [
 const CONTACT: ProfileField[] = [
   { key: "contacts", label: "Contact numbers", kind: "contacts", wide: true,
     hint: "Example: 0917 123 4567. You can add up to 5 numbers. The first one is your primary number." },
-  { key: "address", label: "Address", kind: "textarea", required: true, maxLength: 255, wide: true,
-    autoComplete: "street-address", hint: "House no., street, barangay, town/city, province" },
+  // Batch 29: ang address ay may sariling form (ProfileAddress)
 ];
 
 const FAMILY: ProfileField[] = [
@@ -191,7 +191,8 @@ function StudentProfileView() {
                 fields={PERSONAL} onSaved={saved}
                 description="Use your name as it appears in your school records. It's printed on reports." />
               <ProfileSection key={`contact-${version}`} id="contact" title="Contact and address" profile={profile}
-                fields={CONTACT} onSaved={saved} />
+                fields={CONTACT} onSaved={saved}
+                footer={<ProfileAddress profile={profile} onSaved={saved} />} />
               <ProfileSection key={`family-${version}`} id="family" title="Parent or guardian" profile={profile}
                 fields={FAMILY} onSaved={saved} description="Who we can contact in an emergency." />
             </div>

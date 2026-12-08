@@ -1,0 +1,13 @@
+{
+  "version": "TEST",
+  "source": "Gawa-gawang listahan para sa mga test (hindi totoong lugar o code)",
+  "provinces": [
+    { "code": "9900100000", "name": "Lalawigan Demo", "cities": [
+      { "code": "9900101000", "name": "City of Bayanihan", "barangays": [["9900101001", "Poblacion"], ["9900101002", "San Isidro"], ["9900101003", "Barangay 12"]] },
+      { "code": "9900102000", "name": "Masagana", "barangays": [["9900102001", "Mabuhay"]] }
+    ]},
+    { "code": "9900200000", "name": "Probinsya Dos", "cities": [
+      { "code": "9900201000", "name": "Maligaya", "barangays": [["9900201001", "Mabini"]] }
+    ]}
+  ]
+}

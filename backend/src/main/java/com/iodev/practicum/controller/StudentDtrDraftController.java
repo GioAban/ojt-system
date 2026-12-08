@@ -128,7 +128,9 @@ public class StudentDtrDraftController {
         if (company != null) {
             companyLine = nz(company.getName());
             String address = nz(company.getAddress());
-            String location = nz(company.getLocation());
+            // Batch 29: kasama na ang city at province sa bahagi-bahaging address (walang ulit)
+            String location = com.iodev.practicum.service.AddressFormat.isStructured(company.getAddressParts(), company.getAddress())
+                    ? "" : nz(company.getLocation());
             if (!address.isEmpty()) companyLine += (companyLine.isEmpty() ? "" : " ") + address;
             if (!location.isEmpty()) companyLine += (companyLine.isEmpty() ? "" : ", ") + location;
         }

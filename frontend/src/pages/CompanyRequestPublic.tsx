@@ -15,6 +15,8 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { RequiredMark } from "@/components/ui/label";
+import { AddressFields } from "@/components/address/AddressFields";
+import { ADDRESS_ERROR_KEYS, type AddressDraft, addressErrorsOf, EMPTY_ADDRESS, inputOf, validateAddress } from "@/lib/address";
 import { PrivacySheet } from "@/components/privacy/PrivacySheet";
 
 type Phase = "checking" | "open" | "closed" | "expired" | "invalid" | "error" | "done";
@@ -83,8 +85,8 @@ export default function CompanyRequestPublic() {
   const [natureId, setNatureId] = useState("");
   const [natureOther, setNatureOther] = useState("");
   const otherNature = isOtherNature(info?.natures ?? [], natureId);
-  const [address, setAddress] = useState("");
-  const [location, setLocation] = useState("");
+  // Batch 29: bahagi-bahaging address lang (ang location ay "City, Province", ginagawa ng server)
+  const [address, setAddress] = useState<AddressDraft>(() => ({ ...EMPTY_ADDRESS }));
   const [companyContactNumber, setCompanyContactNumber] = useState("");
   const [description, setDescription] = useState("");
   const [contactFullname, setContactFullname] = useState("");
@@ -158,7 +160,7 @@ export default function CompanyRequestPublic() {
     if (!natureId) e.natureId = "Select the nature of the company.";
     const otherProblem = natureOtherError(otherNature, natureOther);
     if (otherProblem) e.natureOther = otherProblem;
-    if (!address.trim()) e.address = "Enter the company address.";
+    Object.assign(e, validateAddress(address));
     // Batch 28: opsyonal ang contact number ng company at ang posisyon, contact number at email ng supervisor
     const companyContactProblem = companyContactError(companyContactNumber);
     if (companyContactProblem) e.companyContactNumber = companyContactProblem;
@@ -212,7 +214,8 @@ export default function CompanyRequestPublic() {
     // Walang MOA o file mula sa company; ang coordinator ang nagtatala ng MOA
     const data = {
       token,
-      companyName, natureId: Number(natureId), address, location, companyContactNumber, description,
+      companyName, natureId: Number(natureId), address: null, addressParts: inputOf(address), location: null,
+      companyContactNumber, description,
       contactFullname, contactPosition, contactNumber, contactEmail,
       idType: "", idNumber: "",
       hasDepartments,
@@ -321,14 +324,12 @@ export default function CompanyRequestPublic() {
                       onChange={(e) => { setNatureOther(e.target.value); clear("natureOther"); }} />
                   </Field>
                 )}
-                <Field label="Address" htmlFor="address" required error={errors.address}>
-                  <Input id="address" value={address} maxLength={255} autoComplete="street-address"
-                    aria-invalid={Boolean(errors.address)} onChange={(e) => { setAddress(e.target.value); clear("address"); }} />
-                </Field>
+                <fieldset className="flex flex-col gap-2">
+                  <legend className="mb-1 text-sm font-medium">Company address<RequiredMark /></legend>
+                  <AddressFields idPrefix="address" value={address} errors={addressErrorsOf(errors)}
+                    onChange={(next) => { setAddress(next); clear(...ADDRESS_ERROR_KEYS); }} />
+                </fieldset>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="City / Province" htmlFor="location" error={errors.location}>
-                    <Input id="location" value={location} maxLength={255} onChange={(e) => setLocation(e.target.value)} />
-                  </Field>
                   <Field label="Company contact number" htmlFor="companyContact" error={errors.companyContactNumber}
                     hint={CONTACT_HINT}>
                     <Input id="companyContact" value={companyContactNumber} maxLength={CONTACT_MAX} autoComplete="tel"

@@ -14,5 +14,7 @@ public final class StudentAccountDtos {
             String birthday,
             String address,
             String parent,
-            String guardian) {}
+            String guardian,
+            /* Batch 29: bahagi-bahaging address; null = ang "address" na teksto (hindi binago = iniiwan) */
+            com.iodev.practicum.service.AddressRules.Input addressParts) {}
 }

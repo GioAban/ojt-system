@@ -1,3 +1,6 @@
+import { AddressCell } from "@/components/address/AddressCell";
+import { patchCompanyAddress } from "@/components/company-info/api";
+import { type AddressInput, isOldAddress } from "@/lib/address";
 import { Fragment, useState } from "react";
 import {
   Archive, ArchiveRestore, CheckCircle2, Ellipsis, Info, Paperclip, Pencil, Plus, Search, WifiOff,
@@ -135,6 +138,16 @@ export function CompanyListing({
     onChanged();
   }
 
+  /** Batch 29: ang address form ng company */
+  async function saveAddress(r: ListingRow, payload: { address: string | null; addressParts: AddressInput | null; previous: string }) {
+    const res = await patchCompanyAddress(r.companyId, payload);
+    list.patchRows((x) => x.companyId === r.companyId,
+      { address: res.value, location: res.location, addressParts: res.addressParts });
+    notify.success(res.affected > 1 ? `Saved. Applies to ${students(res.affected)} at ${r.company}.` : "Company address saved.");
+    list.reload();
+    onChanged();
+  }
+
   function companyField(r: ListingRow, field: "name" | "address" | "location" | "contactNumber", key: keyof ListingRow) {
     const current = (r[key] as string | null) ?? null;
     const n = r.companyStudents;
@@ -231,8 +244,11 @@ export function CompanyListing({
         );
       }
       case "address":
-        return edit ? <EditableCell field="address" value={r.address} label="Address" kind="multiline" maxLength={255}
-          validate={(v) => (v ? null : "Address is required.")} {...companyField(r, "address", "address")} />
+        // Batch 29: address form sa dialog (bahagi-bahagi, o ang buong tinype)
+        return edit ? <AddressCell address={r.address} parts={r.addressParts} dialogTitle={`Address of ${r.company}`}
+          description={r.companyStudents > 0 ? `Applies to ${students(r.companyStudents)} at this company.`
+            : "Applies to every department of this company."}
+          onSave={(payload) => saveAddress(r, payload)} />
           : <span className="block px-2 py-1">{text(r.address)}</span>;
       case "location":
         return edit ? <EditableCell field="location" value={r.location} label="Location" maxLength={255}
@@ -362,7 +378,10 @@ export function CompanyListing({
       case "departmentStatus": return r.departmentId === null ? text(null) : r.departmentArchived ? "Archived" : "Active";
       case "company": return <span className="font-medium">{r.company}</span>;
       case "nature": return text(r.nature);
-      case "address": return text(r.address);
+      // Batch 29: maliit na paalala sa lumang tinype na address (ang pag-edit ay sa Edit company)
+      case "address": return isOldAddress(r.address, r.addressParts) && canEdit(r)
+        ? <>{text(r.address)}<span className="block text-xs text-muted-foreground">Old format. Tap to update the address.</span></>
+        : text(r.address);
       case "location": return text(r.location);
       case "contact": return text(r.contact);
       case "supervisor": return text(r.supervisor);

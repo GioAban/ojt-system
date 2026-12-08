@@ -29,7 +29,11 @@ public class Company {
 
     private String location;
 
-    @Column(name = "contact_number") // Batch 28: opsyonal (NULL-able sa database: CompanyOptionalContactsMigration)
+    /** Batch 29: ang bahagi-bahaging address (null / walang laman = lumang teksto lang) */
+    @jakarta.persistence.Embedded
+    private AddressParts addressParts;
+
+    @Column(name = "contact_number") // Batch 28: opsyonal (NULL-able sa database: CompanyOptionalContacts)
     private String contactNumber;
 
     @Column(name = "imsup_fullname", nullable = false)
@@ -116,6 +120,9 @@ public class Company {
 
     public String getAddress() { return address; }
     public void setAddress(String address) { this.address = address; }
+
+    public AddressParts getAddressParts() { return addressParts; }
+    public void setAddressParts(AddressParts addressParts) { this.addressParts = addressParts; }
 
     public String getLocation() { return location; }
     public void setLocation(String location) { this.location = location; }

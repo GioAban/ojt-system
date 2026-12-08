@@ -44,6 +44,7 @@ public class CompanyLinkRequestService {
 
 
     @Autowired private CompanyRepository companyRepository;
+    @Autowired private PsgcList psgc;
     @Autowired private DepartmentRepository departmentRepository;
     @Autowired private DepartmentMoaFileRepository moaFiles;
     @Autowired private CompanyNatureRepository natureRepository;
@@ -58,9 +59,13 @@ public class CompanyLinkRequestService {
      *                 (ang coordinator ang nagtatala nito). false = review ng coordinator.
      */
     public FieldErrors validate(LinkRequestInput in, boolean isPublic) {
+        return validate(in, isPublic, null);
+    }
+
+    /** @param currentAddress ang kasalukuyang address (review ng coordinator); null sa public form */
+    public FieldErrors validate(LinkRequestInput in, boolean isPublic, String currentAddress) {
         FieldErrors e = new FieldErrors();
         String name = clean(in.companyName());
-        String address = clean(in.address());
         String location = clean(in.location());
         String contact = SupervisorResolver.cleanContact(in.companyContactNumber());
         String description = in.description() == null ? "" : in.description().trim();
@@ -74,8 +79,8 @@ public class CompanyLinkRequestService {
             String natureError = CompanyNatures.problem(chosen, in.natureOther());
             if (natureError != null) e.add("natureOther", natureError);
         }
-        if (address.isEmpty()) e.add("address", "Enter the company address.");
-        else if (address.length() > 255) e.add("address", "Address is too long (max 255 characters).");
+        // Batch 29: bahagi-bahaging address; ang buong tinype ay sa review ng coordinator lang (Q5)
+        AddressRules.resolve(psgc, e, "address", in.addressParts(), in.address(), currentAddress, !isPublic, true);
         if (location.length() > 255) e.add("location", "Location is too long (max 255 characters).");
         // Batch 28: opsyonal ang contact number ng company (sinusuri kapag may laman)
         String contactProblem = SupervisorResolver.companyContactProblem(contact);
@@ -190,7 +195,7 @@ public class CompanyLinkRequestService {
         c.setSemester(link.getSemester());
         c.setRequestSource(SOURCE);
         c.setRequestStatus(PENDING);
-        applyCompany(c, in);
+        applyCompany(c, in, false);
         c = companyRepository.save(c);
 
         for (LinkDepartmentInput row : rowsOf(in)) {
@@ -227,7 +232,7 @@ public class CompanyLinkRequestService {
     /** Pag-edit ng buong hiling (napatunayan na ng validate). Ang inalis na department ay ina-archive. */
     public void edit(Company c, LinkRequestInput in) {
         requirePending(c);
-        applyCompany(c, in);
+        applyCompany(c, in, true);
         companyRepository.save(c);
 
         boolean hasDepartments = Boolean.TRUE.equals(in.hasDepartments());
@@ -426,7 +431,8 @@ public class CompanyLinkRequestService {
                     first == null || first.getPrivacyConsentAt() == null ? null : first.getPrivacyConsentAt().toString(),
                     first == null ? null : first.getPrivacyNoticeVersion(),
                     duplicates,
-                    CompanyNatures.isOther(c.getNature()) ? CompanyNatures.cleanOther(c.getNatureOther()) : null));
+                    CompanyNatures.isOther(c.getNature()) ? CompanyNatures.cleanOther(c.getNatureOther()) : null,
+                    AddressRules.view(c.getAddressParts(), c.getAddress())));
         }
         return out;
     }
@@ -442,13 +448,16 @@ public class CompanyLinkRequestService {
         return rows.isEmpty() ? List.of() : List.of(rows.get(0));
     }
 
-    private void applyCompany(Company c, LinkRequestInput in) {
+    /** coordinator: puwede ang buong tinype na address (napatunayan na ng validate) */
+    private void applyCompany(Company c, LinkRequestInput in, boolean coordinator) {
         CompanyNature nature = in.natureId() == null ? null : natureRepository.findById(in.natureId()).orElse(null);
         c.setName(clean(in.companyName()));
         c.setNature(nature);
         c.setNatureOther(CompanyNatures.storedOther(nature, in.natureOther()));
-        c.setAddress(clean(in.address()));
-        c.setLocation(emptyToNull(clean(in.location())));
+        // Batch 29: ang location ay napapalitan ng "City, Province" kapag bahagi-bahagi ang address
+        if (in.location() != null || c.getId() == null) c.setLocation(emptyToNull(clean(in.location())));
+        AddressRules.applyTo(c, AddressRules.resolve(psgc, new FieldErrors(), "address", in.addressParts(), in.address(),
+                c.getAddress(), coordinator, true));
         c.setContactNumber(SupervisorResolver.cleanContactOrNull(in.companyContactNumber()));
         c.setDescription(in.description() == null ? null : emptyToNull(in.description().trim()));
         c.setImsupFullname(clean(in.contactFullname()));

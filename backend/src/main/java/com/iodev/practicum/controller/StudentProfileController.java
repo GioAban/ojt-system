@@ -15,6 +15,8 @@ import com.iodev.practicum.service.FieldErrors;
 import com.iodev.practicum.service.StudentProfileService;
 import com.iodev.practicum.service.StudentEmailChangeService;
 import com.iodev.practicum.service.PreparedChange;
+import com.iodev.practicum.service.AddressRules;
+import tools.jackson.databind.json.JsonMapper;
 import com.iodev.practicum.dto.StudentProfileDtos.EmailChangeRequest;
 import com.iodev.practicum.dto.StudentProfileDtos.EmailChangeSent;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -89,7 +91,7 @@ public class StudentProfileController {
                 s.needsProfile(),
                 new ProfileDetails(s.getMiddleInitial(), s.getGender(), s.getYear(), s.getSubjectCode(),
                         s.getContact(), s.getBirthday(), s.getAddress(), s.getParent(), s.getGuardian(), s.getOjtSubjectCode(),
-                        ContactNumbers.of(s)),
+                        ContactNumbers.of(s), AddressRules.view(s.getAddressParts(), s.getAddress())),
                 emailChanges.pending(s), StudentEmailChangeService.allowed(s), s.getEmailVerifiedAt() != null,
                 plateOf(coordinator));
     }
@@ -118,7 +120,8 @@ public class StudentProfileController {
      * Batch 16: course = Course code (itinatala sa Account history); contacts = lahat ng contact number (hanggang 5).
      */
     private static final List<String> EDITABLE = List.of("firstname", "lastname", "middleInitial", "gender",
-            "birthday", "year", "course", "contact", "contacts", "address", "parent", "guardian");
+            "birthday", "year", "course", "contact", "contacts", "address", "parent", "guardian", "addressParts");
+    private static final JsonMapper JSON = JsonMapper.builder().build();
     /** Kailangang may laman (Batch 16: opsyonal na ang contact number) */
     private static final Set<String> REQUIRED = Set.of("firstname", "lastname", "gender", "course", "birthday",
             "address", "parent");
@@ -148,8 +151,17 @@ public class StudentProfileController {
         List<String> identity = new ArrayList<>();
         // Batch 26: ang pagbabago ng course ay hinahanap ayon sa key ng field, hindi sa label (na puwedeng mapalitan)
         PreparedChange courseChange = null;
+        // Batch 29: ang address ng student ay bahagi-bahagi (addressParts). Ang lumang tinype na hindi binago ay
+        // hindi ginagalaw; ang bagong tinype na teksto ay hindi tinatanggap mula sa student.
+        if (body.containsKey("addressParts") || body.containsKey("address")) {
+            AddressRules.Input parts = body.get("addressParts") == null ? null
+                    : JSON.convertValue(body.get("addressParts"), AddressRules.Input.class);
+            String text = body.containsKey("address") && body.get("address") != null ? body.get("address").toString() : null;
+            PreparedChange change = studentProfiles.checkAddress(s, parts, text, false, true, errors);
+            if (change != null && !change.unchanged()) changes.add(change);
+        }
         for (String key : EDITABLE) {
-            if (!body.containsKey(key)) continue;
+            if (!body.containsKey(key) || key.equals("address") || key.equals("addressParts")) continue;
             Object raw = body.get(key);
             // Batch 16: ang contacts ay listahan ng numero, sa ayos (ang una ang pangunahin)
             String value = raw instanceof List<?> list
@@ -249,7 +261,8 @@ public class StudentProfileController {
             errors.add("contact", e.getMessage());
         }
         String birthday = required(errors, "birthday", "Birthday", () -> studentProfiles.validBirthday(r.birthday()));
-        String address = required(errors, "address", "Address", () -> studentProfiles.validAddress(r.address()));
+        // Batch 29: bahagi-bahaging address; ang lumang tinype (hal. mula sa coordinator) na hindi binago ay iniiwan
+        PreparedChange addressChange = studentProfiles.checkAddress(s, r.addressParts(), r.address(), false, true, errors);
         String parent = required(errors, "parent", "Parent's name", () -> studentProfiles.validShortText(r.parent(), "Parent's name"));
         String guardian = null;
         try {
@@ -261,7 +274,7 @@ public class StudentProfileController {
 
         if (!contacts.isEmpty()) ContactNumbers.apply(s, contacts);
         s.setBirthday(birthday);
-        s.setAddress(address);
+        if (addressChange != null) addressChange.run();
         s.setParent(parent);
         s.setGuardian(guardian);
         s.setProfileCompletedAt(LocalDateTime.now());

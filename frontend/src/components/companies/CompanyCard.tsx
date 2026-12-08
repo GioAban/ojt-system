@@ -1,3 +1,5 @@
+import { UpdateAddressNudge } from "@/components/address/UpdateAddressNudge";
+import { isOldAddress } from "@/lib/address";
 import { useState } from "react";
 import {
   Archive,
@@ -183,10 +185,14 @@ export function CompanyCard({
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                 <span>
                   {company.address}
-                  {company.location && (
+                  {/* Batch 29: kasama na ang city at province sa bahagi-bahaging address (walang ulit) */}
+                  {company.location && !company.addressParts && (
                     <span className="block text-xs text-muted-foreground">
                       {company.location}
                     </span>
+                  )}
+                  {isOldAddress(company.address, company.addressParts) && (
+                    <UpdateAddressNudge className="mt-1" onUpdate={company.archived ? undefined : onEditCompany} />
                   )}
                 </span>
               </span>

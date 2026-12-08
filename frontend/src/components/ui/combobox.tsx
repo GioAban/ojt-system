@@ -10,6 +10,21 @@ export interface ComboboxOption {
   disabled?: boolean
   /** Maliit na paliwanag sa ilalim ng label (hal. "2 of 3 slots used") */
   hint?: string
+  /** Batch 29: iba pang tekstong hinahanap (hal. ang opisyal na "City of Urdaneta" para sa "Urdaneta City") */
+  keywords?: string
+  /** Batch 29: laging nakikita kahit ano ang hinahanap (hal. "My barangay isn't listed") */
+  sticky?: boolean
+}
+
+/** Batch 29: maliit na titik at walang tuldik, para ang "nino" ay tumugma sa "Niño" */
+function searchKey(v: string) {
+  return v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim()
+}
+
+function matchesOption(item: ComboboxOption, query: string) {
+  const q = searchKey(query)
+  if (!q || item.sticky) return true
+  return searchKey(item.label).includes(q) || (item.keywords ? searchKey(item.keywords).includes(q) : false)
 }
 
 interface SearchableSelectProps {
@@ -49,6 +64,8 @@ export function SearchableSelect({
       onValueChange={(item) => onChange(item ? item.value : null)}
       itemToStringLabel={(item) => item.label}
       isItemEqualToValue={(a, b) => a.value === b.value}
+      // Batch 29: kapag may keywords ang mga option, hinahanap din ang mga iyon
+      filter={options.some((o) => o.keywords || o.sticky) ? matchesOption : undefined}
       disabled={disabled}
     >
       <div className="relative">

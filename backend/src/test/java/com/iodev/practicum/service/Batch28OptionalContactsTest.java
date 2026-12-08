@@ -273,7 +273,9 @@ class Batch28OptionalContactsTest {
         b.put("token", link.getToken());
         b.put("companyName", name);
         b.put("natureId", natureId);
-        b.put("address", "1 Sample St, Made-up City");
+        // Batch 29: bahagi-bahaging address lang sa public form (gawa-gawang listahan: batch29/psgc-test.json)
+        b.put("addressParts", Map.of("street", "1 Sample St", "provinceCode", "9900100000", "cityCode", "9900101000",
+                "barangayCode", "9900101001"));
         b.put("companyContactNumber", "(075) 000 0000");
         b.put("contactFullname", "Ana Cruz");
         b.put("contactPosition", "HR Head");

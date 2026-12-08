@@ -1,3 +1,4 @@
+import type { AddressView } from "@/lib/address";
 import type { MaterialItem } from "@/types/requirements";
 
 export interface StudentProfile {
@@ -37,6 +38,8 @@ export interface StudentProfileDetails {
   contact: string | null;
   birthday: string | null;
   address: string | null;
+  /** Batch 29: null = lumang tinype na address */
+  addressParts?: AddressView | null;
   parent: string | null;
   guardian: string | null;
   /** Batch 16: Subject code (itinatakda ng coordinator; read-only dito) */

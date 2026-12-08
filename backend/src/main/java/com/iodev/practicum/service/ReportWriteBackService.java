@@ -345,7 +345,11 @@ public class ReportWriteBackService {
                 return new Checked(c, new ApplyPreviewRow(c.key(), who, label, old, clean(c.value()), 0, e.getMessage()), null);
             }
         }
-        if (!field.equals("name") && !field.equals("address")) {
+        // Batch 29 (Q6): ang address ng company ay binabago sa address form, hindi mula sa report
+        if (field.equals("address")) {
+            return problem(c, who, "Change the company address in its address form (Host Training Estab.). It stays changed in this report only.");
+        }
+        if (!field.equals("name")) {
             return problem(c, who, "That field can't be changed from a report.");
         }
         String old = field.equals("name") ? nz(co.getName()) : nz(co.getAddress());

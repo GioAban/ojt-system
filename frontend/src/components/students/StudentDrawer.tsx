@@ -1,3 +1,5 @@
+import { AddressCell } from "@/components/address/AddressCell";
+import type { AddressInput } from "@/lib/address";
 import { useEffect, useState } from "react";
 import { CompanyHistory } from "@/components/students/CompanyHistory";
 import { InfoItem, InfoSection, PlacementSections } from "@/components/students/StudentInfoSections";
@@ -151,6 +153,14 @@ export function StudentDrawer({ studentId, onClose, onRowChange }: Props) {
     notify.success(`${LABELS[field] ?? "Field"} updated.`);
   }
 
+  async function saveAddress(payload: { address: string | null; addressParts: AddressInput | null; previous: string }) {
+    if (studentId === null) return;
+    const res = await api.patch<StudentRow>(`/coordinator/student-management/${studentId}/address`, payload);
+    setDetail((cur) => (cur ? { ...cur, student: res.data } : cur));
+    onRowChange?.(res.data);
+    notify.success("Address updated.");
+  }
+
   async function resetAccount() {
     if (studentId === null) return;
     setSaving(true);
@@ -265,7 +275,9 @@ export function StudentDrawer({ studentId, onClose, onRowChange }: Props) {
                       <EditableCell value={d.guardian} label="Guardian" maxLength={255} onSave={(v) => saveField("guardian", v)} />
                     </EditItem>
                     <EditItem label="Address" wide>
-                      <EditableCell value={d.student.address} label="Address" maxLength={255} onSave={(v) => saveField("address", v)} />
+                      {/* Batch 29: address form sa dialog; ang buong tinype ay puwede sa coordinator (Q5) */}
+                      <AddressCell address={d.student.address} parts={d.student.addressParts} required={false}
+                        dialogTitle={`Address of ${fullName(d.student)}`} onSave={saveAddress} />
                     </EditItem>
                   </>
                 ) : (

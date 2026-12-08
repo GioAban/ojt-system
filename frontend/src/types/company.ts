@@ -1,3 +1,4 @@
+import type { AddressView } from "@/lib/address";
 export interface DepartmentItem {
   id: number;
   name: string | null;
@@ -20,6 +21,8 @@ export interface CompanyItem {
   id: number;
   name: string;
   address: string;
+  /** Batch 29: null = lumang tinype na address */
+  addressParts?: AddressView | null;
   location: string | null;
   contactNumber: string;
   natureId: number | null;

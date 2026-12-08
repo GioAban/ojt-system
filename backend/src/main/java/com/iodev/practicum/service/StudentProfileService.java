@@ -28,6 +28,7 @@ public class StudentProfileService {
     private static final Pattern EMAIL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
 
     @Autowired private StudentManagementRepository repository;
+    @Autowired private PsgcList psgc;
     @Autowired private AccountEmailService accountEmails;
     @Autowired private EmailTokenService emailTokens;
 
@@ -164,6 +165,24 @@ public class StudentProfileService {
         return next;
     }
 
+    /**
+     * Batch 29: ang address form ng student (bahagi-bahagi, o ang buong tinype kapag allowText).
+     * KEEP (hindi binago) = walang ginagawa. Ang coordinator ay hindi naglalagay ng address ng hindi pa rehistradong
+     * student (gaya ng ibang personal na field).
+     * @param errors kung saan ilalagay ang mga error bawat bahagi (addressStreet, addressProvince, …)
+     * @return null kapag may error
+     */
+    public PreparedChange checkAddress(Student s, AddressRules.Input parts, String text, boolean allowText,
+                                       boolean required, FieldErrors errors) {
+        AddressRules.Change ch = AddressRules.resolve(psgc, errors, "address", parts, text, s.getAddress(), allowText, required);
+        if (!errors.isEmpty()) return null;
+        String old = s.getAddress() == null ? "" : s.getAddress().trim();
+        if (ch.kind() == AddressRules.Kind.KEEP) return new PreparedChange(labelOf("address"), old, old, 1, null);
+        if (allowText) sensitive(s, ch.text() == null ? "" : ch.text(), null);
+        String next = ch.text() == null ? "" : ch.text();
+        return new PreparedChange(labelOf("address"), old, next, 1, () -> AddressRules.applyTo(s, ch));
+    }
+
     // ---------------------------------------------------------------------
     // Pag-edit ng isang field
     // ---------------------------------------------------------------------
@@ -279,7 +298,8 @@ public class StudentProfileService {
                 };
             }
             case "birthday" -> { next = sensitive(s, raw, validBirthday(raw)); set = s::setBirthday; }
-            case "address" -> { next = sensitive(s, raw, validAddress(raw)); set = s::setAddress; }
+            // Batch 29: buong tinype na address (coordinator, Q5): binubura ang mga bahagi
+            case "address" -> { next = sensitive(s, raw, validAddress(raw)); set = v -> { s.setAddress(v); s.setAddressParts(null); }; }
             case "parent" -> { next = sensitive(s, raw, validShortText(raw, "Parent")); set = s::setParent; }
             case "guardian" -> { next = sensitive(s, raw, validShortText(raw, "Guardian")); set = s::setGuardian; }
             default -> throw ActionException.bad("That field can't be edited here.");

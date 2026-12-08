@@ -1,3 +1,4 @@
+import type { AddressView } from "@/lib/address";
 /** Batch 13: isang row ng Companies → Company & department list (isang department, o company na walang department) */
 export interface ListingRow {
   key: string;
@@ -7,6 +8,8 @@ export interface ListingRow {
   natureId: number | null;
   nature: string | null;
   address: string | null;
+  /** Batch 29: null = lumang tinype na address */
+  addressParts?: AddressView | null;
   location: string | null;
   contact: string | null;
   department: string | null;

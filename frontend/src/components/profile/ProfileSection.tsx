@@ -91,13 +91,14 @@ interface Props {
   fields: ProfileField[];
   profile: StudentProfile;
   onSaved: (profile: StudentProfile) => void;
+  footer?: React.ReactNode;
 }
 
 /**
  * Isang bahagi ng Profile na may sariling Edit / Save. Ang tinatype ay itinatabi sa device hanggang ma-save
  * (offline o naputol ang koneksyon), gaya ng Complete your profile.
  */
-export function ProfileSection({ id, title, description, fields, profile, onSaved }: Props) {
+export function ProfileSection({ id, title, description, fields, profile, onSaved, footer }: Props) {
   const initial = (): Values => Object.fromEntries(fields.map((f) => [f.key, profileValue(profile, f.key)]));
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState<Values>(initial);
@@ -261,6 +262,8 @@ export function ProfileSection({ id, title, description, fields, profile, onSave
             </div>
           </form>
         )}
+        {/* Batch 29: hal. ang address (may sariling form) */}
+        {footer && <div className="mt-4 border-t pt-4">{footer}</div>}
       </CardContent>
     </Card>
   );

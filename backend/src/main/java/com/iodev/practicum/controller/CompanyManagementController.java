@@ -34,6 +34,7 @@ import com.iodev.practicum.model.DepartmentMoaFile;
 import com.iodev.practicum.repository.DepartmentMoaFileRepository;
 import com.iodev.practicum.service.FieldErrors;
 import com.iodev.practicum.service.SkillService;
+import com.iodev.practicum.service.AddressRules;
 import com.iodev.practicum.service.SupervisorResolver;
 
 
@@ -42,6 +43,7 @@ import com.iodev.practicum.service.SupervisorResolver;
 public class CompanyManagementController {
 
     @Autowired private com.iodev.practicum.service.CompanySlots companySlots;
+    @Autowired private com.iodev.practicum.service.PsgcList psgc;
 
     @Autowired private com.iodev.practicum.repository.DeploymentQueries deploymentQueries;
 
@@ -129,7 +131,8 @@ public class CompanyManagementController {
                     Boolean.TRUE.equals(c.getIsArchived()), placed, slots, deptItems,
                     skillsOf.getOrDefault(c.getId(), List.of()),
                     CompanyNatures.isOther(nature) ? CompanyNatures.cleanOther(c.getNatureOther()) : null,
-                    deployedByCompany.getOrDefault(c.getId(), 0L)));
+                    deployedByCompany.getOrDefault(c.getId(), 0L),
+                    AddressRules.view(c.getAddressParts(), c.getAddress())));
         }
 
         List<NatureItem> natures = natureRepository.findAll(Sort.by("name")).stream()
@@ -157,6 +160,8 @@ public class CompanyManagementController {
         if (Boolean.TRUE.equals(semester.getIsArchived())) throw new com.iodev.practicum.service.SemesterArchivedException(); // Batch 24: pare-parehong 409
 
         FieldErrors errors = validateCompany(request);
+        AddressRules.Change address = AddressRules.resolve(psgc, errors, "address", request.addressParts(),
+                request.address(), null, true, true);
         validateDepartments(errors, request, null);
         if (request.skills() != null && !errors.map().containsKey("skills")) {
             String skillsLimit = skillService.companyProblem(request.skills(), 0);
@@ -175,6 +180,7 @@ public class CompanyManagementController {
         company.setSemester(semester);
         company.setIsArchived(false);
         applyCompany(company, request, nature);
+        AddressRules.applyTo(company, address);
         company = companyRepository.save(company);
         long naStudents = applyDepartments(company, request);
         if (request.skills() != null) skillService.setCompanySkills(company, request.skills());
@@ -197,6 +203,9 @@ public class CompanyManagementController {
 
         if (request == null) return bad("Request body is required.");
         FieldErrors errors = validateCompany(request);
+        // Batch 29: ang lumang tinype na address na hindi binago ay hindi ginagalaw (KEEP)
+        AddressRules.Change address = AddressRules.resolve(psgc, errors, "address", request.addressParts(),
+                request.address(), company.getAddress(), true, true);
         validateDepartments(errors, request, company);
         // Batch 14: hanggang 30 skills (ang dating mas marami ay puwedeng magbawas lang)
         if (request.skills() != null && !errors.map().containsKey("skills")) {
@@ -214,6 +223,7 @@ public class CompanyManagementController {
         if (nature == null) return new FieldErrors().add("natureId", "Selected nature was not found.").toResponse();
 
         applyCompany(company, request, nature);
+        AddressRules.applyTo(company, address);
         companyRepository.save(company);
         long naStudents = applyDepartments(company, request);
         if (request.skills() != null) skillService.setCompanySkills(company, request.skills());
@@ -471,7 +481,6 @@ public class CompanyManagementController {
     private FieldErrors validateCompany(CompanyRequest r) {
         FieldErrors e = new FieldErrors();
         String name = clean(r.name());
-        String address = clean(r.address());
         String location = clean(r.location());
         String contact = SupervisorResolver.cleanContact(r.contactNumber());
         String idType = clean(r.idType());
@@ -485,8 +494,6 @@ public class CompanyManagementController {
             String natureError = CompanyNatures.problem(natureRepository.findById(r.natureId()).orElse(null), r.natureOther());
             if (natureError != null) e.add("natureOther", natureError);
         }
-        if (address.isEmpty()) e.add("address", "Enter the company address.");
-        else if (address.length() > 255) e.add("address", "Address is too long (max 255 characters).");
         if (location.length() > 255) e.add("location", "Location is too long (max 255 characters).");
         // Batch 28: opsyonal ang contact number ng company (sinusuri kapag may laman)
         String contactProblem = SupervisorResolver.companyContactProblem(contact);
@@ -660,8 +667,8 @@ public class CompanyManagementController {
         company.setName(clean(r.name()));
         company.setNature(nature);
         company.setNatureOther(CompanyNatures.storedOther(nature, r.natureOther()));
-        company.setAddress(clean(r.address()));
-        company.setLocation(emptyToNull(clean(r.location())));
+        // Batch 29: ang address ay sa AddressRules.applyTo (pagkatapos nito); ang location ay napapalitan kapag bahagi-bahagi
+        if (r.location() != null) company.setLocation(emptyToNull(clean(r.location())));
         // Contact number: malayang teksto, trim lang (puwedeng higit sa isang numero); Batch 28: blangko = NULL
         company.setContactNumber(SupervisorResolver.cleanContactOrNull(r.contactNumber()));
         company.setImsupFullname(SupervisorResolver.clean(r.supervisorName()));

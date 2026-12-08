@@ -61,7 +61,9 @@ public class CompanyListingService {
             long companyDeployed,
             List<Option> possibleDuplicateOf,
             /* Batch 14: araw bago matapos ang MOA (Asia/Manila; negatibo = lumipas na) at ang kalagayan */
-            Integer moaDaysLeft, String moaState) {}
+            Integer moaDaysLeft, String moaState,
+            /* Batch 29: null = lumang tinype na address */
+            AddressRules.View addressParts) {}
 
     /**
      * @param moa "all", "expiring" o "expired" (Batch 14)
@@ -283,7 +285,7 @@ public class CompanyListingService {
                 d == null ? null : d.slots(), d == null ? null : d.filled(), d == null ? null : d.deployed(),
                 c.skills(), c.archived(), d != null && d.archived(),
                 c.placed(), d == null ? 0 : d.filled(), c.deployed(), dupes,
-                daysLeft, MoaStatus.state(daysLeft, warningDays));
+                daysLeft, MoaStatus.state(daysLeft, warningDays), c.addressParts());
     }
 
     /** Mga company na maaaring iisa (CompanyMatch.similar, gaya ng pag-detect sa hiling); hindi pinagsasama */

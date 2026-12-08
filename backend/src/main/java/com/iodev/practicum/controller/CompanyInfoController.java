@@ -35,6 +35,7 @@ public class CompanyInfoController {
     @Autowired private CoordinatorRepository coordinatorRepository;
     @Autowired private com.iodev.practicum.service.CompanyDepartments companyDepartments;
     @Autowired private CompanyRepository companyRepository;
+    @Autowired private com.iodev.practicum.service.PsgcList psgc;
     @Autowired private DepartmentRepository departmentRepository;
     @Autowired private StudentRepository studentRepository;
     @Autowired private CompanyInfoService companyInfoService;
@@ -71,7 +72,7 @@ public class CompanyInfoController {
                     c.getAddress(), c.getContactNumber(), c.getLocation(),
                     SupervisorResolver.forDepartment(d).nameOrNull(),
                     SupervisorResolver.forDepartment(d).positionOrNull(), startDate(s),
-                    editTarget(d)));
+                    editTarget(d), com.iodev.practicum.service.AddressRules.view(c.getAddressParts(), c.getAddress())));
         }
 
         return ResponseEntity.ok(new CompanyInfoResponse(semesterId, rows));
@@ -227,6 +228,39 @@ public class CompanyInfoController {
             PreparedChange change = companyInfoService.checkCompany(company, field, value);
             change.run();
             return ResponseEntity.ok(new CompanyInfoEditResult(value, change.affected()));
+        } catch (ActionException e) {
+            return e.toResponse();
+        }
+    }
+
+    /** Batch 29: ang address form ng company (Company information at ang Company & department list) */
+    @PatchMapping("/company/{id}/address")
+    @Transactional
+    public ResponseEntity<?> editCompanyAddress(@PathVariable Long id,
+                                                @RequestBody com.iodev.practicum.dto.CompanyInfoDtos.AddressEdit request,
+                                                Authentication authentication) {
+        Coordinator coordinator = current(authentication);
+        if (coordinator == null) return noProfile();
+        Company company = companyRepository.findById(id).orElse(null);
+        if (company == null || company.isHiddenRequest()) return ResponseEntity.notFound().build();
+        if (!company.getCoordinator().getId().equals(coordinator.getId())) {
+            return ResponseEntity.status(403).body("You can only edit your own companies.");
+        }
+        if (request == null) return ResponseEntity.badRequest().body("Nothing to save.");
+        com.iodev.practicum.service.FieldErrors errors = new com.iodev.practicum.service.FieldErrors();
+        com.iodev.practicum.service.AddressRules.resolve(psgc, errors, "address", request.addressParts(),
+                request.address(), company.getAddress(), true, true);
+        if (!errors.isEmpty()) return errors.toResponse();
+        try {
+            if (request.previous() != null
+                    && !com.iodev.practicum.service.CompanyListingService.sameValue(company.getAddress(), request.previous())) {
+                throw ActionException.stale(company.getAddress());
+            }
+            PreparedChange change = companyInfoService.checkCompanyAddress(company, request.addressParts(), request.address());
+            change.run();
+            return ResponseEntity.ok(new com.iodev.practicum.dto.CompanyInfoDtos.AddressEditResult(company.getAddress(),
+                    company.getLocation(), change.affected(),
+                    com.iodev.practicum.service.AddressRules.view(company.getAddressParts(), company.getAddress())));
         } catch (ActionException e) {
             return e.toResponse();
         }

@@ -34,7 +34,9 @@ public final class CompanyManagementDtos {
             /* Paliwanag ng "Other" (para sa Edit). Ang "nature" ay ang ipinapakita: ang paliwanag kapag Other. */
             String natureOther,
             /* Batch 11: Deployed + Completed ngayon (iisang kahulugan sa Company information at Analytics) */
-            long deployed) {}
+            long deployed,
+            /* Batch 29: null = lumang tinype na address */
+            com.iodev.practicum.service.AddressRules.View addressParts) {}
 
     public record NatureItem(Long id, String name) {}
 
@@ -60,7 +62,9 @@ public final class CompanyManagementDtos {
             Boolean hasDepartments, Integer naSlots, List<DepartmentRow> departments,
             List<String> skills,
             /* Kailangan kapag "Other" ang nature */
-            String natureOther) {}
+            String natureOther,
+            /* Batch 29: bahagi-bahaging address; null = ang "address" na teksto (hindi binago = hindi ginagalaw) */
+            com.iodev.practicum.service.AddressRules.Input addressParts) {}
 
     /** Isang department sa company form; id = null kapag bago */
     public record DepartmentRow(Long id, String name, Integer slots, String supervisorFullname,

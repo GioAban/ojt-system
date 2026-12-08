@@ -325,7 +325,7 @@ public class CompanyRequestController {
         Company c = linkService.ownRequest(companyId, coordinator);
         if (c == null) return ResponseEntity.status(404).body("Request not found.");
         if (body == null) return bad("Nothing to save.");
-        FieldErrors errors = linkService.validate(body, false);
+        FieldErrors errors = linkService.validate(body, false, c.getAddress());
         if (!errors.isEmpty()) return errors.toResponse();
         try {
             linkService.edit(c, body);

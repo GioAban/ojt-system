@@ -128,6 +128,10 @@ public class Student {
 
     private String address;
 
+    /** Batch 29: ang bahagi-bahaging address (null / walang laman = lumang teksto lang) */
+    @jakarta.persistence.Embedded
+    private AddressParts addressParts;
+
     private String parent;
 
     private String guardian;
@@ -421,6 +425,9 @@ public class Student {
 
     public String getTrainingDurationSource() { return trainingDurationSource; }
     public void setTrainingDurationSource(String trainingDurationSource) { this.trainingDurationSource = trainingDurationSource; }
+
+    public AddressParts getAddressParts() { return addressParts; }
+    public void setAddressParts(AddressParts addressParts) { this.addressParts = addressParts; }
 
     public String getAddress() { return address; }
     public void setAddress(String address) { this.address = address; }

@@ -23,6 +23,7 @@ public class CompanyInfoService {
 
 
     @Autowired private CompanyRepository companyRepository;
+    @Autowired private PsgcList psgc;
     @Autowired private DepartmentRepository departmentRepository;
     @Autowired private StudentRepository studentRepository;
 
@@ -46,10 +47,8 @@ public class CompanyInfoService {
                         () -> company.setName(value), company);
             }
             case "address" -> {
-                if (value.isEmpty()) throw ActionException.bad("Address is required.");
-                if (value.length() > 255) throw ActionException.bad("Address is too long (max 255 characters).");
-                return change("Company address", nz(company.getAddress()), value, affected,
-                        () -> company.setAddress(value), company);
+                // Batch 29: buong tinype na address mula sa table (coordinator lang); binubura ang mga bahagi
+                return checkCompanyAddress(company, null, raw == null ? "" : raw);
             }
             case "contactNumber" -> {
                 // Malayang teksto (puwedeng higit sa isang numero): trim lang, walang format na tseke
@@ -158,6 +157,23 @@ public class CompanyInfoService {
                 ? s.getStartTrainingDate()
                 : s.getDeployedDate();
         return raw == null || raw.length() < 10 ? null : raw.substring(0, 10);
+    }
+
+    /**
+     * Batch 29: ang address ng company mula sa address form (Company information at ang listahan).
+     * parts = bahagi-bahagi; parts null = ang buong tinype na teksto (coordinator lang, Q5).
+     */
+    public PreparedChange checkCompanyAddress(Company company, AddressRules.Input parts, String text) {
+        FieldErrors e = new FieldErrors();
+        AddressRules.Change ch = AddressRules.resolve(psgc, e, "address", parts, text, company.getAddress(), true, true);
+        if (!e.isEmpty()) throw ActionException.bad(e.map().values().iterator().next());
+        long affected = countStudents(departmentRepository.findAllByCompanyIds(List.of(company.getId())));
+        String old = nz(company.getAddress());
+        if (ch.kind() == AddressRules.Kind.KEEP) return new PreparedChange("Company address", old, old, affected, null);
+        return new PreparedChange("Company address", old, ch.text(), affected, () -> {
+            AddressRules.applyTo(company, ch);
+            companyRepository.save(company);
+        });
     }
 
     // ---------------------------------------------------------------------

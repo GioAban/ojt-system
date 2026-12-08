@@ -75,16 +75,18 @@ class StudentSelfServiceTest {
         assertEquals(400, bad.getStatusCode().value());
         @SuppressWarnings("unchecked")
         Map<String, Object> errors = (Map<String, Object>) ((Map<String, Object>) bad.getBody()).get("fieldErrors");
-        assertTrue(errors.containsKey("address"));
+        // Batch 29: ang student ay pumipili sa listahan (walang buong tinype na address)
+        assertTrue(errors.containsKey("addressProvince"), errors.toString());
         assertTrue(errors.containsKey("gender"));
         assertNotEquals("", s.getAddress());
 
         ResponseEntity<?> ok = profile.updateProfile(body("lastname", "  Dela  Cruz ", "year", "4th Year",
-                "guardian", "Tita Ana", "address", "Urdaneta City"), a);
+                "guardian", "Tita Ana", "addressParts", Map.of("provinceCode", "9900100000", "cityCode", "9900101000",
+                        "barangayCode", "9900101001")), a);
         assertEquals(200, ok.getStatusCode().value());
         Profile p = (Profile) ok.getBody();
         assertEquals("Dela Cruz", p.lastname());
-        assertEquals("Urdaneta City", s.getAddress());
+        assertEquals("Brgy. Poblacion, Bayanihan City, Lalawigan Demo", s.getAddress());
         em.flush();
         // Tahimik na abiso sa coordinator (pangalan/taon)
         Number quiet = (Number) em.createNativeQuery("SELECT COUNT(*) FROM coordinator_notifications "

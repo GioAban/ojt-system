@@ -1,0 +1,23 @@
+{
+  "_note": "Batch 29: iisang listahan ng kaso para sa AddressFormat.java at lib/address.ts. Gawa-gawang address lang.",
+  "format": [
+    { "in": ["123 Rizal St.", "Poblacion", "City of Urdaneta", "Pangasinan", "2428"], "out": "123 Rizal St., Brgy. Poblacion, Urdaneta City, Pangasinan 2428" },
+    { "in": ["", "San Vicente", "City of Urdaneta", "Pangasinan", ""], "out": "Brgy. San Vicente, Urdaneta City, Pangasinan" },
+    { "in": ["", "Kib-Ayao", "Kapalawan", "Special Geographic Area (BARMM)", ""], "out": "Brgy. Kib-Ayao, Kapalawan, Special Geographic Area (BARMM)" },
+    { "in": ["", "Barangay 1", "City of Lucena", "Quezon", "4301"], "out": "Brgy. 1, Lucena City, Quezon 4301" },
+    { "in": ["  Unit 4,,  Blk 2  ", "Barangay 123", "City of Manila", "Metro Manila", "1000"], "out": "Unit 4, Blk 2, Brgy. 123, Manila City, Metro Manila 1000" },
+    { "in": [",7 Mabini Rd,", "Brgy. Sto. Niño", "Quezon City", "Metro Manila", null], "out": "7 Mabini Rd, Brgy. Sto. Niño, Quezon City, Metro Manila" },
+    { "in": [null, "bgy San Jose", "Asingan", "Pangasinan", "2439"], "out": "Brgy. San Jose, Asingan, Pangasinan 2439" },
+    { "in": ["12 De Leon St.", "BRGY Mabini", "City of San Jose del Monte", "Bulacan", ""], "out": "12 De Leon St., Brgy. Mabini, San Jose del Monte City, Bulacan" },
+    { "in": ["", "", "", "", ""], "out": "" },
+    { "in": ["", "", "", "", "2428"], "out": "2428" }
+  ],
+  "city": [
+    { "in": "City of Urdaneta", "out": "Urdaneta City" },
+    { "in": "city of  Dagupan", "out": "Dagupan City" },
+    { "in": "Quezon City", "out": "Quezon City" },
+    { "in": "City of Quezon City", "out": "Quezon City" },
+    { "in": "Asingan", "out": "Asingan" },
+    { "in": "City of San Fernando", "out": "San Fernando City" }
+  ]
+}

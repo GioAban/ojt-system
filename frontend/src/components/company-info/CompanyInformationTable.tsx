@@ -13,8 +13,10 @@ import { cn } from "@/lib/utils";
 import { useConnection } from "@/offline/connection";
 import type { CompanyInfoRow, CompanyInfoStatus } from "@/types/companyInfo";
 import {
-  exportCompanyInfo, patchCompany, patchRequiredHours, patchSupervisor, patchTrainingPeriod,
+  exportCompanyInfo, patchCompany, patchCompanyAddress, patchRequiredHours, patchSupervisor, patchTrainingPeriod,
 } from "@/components/company-info/api";
+import { AddressCell } from "@/components/address/AddressCell";
+import type { AddressInput } from "@/lib/address";
 import { ariaSort } from "@/hooks/useTableView";
 import { ExportMenu } from "@/components/table/ExportMenu";
 import { GroupHeader } from "@/components/table/GroupHeader";
@@ -105,6 +107,15 @@ export function CompanyInformationTable({
     alsoUpdated(res.affected, "company");
   }
 
+  async function saveCompanyAddress(r: CompanyInfoRow,
+    payload: { address: string | null; addressParts: AddressInput | null; previous: string }) {
+    const res = await patchCompanyAddress(r.companyId, payload);
+    ci.patchRows((x) => x.companyId === r.companyId,
+      { address: res.value, location: res.location, addressParts: res.addressParts });
+    notify.success("Company address saved.");
+    alsoUpdated(res.affected, "company");
+  }
+
   async function saveSupervisor(r: CompanyInfoRow, field: "supervisorName" | "supervisorPosition", value: string,
     previous?: string | null) {
     // Galing sa company ang ipinapakitang supervisor: ang immediate supervisor ng company ang binabago
@@ -164,9 +175,11 @@ export function CompanyInformationTable({
       // Batch 18: company lang; ang department ay nasa sariling column
       case "company": return <span className="block px-2">{r.companyName}</span>;
       case "address":
-        return editable ? <EditableCell field="address" value={r.address} label="Company address" kind="multiline" maxLength={255}
-          validate={(v) => (v ? null : "Company address is required.")} onSave={(v, p) => saveCompany(r, "address", v, p)}
-          onTakeTheirs={(t) => ci.patchRows((x) => x.companyId === r.companyId, { address: t })} />
+        // Batch 29: address form sa dialog (bahagi-bahagi, o ang buong tinype)
+        return editable ? <AddressCell address={r.address} parts={r.addressParts} label="Company address"
+          dialogTitle={`Address of ${r.companyName}`}
+          description="Applies to every student placed at this company."
+          onSave={(payload) => saveCompanyAddress(r, payload)} />
           : <span className="block px-2">{r.address ?? "—"}</span>;
       case "contact":
         return editable ? <EditableCell field="contact" value={r.contactNumber} label="Contact No." kind="tel" maxLength={CONTACT_MAX}

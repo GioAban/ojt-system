@@ -274,6 +274,36 @@ public class StudentManagementController {
         return ResponseEntity.ok(toRow(s));
     }
 
+    /** Batch 29: ang address form ng student (bahagi-bahagi, o ang buong tinype: coordinator lang, Q5) */
+    @PatchMapping("/{id:\\d+}/address")
+    @Transactional
+    public ResponseEntity<?> editAddress(@PathVariable Long id,
+                                         @RequestBody com.iodev.practicum.dto.CompanyInfoDtos.AddressEdit request,
+                                         Authentication authentication) {
+        Coordinator coordinator = current(authentication);
+        if (coordinator == null) return noProfile();
+        Student s = repository.findById(id).orElse(null);
+        if (s == null) return ResponseEntity.notFound().build();
+        if (!owns(coordinator, s)) return ResponseEntity.status(403).body("You can only edit your own students.");
+        if (request == null) return ResponseEntity.badRequest().body("Nothing to save.");
+        com.iodev.practicum.service.FieldErrors errors = new com.iodev.practicum.service.FieldErrors();
+        try {
+            if (request.previous() != null
+                    && !com.iodev.practicum.service.CompanyListingService.sameValue(s.getAddress(), request.previous())) {
+                throw ActionException.stale(s.getAddress());
+            }
+            com.iodev.practicum.service.PreparedChange change = studentProfileService.checkAddress(s,
+                    request.addressParts(), request.address(), true, false, errors);
+            if (change == null) return errors.toResponse();
+            change.run();
+        } catch (ActionException e) {
+            return e.toResponse();
+        }
+        repository.save(s);
+        accountEvents.byCoordinator(s, StudentAccountEvent.EDITED, coordinator, "address", null);
+        return ResponseEntity.ok(toRow(s));
+    }
+
     // ---------------------------------------------------------------------
     // Archive / restore / reset password
     // ---------------------------------------------------------------------
@@ -609,7 +639,8 @@ public class StudentManagementController {
                 d == null ? null : com.iodev.practicum.service.DeployDates.display(s),
                 required, com.iodev.practicum.service.RequiredHoursService.sourceOf(s),
                 com.iodev.practicum.service.RequiredHoursService.programHours(s.getCoordinator()),
-                rendered, hoursProgress(required, rendered), reqDone, reqTotal, moa, moaDays, verificationOf(s));
+                rendered, hoursProgress(required, rendered), reqDone, reqTotal, moa, moaDays, verificationOf(s),
+                com.iodev.practicum.service.AddressRules.view(s.getAddressParts(), s.getAddress()));
     }
 
     @Autowired private com.iodev.practicum.repository.UserRepository userRepository;

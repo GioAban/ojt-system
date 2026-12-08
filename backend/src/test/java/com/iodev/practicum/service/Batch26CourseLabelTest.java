@@ -112,11 +112,12 @@ class Batch26CourseLabelTest {
         Authentication a = as(s.getEmail());
 
         // Ibang field lang: walang course event
-        assertEquals(200, profile.updateProfile(Map.of("address", "Demo address, Urdaneta City"), a).getStatusCode().value());
+        // Batch 29: ang student ay hindi na nagta-type ng buong address, kaya ibang field ang ginagamit dito
+        assertEquals(200, profile.updateProfile(Map.of("guardian", "Demo Guardian"), a).getStatusCode().value());
         assertEquals(0, courseEvents(s).size());
 
         String old = s.getSubjectCode();
-        ResponseEntity<?> ok = profile.updateProfile(Map.of("course", "bscs", "address", "Demo address 2"), a);
+        ResponseEntity<?> ok = profile.updateProfile(Map.of("course", "bscs", "guardian", "Demo Guardian 2"), a);
         assertEquals(200, ok.getStatusCode().value(), String.valueOf(ok.getBody()));
         em.flush();
         assertEquals(List.of((old == null || old.isEmpty() ? "—" : old) + " → BSCS"), courseEvents(s));

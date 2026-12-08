@@ -1,3 +1,4 @@
+import type { AddressView } from "@/lib/address";
 /** Isang student sa kasalukuyan niyang company (Companies → Company information) */
 export interface CompanyInfoRow {
   id: number;
@@ -13,6 +14,8 @@ export interface CompanyInfoRow {
   departmentId: number;
   departmentName: string | null;
   address: string | null;
+  /** Batch 29: null = lumang tinype na address */
+  addressParts?: AddressView | null;
   contactNumber: string | null;
   location: string | null;
   supervisorName: string | null;

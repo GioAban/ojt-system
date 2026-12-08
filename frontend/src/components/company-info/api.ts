@@ -1,6 +1,7 @@
 import api from "@/lib/api";
 import { downloadFile } from "@/lib/download";
 import type { CompanyInfoEditResult, CompanyInfoPage, CompanyInfoStatus } from "@/types/companyInfo";
+import type { AddressInput, AddressView } from "@/lib/address";
 
 /**
  * Lahat ng tawag ng Company information sa iisang lugar (Students at Tracking ay iisang component).
@@ -51,6 +52,19 @@ export function exportCompanyInfo(p: CompanyInfoQuery, columns: string[], format
 export async function patchCompany(companyId: number, field: "address" | "contactNumber" | "location", value: string,
   previous?: string | null) {
   return (await api.patch<CompanyInfoEditResult>(`${BASE}/company/${companyId}`, { field, value, previous: previous ?? "" })).data;
+}
+
+/** Batch 29: ang address form ng company (Company information at ang Company & department list) */
+export interface CompanyAddressResult {
+  value: string;
+  location: string | null;
+  affected: number;
+  addressParts: AddressView | null;
+}
+
+export async function patchCompanyAddress(companyId: number,
+  payload: { address: string | null; addressParts: AddressInput | null; previous: string }) {
+  return (await api.patch<CompanyAddressResult>(`${BASE}/company/${companyId}/address`, payload)).data;
 }
 
 /** Supervisor: sa department, o sa immediate supervisor ng company kapag doon galing ang ipinapakita */

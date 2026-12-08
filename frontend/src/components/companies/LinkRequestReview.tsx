@@ -23,6 +23,10 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { RequiredMark } from "@/components/ui/label";
+import { AddressEditor } from "@/components/address/AddressEditor";
+import {
+  ADDRESS_ERROR_KEYS, addressErrorsOf, addressPayload, type AddressFormState, initialAddressState, validateAddressState,
+} from "@/lib/address";
 
 const BASE = "/coordinator/company-requests/link-requests";
 
@@ -144,7 +148,8 @@ interface Form {
   natureId: string;
   /** Paliwanag kapag "Other" ang nature */
   natureOther: string;
-  address: string;
+  /** Batch 29: ang lumang tinype ay iniiwan hangga't hindi pinipindot ang "Update address" */
+  address: AddressFormState;
   location: string;
   companyContactNumber: string;
   description: string;
@@ -179,7 +184,7 @@ function formOf(r: LinkRequest): Form {
     companyName: r.companyName ?? "",
     natureId: r.natureId ? String(r.natureId) : "",
     natureOther: r.natureOther ?? "",
-    address: r.address ?? "",
+    address: initialAddressState(r.address, r.addressParts),
     location: r.location ?? "",
     companyContactNumber: r.contactNumber ?? "",
     description: r.description ?? "",
@@ -258,7 +263,10 @@ function ReviewBody({ request, natures, onClose, onChanged }: SheetProps & { req
     return {
       companyName: form.companyName, natureId: form.natureId ? Number(form.natureId) : null,
       natureOther: isOtherNature(natures, form.natureId) ? form.natureOther.trim() : null,
-      address: form.address, location: form.location, companyContactNumber: form.companyContactNumber,
+      ...addressPayload(form.address),
+      // Batch 29: sa bahagi-bahaging address, ang location ay "City, Province" (ginagawa ng server)
+      location: form.address.mode === "parts" ? null : form.location,
+      companyContactNumber: form.companyContactNumber,
       description: form.description,
       contactFullname: form.contactFullname, contactPosition: form.contactPosition,
       contactNumber: form.contactNumber, contactEmail: form.contactEmail,
@@ -272,6 +280,13 @@ function ReviewBody({ request, natures, onClose, onChanged }: SheetProps & { req
   /** Sine-save ang mga binago; false kapag may mali (ipinapakita sa form) */
   async function save(): Promise<boolean> {
     if (!dirty) return true;
+    const addressErrors = validateAddressState(form.address);
+    if (Object.keys(addressErrors).length > 0) {
+      setErrors(addressErrors as Record<string, string>);
+      setMode("edit");
+      notify.error("Check the company address.");
+      return false;
+    }
     try {
       await api.put(`${BASE}/${request.companyId}`, payload());
       setErrors({});
@@ -368,13 +383,21 @@ function ReviewBody({ request, natures, onClose, onChanged }: SheetProps & { req
                   onChange={(e) => set("companyContactNumber", e.target.value, "companyContactNumber")} />
               </Field>
             </div>
-            <Field label="Address" htmlFor="lr-address" required error={err("address")}>
-              <Input id="lr-address" value={form.address} maxLength={255} aria-invalid={Boolean(err("address"))}
-                onChange={(e) => set("address", e.target.value, "address")} />
-            </Field>
-            <Field label="City / Province" htmlFor="lr-location" error={err("location")}>
-              <Input id="lr-location" value={form.location} maxLength={255} onChange={(e) => set("location", e.target.value)} />
-            </Field>
+            <AddressEditor idPrefix="lr-address" label="Company address" state={form.address} allowText
+              errors={addressErrorsOf(errors)}
+              onChange={(next) => {
+                set("address", next);
+                if (ADDRESS_ERROR_KEYS.some((k) => errors[k])) setErrors((e) => {
+                  const n = { ...e };
+                  ADDRESS_ERROR_KEYS.forEach((k) => delete n[k]);
+                  return n;
+                });
+              }} />
+            {form.address.mode !== "parts" && (
+              <Field label="City / Province" htmlFor="lr-location" error={err("location")}>
+                <Input id="lr-location" value={form.location} maxLength={255} onChange={(e) => set("location", e.target.value)} />
+              </Field>
+            )}
             <Field label="Description" htmlFor="lr-desc" error={err("description")}>
               <Textarea id="lr-desc" rows={3} maxLength={5000} value={form.description} onChange={(e) => set("description", e.target.value)} />
             </Field>

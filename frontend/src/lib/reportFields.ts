@@ -543,7 +543,8 @@ function supervisorField(source: ReportSource, departmentId: number, field: "sup
   };
 }
 
-export function companyField(source: ReportSource, companyId: number, field: "name" | "address"): FieldSpec | null {
+/** Batch 29 (Q6): pangalan lang; ang address ng company ay sa address form (tinatanggihan din ng server) */
+export function companyField(source: ReportSource, companyId: number, field: "name"): FieldSpec | null {
   const ix = indexOf(source);
   const c = ix.companies.get(companyId);
   if (!c) return null;

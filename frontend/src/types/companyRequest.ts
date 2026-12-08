@@ -1,3 +1,4 @@
+import type { AddressView } from "@/lib/address";
 export type RequestStatus = "pending" | "approved" | "declined";
 
 export interface CompanyRequestRow {
@@ -86,6 +87,8 @@ export interface LinkRequest {
   /** Paliwanag ng "Other" (para sa Edit); ang "nature" ay ang ipinapakita */
   natureOther: string | null;
   address: string;
+  /** Batch 29: null = lumang tinype na address */
+  addressParts?: AddressView | null;
   location: string | null;
   contactNumber: string;
   description: string | null;
