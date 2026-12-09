@@ -35,15 +35,22 @@ public class EmailEvidence {
         return n;
     }
 
+    /**
+     * Batch 34: sa live, utf8mb4_unicode_ci ang student_registrations at email_tokens (ginawa pagkatapos ng RDS dump)
+     * pero utf8mb4_0900_ai_ci ang students, kaya error 1267 ang "=" ng dalawang column. May tahasang COLLATE sa
+     * magkabilang panig: pareho ang resulta sa dati (0900_ai_ci rin ang dalawa sa local), anuman ang collation ng table.
+     */
+    static final String EMAIL_COLLATION = " COLLATE utf8mb4_0900_ai_ci";
+
     /** Ang mismong SQL (nasa deploy checklist din) */
     public static final String SQL =
             "UPDATE students s SET s.email_verified_at = COALESCE(s.registered_at, s.created_at, NOW()) "
             + "WHERE s.email_verified_at IS NULL AND s.email IS NOT NULL AND TRIM(s.email) <> '' AND ("
             + " s.google_sub IS NOT NULL"
             + " OR EXISTS (SELECT 1 FROM student_registrations r WHERE r.student_id = s.id AND r.status = 'VERIFIED'"
-            + "   AND LOWER(TRIM(r.email)) = LOWER(TRIM(s.email)) AND ((r.email_verified_at IS NOT NULL"
-            + "   AND r.manually_verified_at IS NULL) OR r.auth_provider = 'GOOGLE'))"
+            + "   AND LOWER(TRIM(r.email))" + EMAIL_COLLATION + " = LOWER(TRIM(s.email))" + EMAIL_COLLATION
+            + "   AND ((r.email_verified_at IS NOT NULL AND r.manually_verified_at IS NULL) OR r.auth_provider = 'GOOGLE'))"
             + " OR EXISTS (SELECT 1 FROM email_tokens t WHERE t.subject_type = 'STUDENT' AND t.subject_id = s.id"
             + "   AND t.purpose = 'CHANGE_EMAIL' AND t.used_at IS NOT NULL"
-            + "   AND LOWER(TRIM(t.email)) = LOWER(TRIM(s.email))))";
+            + "   AND LOWER(TRIM(t.email))" + EMAIL_COLLATION + " = LOWER(TRIM(s.email))" + EMAIL_COLLATION + "))";
 }
