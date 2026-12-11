@@ -540,24 +540,32 @@ public class CompanyManagementController {
         if (Boolean.TRUE.equals(r.hasDepartments())) {
             List<DepartmentRow> rows = r.departments() == null ? List.of() : r.departments();
             if (rows.isEmpty()) e.add("departments", "Add at least one department, or choose No.");
+            // Batch 37: kahit isang aktibo (ang naka-archive ay nasa listahan din para maibalik)
+            else if (rows.stream().allMatch(x -> Boolean.TRUE.equals(x.archived()))) {
+                e.add("departments", "Keep at least one active department, or choose No.");
+            }
             Set<String> seen = new HashSet<>();
             Set<Long> kept = new HashSet<>();
             for (int i = 0; i < rows.size(); i++) {
                 DepartmentRow row = rows.get(i);
                 String at = "departments[" + i + "].";
                 String name = clean(row.name());
+                boolean archiving = Boolean.TRUE.equals(row.archived());
                 if (name.isEmpty()) e.add(at + "name", "Enter the department name.");
                 else if (name.length() > 255) e.add(at + "name", "Department name is too long (max 255 characters).");
                 else if (SupervisorResolver.isPlaceholderDepartment(name)) {
                     e.add(at + "name", "N/A is used when the company has no departments. Choose No instead.");
-                } else if (!seen.add(name.toLowerCase())) e.add(at + "name", "This department is already in the list.");
+                } else if (!archiving && !seen.add(name.toLowerCase())) e.add(at + "name", "This department is already in the list.");
                 if (row.slots() == null || row.slots() < 1 || row.slots() > 500) {
                     e.add(at + "slots", "Slots must be a number from 1 to 500.");
                 }
                 SupervisorResolver.optionalPair(e, at + "supervisor", row.supervisorFullname(), row.supervisorPosition(),
                         row.supervisorContactNumber(), row.supervisorEmail());
+                if (row.status() != null && !validStatus(row.status())) e.add(at + "status", "Status must be APPROVED or PENDING.");
+                Department d = row.id() == null ? null
+                        : existing.stream().filter(x -> x.getId().equals(row.id())).findFirst().orElse(null);
+                checkMoa(e, at, row.moaStart(), row.moaExpiration(), d);
                 if (row.id() != null) {
-                    Department d = existing.stream().filter(x -> x.getId().equals(row.id())).findFirst().orElse(null);
                     if (d == null) {
                         e.add(at + "name", "This department wasn't found in this company.");
                         continue;
@@ -567,6 +575,13 @@ public class CompanyManagementController {
                     if (row.slots() != null && row.slots() < n) {
                         e.add(at + "slots", n + " student(s) are placed here, so slots can't be lower than that.");
                     }
+                    // Gaya ng Archive department: hindi habang may student
+                    if (archiving && !Boolean.TRUE.equals(d.getIsArchived()) && n > 0) {
+                        e.add(at + "archived", "This department still has " + n
+                                + " student(s) placed. Remove them from the department first.");
+                    }
+                } else if (archiving) {
+                    e.add(at + "archived", "Save the department first, then archive it.");
                 }
             }
             List<Department> removedWithStudents = activeReal.stream()
@@ -586,7 +601,59 @@ public class CompanyManagementController {
             Department na = existing.stream().filter(d -> SupervisorResolver.isPlaceholderDepartment(d.getName())).findFirst().orElse(null);
             long onNa = na == null ? 0 : filled.getOrDefault(na.getId(), 0L);
             if (onNa > 0 && slots < onNa) e.add("naSlots", onNa + " student(s) are placed under N/A, so slots can't be lower than that.");
+            // Batch 37: ang MOA at approval ng company na walang department (nasa N/A)
+            checkMoa(e, "na", r.naMoaStart(), r.naMoaExpiration(), na);
+            if (r.naStatus() != null && !validStatus(r.naStatus())) e.add("naStatus", "Status must be APPROVED or PENDING.");
         }
+    }
+
+    private static boolean validStatus(String status) {
+        String s = status.trim();
+        return s.equalsIgnoreCase("APPROVED") || s.equalsIgnoreCase("PENDING");
+    }
+
+    /**
+     * Batch 37: parehong tuntunin ng MOA cell sa listahan at ng Edit department (2000 hanggang 2100, hindi bago ang
+     * katapusan sa simula). null = hindi binago (ginagamit ang naka-save para sa paghahambing); "" = buburahin.
+     * Ang key ay prefix + "MoaStart"/"MoaExpiration" para sa N/A ("na"), o prefix + "moaStart" para sa department.
+     */
+    private void checkMoa(FieldErrors e, String prefix, String rawStart, String rawEnd, Department current) {
+        boolean na = prefix.equals("na");
+        String startKey = na ? "naMoaStart" : prefix + "moaStart";
+        String endKey = na ? "naMoaExpiration" : prefix + "moaExpiration";
+        LocalDate start = null, end = null;
+        boolean ok = true;
+        try {
+            start = rawStart != null ? parseDate(rawStart, "MOA start date") : current == null ? null : storedDate(current.getMoaStart());
+        } catch (IllegalArgumentException ex) {
+            e.add(startKey, ex.getMessage());
+            ok = false;
+        }
+        try {
+            end = rawEnd != null ? parseDate(rawEnd, "MOA expiration date") : current == null ? null : storedDate(current.getMoaExpiration());
+        } catch (IllegalArgumentException ex) {
+            e.add(endKey, ex.getMessage());
+            ok = false;
+        }
+        if (ok && start != null && end != null && end.isBefore(start)) {
+            e.add(endKey, "The MOA expiration can't be before its start date.");
+        }
+    }
+
+    /** Ang naka-save na petsa (yyyy-MM-dd o may oras pa); null kapag blangko o hindi mabasa */
+    private static LocalDate storedDate(String v) {
+        if (v == null || v.isBlank()) return null;
+        try {
+            return LocalDate.parse(v.trim().length() >= 10 ? v.trim().substring(0, 10) : v.trim());
+        } catch (DateTimeParseException ex) {
+            return null;
+        }
+    }
+
+    /** "" = burahin; kung hindi, ang petsa (nasuri na ng checkMoa) */
+    private String dateOrNull(String raw, String label) {
+        LocalDate d = parseDate(raw, label);
+        return d == null ? null : d.toString();
     }
 
     /** Isinusulat ang pinili; ibinabalik kung ilang student ang naiwan sa N/A (kapag Yes) */
@@ -601,14 +668,20 @@ public class CompanyManagementController {
 
         if (Boolean.TRUE.equals(r.hasDepartments())) {
             Set<Long> kept = new HashSet<>();
-            for (DepartmentRow row : r.departments() == null ? List.<DepartmentRow>of() : r.departments()) {
+            Department first = null;
+            List<DepartmentRow> rows = r.departments() == null ? List.of() : r.departments();
+            // Batch 37: ang naka-archive na nasa form na rin (may sariling hilera) ay hindi muling ginagamit ng bagong hilera
+            Set<Long> listed = new HashSet<>();
+            rows.forEach(x -> { if (x.id() != null) listed.add(x.id()); });
+            for (DepartmentRow row : rows) {
                 String name = clean(row.name());
                 Department d = row.id() == null ? null
                         : existing.stream().filter(x -> x.getId().equals(row.id())).findFirst().orElse(null);
                 if (d == null) {
                     // Ibinabalik ang naka-archive na department na may parehong pangalan, sa halip na gumawa ng kapareho
                     d = existing.stream()
-                            .filter(x -> Boolean.TRUE.equals(x.getIsArchived()) && isReal(x) && clean(x.getName()).equalsIgnoreCase(name))
+                            .filter(x -> Boolean.TRUE.equals(x.getIsArchived()) && isReal(x) && !listed.contains(x.getId())
+                                    && clean(x.getName()).equalsIgnoreCase(name))
                             .findFirst().orElse(null);
                 }
                 if (d == null) {
@@ -617,14 +690,18 @@ public class CompanyManagementController {
                 }
                 d.setName(name);
                 d.setSlots(row.slots());
-                d.setStatus("approved");
-                d.setIsArchived(false);
+                // Batch 37: approval at archive mula sa Edit company (null = gaya ng dati: approved at aktibo)
+                d.setStatus(row.status() == null ? "approved" : row.status().trim().toLowerCase());
+                d.setIsArchived(Boolean.TRUE.equals(row.archived()));
+                if (row.moaStart() != null) d.setMoaStart(dateOrNull(row.moaStart(), "MOA start date"));
+                if (row.moaExpiration() != null) d.setMoaExpiration(dateOrNull(row.moaExpiration(), "MOA expiration date"));
                 d.setSupervisorFullname(clean(row.supervisorFullname()));
                 d.setSupervisorPosition(clean(row.supervisorPosition()));
                 d.setSupervisorContactNumber(SupervisorResolver.cleanContact(row.supervisorContactNumber()));
                 d.setSupervisorEmail(clean(row.supervisorEmail()).toLowerCase());
                 d = departmentRepository.save(d);
                 kept.add(d.getId());
+                if (first == null && !Boolean.TRUE.equals(row.archived())) first = d;
             }
             // Mga inalis sa listahan (walang student, nasuri na): archive, hindi binubura
             for (Department d : existing) {
@@ -633,6 +710,8 @@ public class CompanyManagementController {
                     departmentRepository.save(d);
                 }
             }
+            // Batch 37 (Q9): No → Yes: inililipat ang MOA dates at signed MOA files ng N/A sa unang aktibong department
+            if (Boolean.TRUE.equals(r.moveNaMoa()) && na != null) moveMoa(na, first);
             // Ang N/A ay naiiwan para sa mga student na nandoon pa; kung wala na, archive
             if (na != null && !Boolean.TRUE.equals(na.getIsArchived())) {
                 long onNa = filled.getOrDefault(na.getId(), 0L);
@@ -662,10 +741,33 @@ public class CompanyManagementController {
             na.setSupervisorEmail("");
         }
         na.setSlots(r.naSlots() == null ? 0 : r.naSlots());
-        na.setStatus("approved");
+        // Batch 37: ang approval at MOA ng company na walang department (null = gaya ng dati)
+        na.setStatus(r.naStatus() == null ? "approved" : r.naStatus().trim().toLowerCase());
         na.setIsArchived(false);
+        if (r.naMoaStart() != null) na.setMoaStart(dateOrNull(r.naMoaStart(), "MOA start date"));
+        if (r.naMoaExpiration() != null) na.setMoaExpiration(dateOrNull(r.naMoaExpiration(), "MOA expiration date"));
         departmentRepository.save(na);
         return 0;
+    }
+
+    /** Batch 37 (Q9): MOA dates (kung wala pang sarili ang department) at lahat ng signed MOA file ng N/A */
+    private void moveMoa(Department na, Department target) {
+        if (target == null || target.getId().equals(na.getId())) return;
+        boolean naHasDates = na.getMoaStart() != null || na.getMoaExpiration() != null;
+        if (naHasDates && target.getMoaStart() == null && target.getMoaExpiration() == null) {
+            target.setMoaStart(na.getMoaStart());
+            target.setMoaExpiration(na.getMoaExpiration());
+            departmentRepository.save(target);
+        }
+        if (naHasDates) {
+            na.setMoaStart(null);
+            na.setMoaExpiration(null);
+            departmentRepository.save(na);
+        }
+        for (DepartmentMoaFile f : moaFileRepository.findByDepartmentIds(List.of(na.getId()))) {
+            f.setDepartment(target);
+            moaFileRepository.save(f);
+        }
     }
 
     private void applyCompany(Company company, CompanyRequest r, CompanyNature nature) {

@@ -14,6 +14,9 @@ import { getErrorMessage } from "@/lib/errors";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import type { DepartmentItem, MoaFileItem } from "@/types/company";
+import {
+  ACCEPT, MAX_PER_DEPARTMENT, MAX_PER_UPLOAD, formatSize, problemWith, typeLabel, type Picked,
+} from "@/lib/moaFiles";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -23,39 +26,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-
-const ACCEPT = ".pdf,.doc,.docx,.jpg,.jpeg,.png,.gif,.webp";
-const ALLOWED = ["pdf", "doc", "docx", "jpg", "jpeg", "png", "gif", "webp"];
-const MAX_SIZE = 20 * 1024 * 1024;
-const MAX_PER_UPLOAD = 10;
-const MAX_PER_DEPARTMENT = 20;
-
-interface Picked {
-  key: string;
-  file: File;
-  problem: string | null;
-}
-
-function problemWith(file: File): string | null {
-  const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
-  if (!ALLOWED.includes(ext))
-    return "Only PDF, Word, and image files are allowed.";
-  if (file.size === 0) return "The file is empty.";
-  if (file.size > MAX_SIZE) return "Larger than 20 MB.";
-  return null;
-}
-
-function formatSize(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
-
-function typeLabel(file: MoaFileItem) {
-  if (file.contentType === "application/pdf") return "PDF";
-  if (file.contentType.startsWith("image/")) return "Image";
-  return "Word";
-}
 
 interface MoaFilesDialogProps {
   open: boolean;

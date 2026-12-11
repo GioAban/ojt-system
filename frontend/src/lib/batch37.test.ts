@@ -37,6 +37,7 @@ describe("Add company: slots are optional when the company has no departments", 
     const form = read("components/companies/CompanyFormDialog.tsx");
     expect(form).toContain("Leave it blank if you don't know yet.");
     expect(form).toContain("or blank for no slots yet.");
-    expect(form).toMatch(/naSlots: hasDepartments \|\| !naSlots\.trim\(\) \? null : Number\(naSlots\)/);
+    // Batch 37 (b): ang payload ay nasa lib/companyEdit (departmentsPayload)
+    expect(read("lib/companyEdit.ts")).toContain("naSlots: na.slots.trim() ? Number(na.slots) : null,");
   });
 });

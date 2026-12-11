@@ -28,7 +28,6 @@ import { CompanyCard } from "@/components/companies/CompanyCard";
 import { setMoaWarningDays } from "@/lib/moa";
 import { CompanyFormDialog } from "@/components/companies/CompanyFormDialog";
 import { SkillsManagerDialog } from "@/components/skills/SkillsManagerDialog";
-import { MoaFilesDialog } from "@/components/companies/MoaFilesDialog";
 import { CompanyListing } from "@/components/companies/CompanyListing";
 import { DepartmentFormDialog } from "@/components/companies/DepartmentFormDialog";
 import { StatCard } from "@/components/companies/parts";
@@ -172,8 +171,10 @@ export default function HostTraining() {
   const [pageSize, setPageSize] = useState(10);
 
   const [skillsOpen, setSkillsOpen] = useState(false);
+  // Batch 37 (Q8): focusDepartmentId = ang "Edit department" at "MOA files" ay bumubukas sa buong Edit company doon
   const [companyForm, setCompanyForm] = useState<{
     company: CompanyItem | null;
+    focusDepartmentId?: number | null;
   } | null>(null);
   const [deptForm, setDeptForm] = useState<{
     company: CompanyItem;
@@ -207,10 +208,6 @@ export default function HostTraining() {
       return next;
     }, { replace: true });
   }, [editParam, data, setSearchParams]);
-  const [moaTarget, setMoaTarget] = useState<{
-    companyId: number;
-    departmentId: number;
-  } | null>(null);
 
   // Ang hiling ng students na hindi pa approved ay nasa Requests tab, hindi dito
   const hiddenDepartmentIds = useMemo(
@@ -238,13 +235,6 @@ export default function HostTraining() {
   }, [data, hiddenDepartmentIds]);
   const natures = data?.natures ?? [];
   const q = search.trim().toLowerCase();
-  const moaCompany = moaTarget
-    ? (companies.find((c) => c.id === moaTarget.companyId) ?? null)
-    : null;
-  const moaDepartment = moaCompany
-    ? (moaCompany.departments.find((d) => d.id === moaTarget?.departmentId) ??
-      null)
-    : null;
 
   // ---------- Mga bilang sa taas ----------
   const activeCompanies = companies.filter((c) => !c.archived);
@@ -610,7 +600,7 @@ export default function HostTraining() {
                           setDeptForm({ company: c, department: null })
                         }
                         onEditDepartment={(d) =>
-                          setDeptForm({ company: c, department: d })
+                          setCompanyForm({ company: c, focusDepartmentId: d.id })
                         }
                         onToggleApproval={(d) => void toggleApproval(c, d)}
                         onArchiveDepartment={(d) => askDepartment(c, d)}
@@ -648,10 +638,10 @@ export default function HostTraining() {
               onEditCompany={(c) => setCompanyForm({ company: c })}
               onArchiveCompany={askCompany}
               onAddDepartment={(c) => setDeptForm({ company: c, department: null })}
-              onEditDepartment={(c, d) => setDeptForm({ company: c, department: d })}
+              onEditDepartment={(c, d) => setCompanyForm({ company: c, focusDepartmentId: d.id })}
               onToggleApproval={(c, d) => void toggleApproval(c, d)}
               onArchiveDepartment={askDepartment}
-              onManageMoa={(c, d) => setMoaTarget({ companyId: c.id, departmentId: d.id })}
+              onManageMoa={(c, d) => setCompanyForm({ company: c, focusDepartmentId: d.id })}
               onShowDeployed={(c) => setDeployedOf({ id: c.id, name: c.name })}
               onChanged={() => void refresh()}
             />
@@ -672,7 +662,7 @@ export default function HostTraining() {
 
       {companyForm && semesterId !== null && (
         <CompanyFormDialog
-          key={companyForm.company?.id ?? "new"}
+          key={`${companyForm.company?.id ?? "new"}-${companyForm.focusDepartmentId ?? ""}`}
           open
           onOpenChange={(open) => {
             if (!open) setCompanyForm(null);
@@ -681,6 +671,11 @@ export default function HostTraining() {
           natures={natures}
           semesterId={semesterId}
           semesterName={semesterName}
+          focusDepartmentId={companyForm.focusDepartmentId ?? null}
+          readOnly={readOnly}
+          moaWarningDays={data?.moaWarningDays}
+          onArchiveCompany={askCompany}
+          onFilesChanged={() => void refresh()}
           onSaved={(message) => {
             notify.success(message);
             void refresh();
@@ -702,20 +697,6 @@ export default function HostTraining() {
             notify.success(message);
             void refresh();
           }}
-        />
-      )}
-
-      {moaCompany && moaDepartment && (
-        <MoaFilesDialog
-          key={moaDepartment.id}
-          open
-          onOpenChange={(open) => {
-            if (!open) setMoaTarget(null);
-          }}
-          companyName={moaCompany.name}
-          department={moaDepartment}
-          readOnly={moaCompany.archived || moaDepartment.archived}
-          onChanged={refresh}
         />
       )}
 

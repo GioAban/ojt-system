@@ -64,11 +64,19 @@ public final class CompanyManagementDtos {
             /* Kailangan kapag "Other" ang nature */
             String natureOther,
             /* Batch 29: bahagi-bahaging address; null = ang "address" na teksto (hindi binago = hindi ginagalaw) */
-            com.iodev.practicum.service.AddressRules.Input addressParts) {}
+            com.iodev.practicum.service.AddressRules.Input addressParts,
+            /* Batch 37: ang N/A (company na walang department): MOA at approval. null = hindi ginagalaw; "" = burahin */
+            String naMoaStart, String naMoaExpiration, String naStatus,
+            /* Batch 37: No → Yes: ilipat ang MOA dates at signed MOA files ng N/A sa unang department */
+            Boolean moveNaMoa) {}
 
-    /** Isang department sa company form; id = null kapag bago */
+    /**
+     * Isang department sa company form; id = null kapag bago. Batch 37: MOA dates ("" = burahin, null = hindi ginagalaw),
+     * status (APPROVED o PENDING; null = approved gaya ng dati) at archived (null = aktibo gaya ng dati).
+     */
     public record DepartmentRow(Long id, String name, Integer slots, String supervisorFullname,
-                                String supervisorPosition, String supervisorContactNumber, String supervisorEmail) {}
+                                String supervisorPosition, String supervisorContactNumber, String supervisorEmail,
+                                String moaStart, String moaExpiration, String status, Boolean archived) {}
 
     public record DepartmentRequest(
             String name, Integer slots, String supervisorFullname, String supervisorPosition,
