@@ -3,7 +3,7 @@ import { AlertTriangle, Building2, Check, FileText, GitMerge, Paperclip, Plus, X
 import api from "@/lib/api";
 import { getErrorMessage, getFieldErrors } from "@/lib/errors";
 import { notify } from "@/lib/notify";
-import { CONTACT_HINT, CONTACT_MAX, NATURE_OTHER_LABEL, NATURE_OTHER_MAX, isOtherNature } from "@/lib/company";
+import { CONTACT_HINT, CONTACT_MAX, NATURE_NOT_SPECIFIED, NATURE_OTHER_LABEL, NATURE_OTHER_MAX, isOtherNature } from "@/lib/company";
 import { cn } from "@/lib/utils";
 import {
   emptyLinkDepartment,
@@ -362,10 +362,10 @@ function ReviewBody({ request, natures, onClose, onChanged }: SheetProps & { req
             </Field>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="flex flex-col gap-3">
-                <Field label="Nature" htmlFor="lr-nature" required error={err("natureId")}>
+                <Field label="Nature" htmlFor="lr-nature" error={err("natureId")}>
                   <NativeSelect id="lr-nature" className="w-full" value={form.natureId} aria-invalid={Boolean(err("natureId"))}
                     onChange={(e) => set("natureId", e.target.value, "natureId")}>
-                    <NativeSelectOption value="">Select...</NativeSelectOption>
+                    <NativeSelectOption value="">{NATURE_NOT_SPECIFIED}</NativeSelectOption>
                     {natures.map((n) => <NativeSelectOption key={n.id} value={String(n.id)}>{n.name}</NativeSelectOption>)}
                   </NativeSelect>
                 </Field>

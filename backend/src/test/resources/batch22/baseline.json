@@ -4827,8 +4827,8 @@
   },
   "analytics.companies" : {
     "byNature" : [ {
-      "key" : "notSet",
-      "label" : "Not set",
+      "key" : "notSpecified",
+      "label" : "Not specified",
       "value" : 1.0
     } ],
     "noCompany" : 2,

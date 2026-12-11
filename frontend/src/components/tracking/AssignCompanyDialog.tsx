@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { natureLabel } from "@/lib/company";
 import {
   Mail,
   MapPin,
@@ -245,7 +246,7 @@ export function AssignCompanyDialog({
                 >
                   <span className="font-medium">{c.name}</span>
                   <span className="text-xs text-muted-foreground">
-                    {c.nature ?? "—"} ·{" "}
+                    {natureLabel(c.nature)} ·{" "}
                     {c.hasDepartments === false
                       ? "No departments"
                       : `${c.departments.length} department${c.departments.length === 1 ? "" : "s"}`}
@@ -270,11 +271,9 @@ export function AssignCompanyDialog({
                     <h3 className="text-base font-semibold">
                       {selectedCompany.name}
                     </h3>
-                    {selectedCompany.nature && (
-                      <Badge variant="secondary">
-                        {selectedCompany.nature}
-                      </Badge>
-                    )}
+                    <Badge variant={selectedCompany.nature ? "secondary" : "outline"}>
+                      {natureLabel(selectedCompany.nature)}
+                    </Badge>
                   </div>
 
                   <div className="flex flex-col gap-1 text-sm text-muted-foreground">

@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { natureLabel } from "@/lib/company";
 import api from "@/lib/api";
 import { formatDateTime, formatLongDate } from "@/lib/dates";
 import { getErrorMessage } from "@/lib/errors";
@@ -85,7 +86,7 @@ export function RequestDetailsSheet({ departmentId, onClose, actions }: {
           )}
 
           <DetailsSection title="Company">
-            <DetailsField label="Nature of business" value={d.company.nature} />
+            <DetailsField label="Nature of business" value={natureLabel(d.company.nature)} />
             <DetailsField label="Company contact no." value={d.company.contactNumber} />
             <DetailsField label="Address" value={d.company.address} wide />
             <DetailsField label="Location" value={d.company.location} />

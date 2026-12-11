@@ -5,7 +5,7 @@ import { ChevronDown, Info, Loader2, Plus, Trash2 } from "lucide-react";
 import api from "@/lib/api";
 import {
   CONTACT_HINT, CONTACT_MAX, NATURE_OTHER_LABEL, NATURE_OTHER_MAX, cleanSupervisorText, companyContactError,
-  isOtherNature, natureOtherError, validateSupervisor, validateSupervisorRequired,
+  NATURE_NOT_SPECIFIED, isOtherNature, natureOtherError, validateSupervisor, validateSupervisorRequired,
   type SupervisorErrors, type SupervisorValue,
 } from "@/lib/company";
 import { getErrorMessage, getFieldErrors } from "@/lib/errors";
@@ -146,7 +146,6 @@ export function CompanyFormDialog({
   function validate(): Record<string, string> {
     const e: Record<string, string> = {};
     if (!name.trim()) e.name = "Enter the company name.";
-    if (!natureId) e.natureId = "Select the nature of the company.";
     Object.assign(e, validateAddressState(address));
     // Batch 28: opsyonal ang contact number ng company (sinusuri kapag may laman)
     const contactProblem = companyContactError(contactNumber);
@@ -215,7 +214,7 @@ export function CompanyFormDialog({
     const payload = {
       semesterId,
       name: name.trim(),
-      natureId: Number(natureId),
+      natureId: natureId ? Number(natureId) : null,
       natureOther: otherNature ? natureOther.trim() : null,
       ...addressPayload(address),
       // Batch 29: sa bahagi-bahaging address, ang location ay "City, Province" (ginagawa ng server)
@@ -289,10 +288,10 @@ export function CompanyFormDialog({
                     onChange={(e) => { setName(e.target.value); clear("name"); }} />
                 </Field>
                 <div className="flex flex-col gap-3">
-                  <Field label="Nature" htmlFor="co-nature" required error={errors.natureId}>
+                  <Field label="Nature" htmlFor="co-nature" error={errors.natureId}>
                     <NativeSelect id="co-nature" className="w-full" aria-invalid={Boolean(errors.natureId)} value={natureId}
                       onChange={(e) => { setNatureId(e.target.value); clear("natureId", "natureOther"); }}>
-                      <NativeSelectOption value="">Select the nature</NativeSelectOption>
+                      <NativeSelectOption value="">{NATURE_NOT_SPECIFIED}</NativeSelectOption>
                       {natures.map((n) => <NativeSelectOption key={n.id} value={String(n.id)}>{n.name}</NativeSelectOption>)}
                     </NativeSelect>
                   </Field>

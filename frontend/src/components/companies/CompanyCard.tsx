@@ -18,7 +18,7 @@ import {
 import { cn } from "@/lib/utils";
 import { ContactText } from "@/components/ContactText";
 import { SkillChips } from "@/components/skills/SkillChips";
-import { isApproved, supervisorMissing } from "@/lib/company";
+import { NATURE_NOT_SPECIFIED, isApproved, supervisorMissing } from "@/lib/company";
 import { DepartmentSupervisorLines } from "@/components/companies/parts";
 import { isPlaceholderDepartment, NO_DEPARTMENT_YET, noDepartmentYetHref } from "@/lib/companyDepartments";
 import { Link } from "react-router-dom";
@@ -94,8 +94,10 @@ export function CompanyCard({
               <span className="truncate text-sm font-medium">
                 {company.name}
               </span>
-              {company.nature && (
+              {company.nature ? (
                 <Badge variant="secondary">{company.nature}</Badge>
+              ) : (
+                <Badge variant="outline" className="font-normal text-muted-foreground">{NATURE_NOT_SPECIFIED}</Badge>
               )}
               {company.archived && <ArchivedBadge />}
               {pending > 0 && !company.archived && (

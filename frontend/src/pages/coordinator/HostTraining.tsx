@@ -3,7 +3,7 @@ import { isPlaceholderDepartment } from "@/lib/companyDepartments";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Building2, Clock, Layers, Plus, Search, Sparkles, Users } from "lucide-react";
 import api from "@/lib/api";
-import { isApproved } from "@/lib/company";
+import { NATURE_NOT_SPECIFIED, isApproved, natureLabel } from "@/lib/company";
 import { getErrorMessage } from "@/lib/errors";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
@@ -70,7 +70,7 @@ function companyText(c: CompanyItem) {
     c.name,
     c.address,
     c.location,
-    c.nature,
+    natureLabel(c.nature),
     c.supervisorName,
     c.contactNumber,
   ]
@@ -262,7 +262,8 @@ export default function HostTraining() {
     return companies.filter((c) => {
       if (status === "active" && c.archived) return false;
       if (status === "archived" && !c.archived) return false;
-      if (natureId && String(c.natureId) !== natureId) return false;
+      // Batch 35: "0" = Not specified (walang nature)
+      if (natureId === "0" ? c.natureId != null : natureId && String(c.natureId) !== natureId) return false;
       if (!q) return true;
       return (
         companyText(c).includes(q) ||
@@ -503,6 +504,9 @@ export default function HostTraining() {
                   >
                     <NativeSelectOption value="">
                       All natures
+                    </NativeSelectOption>
+                    <NativeSelectOption value="0">
+                      {NATURE_NOT_SPECIFIED}
                     </NativeSelectOption>
                     {natures.map((n) => (
                       <NativeSelectOption key={n.id} value={String(n.id)}>

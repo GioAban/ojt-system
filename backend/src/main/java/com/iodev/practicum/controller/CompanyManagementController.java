@@ -172,8 +172,8 @@ public class CompanyManagementController {
         }
         if (!errors.isEmpty()) return errors.toResponse();
 
-        CompanyNature nature = natureRepository.findById(request.natureId()).orElse(null);
-        if (nature == null) return new FieldErrors().add("natureId", "Selected nature was not found.").toResponse();
+        CompanyNature nature = request.natureId() == null ? null : natureRepository.findById(request.natureId()).orElse(null);
+        if (request.natureId() != null && nature == null) return new FieldErrors().add("natureId", CompanyNatures.NOT_FOUND).toResponse();
 
         Company company = new Company();
         company.setCoordinator(coordinator);
@@ -219,8 +219,8 @@ public class CompanyManagementController {
         }
         if (!errors.isEmpty()) return errors.toResponse();
 
-        CompanyNature nature = natureRepository.findById(request.natureId()).orElse(null);
-        if (nature == null) return new FieldErrors().add("natureId", "Selected nature was not found.").toResponse();
+        CompanyNature nature = request.natureId() == null ? null : natureRepository.findById(request.natureId()).orElse(null);
+        if (request.natureId() != null && nature == null) return new FieldErrors().add("natureId", CompanyNatures.NOT_FOUND).toResponse();
 
         applyCompany(company, request, nature);
         AddressRules.applyTo(company, address);
@@ -489,10 +489,14 @@ public class CompanyManagementController {
 
         if (name.isEmpty()) e.add("name", "Enter the company name.");
         else if (name.length() > 255) e.add("name", "Company name is too long (max 255 characters).");
-        if (r.natureId() == null) e.add("natureId", "Select the nature of the company.");
-        else {
-            String natureError = CompanyNatures.problem(natureRepository.findById(r.natureId()).orElse(null), r.natureOther());
-            if (natureError != null) e.add("natureOther", natureError);
+        // Batch 35: opsyonal ang nature (walang pinili = "Not specified")
+        if (r.natureId() != null) {
+            CompanyNature chosen = natureRepository.findById(r.natureId()).orElse(null);
+            if (chosen == null) e.add("natureId", CompanyNatures.NOT_FOUND);
+            else {
+                String natureError = CompanyNatures.problem(chosen, r.natureOther());
+                if (natureError != null) e.add("natureOther", natureError);
+            }
         }
         if (location.length() > 255) e.add("location", "Location is too long (max 255 characters).");
         // Batch 28: opsyonal ang contact number ng company (sinusuri kapag may laman)

@@ -225,7 +225,8 @@ public class CompanyListingController {
     static {
         COLUMNS.put("num", new Column("#", (i, r) -> i));
         COLUMNS.put("company", new Column("Company name", (i, r) -> r.company()));
-        COLUMNS.put("nature", new Column("Nature of business", (i, r) -> r.nature()));
+        COLUMNS.put("nature", new Column("Nature of business", (i, r) -> r.nature() == null
+                ? com.iodev.practicum.service.CompanyNatures.NOT_SPECIFIED : r.nature()));
         COLUMNS.put("address", new Column("Address", (i, r) -> r.address()));
         COLUMNS.put("location", new Column("Location", (i, r) -> r.location()));
         COLUMNS.put("contact", new Column("Contact no.", (i, r) -> r.contact()));

@@ -6,7 +6,7 @@ import {
   Archive, ArchiveRestore, CheckCircle2, Ellipsis, Info, Paperclip, Pencil, Plus, Search, WifiOff,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { CONTACT_MAX, companyContactError, contactError, isApproved, supervisorEmailError, supervisorPositionError } from "@/lib/company";
+import { CONTACT_MAX, NATURE_NOT_SPECIFIED, natureLabel, companyContactError, contactError, isApproved, supervisorEmailError, supervisorPositionError } from "@/lib/company";
 import {
   MOA_MAX_WARNING_DAYS, MOA_MIN_WARNING_DAYS, type MoaState, moaInfo, setMoaWarningDays, useMoaWarningDays,
 } from "@/lib/moa";
@@ -235,11 +235,11 @@ export function CompanyListing({
         );
       case "nature": {
         const c = companyOf(r);
-        if (!edit || !c) return <span className="block px-2 py-1">{text(r.nature)}</span>;
+        if (!edit || !c) return <span className="block px-2 py-1">{text(natureLabel(r.nature))}</span>;
         return (
           <button type="button" onClick={() => onEditCompany(c)} title="Change it in Edit company"
             className="w-full rounded-md px-2 py-1 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            {text(r.nature)}
+            {text(natureLabel(r.nature))}
           </button>
         );
       }
@@ -377,7 +377,7 @@ export function CompanyListing({
       case "companyStatus": return r.companyArchived ? "Archived" : "Active";
       case "departmentStatus": return r.departmentId === null ? text(null) : r.departmentArchived ? "Archived" : "Active";
       case "company": return <span className="font-medium">{r.company}</span>;
-      case "nature": return text(r.nature);
+      case "nature": return text(natureLabel(r.nature));
       // Batch 29: maliit na paalala sa lumang tinype na address (ang pag-edit ay sa Edit company)
       case "address": return isOldAddress(r.address, r.addressParts) && canEdit(r)
         ? <>{text(r.address)}<span className="block text-xs text-muted-foreground">Old format. Tap to update the address.</span></>
@@ -507,6 +507,7 @@ export function CompanyListing({
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           <NativeSelect aria-label="Filter by nature" value={list.natureId} onChange={(e) => list.setFilter("natureId", e.target.value)}>
             <NativeSelectOption value="">All natures</NativeSelectOption>
+            <NativeSelectOption value="0">{NATURE_NOT_SPECIFIED}</NativeSelectOption>
             {(data?.natures ?? []).map((n) => <NativeSelectOption key={n.id} value={String(n.id)}>{n.name}</NativeSelectOption>)}
           </NativeSelect>
           <NativeSelect aria-label="Filter by approval" value={list.approval} onChange={(e) => list.setFilter("approval", e.target.value)}>

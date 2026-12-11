@@ -84,6 +84,15 @@ public class CompanyListingService {
         String moaFilter() { return moa == null || !MOA_FILTERS.contains(moa) ? "all" : moa; }
     }
 
+    /** Batch 35: ang natureId na ibig sabihin ay "Not specified" (walang nature; ang mga id ay mula 1) */
+    public static final long NO_NATURE = 0L;
+
+    static boolean natureMatches(Long wanted, Long actual) {
+        if (wanted == null) return true;
+        if (wanted == NO_NATURE) return actual == null;
+        return wanted.equals(actual);
+    }
+
     public static final Set<String> MOA_FILTERS = Set.of("all", "expiring", "expired");
 
     /** Isang pangkat sa pahina: bilang ng department sa lahat ng pahina at deployed na students ng company */
@@ -158,7 +167,8 @@ public class CompanyListingService {
         Map<Long, List<Option>> duplicates = duplicates(companies);
         List<Row> out = new ArrayList<>();
         for (CompanyItem c : companies) {
-            if (f.natureId() != null && !f.natureId().equals(c.natureId())) continue;
+            // Batch 35: natureId 0 = "Not specified" (walang nature)
+            if (!natureMatches(f.natureId(), c.natureId())) continue;
             // Ang hiling na hindi pa approved ay nasa Company requests tab (gaya ng dati)
             List<DepartmentItem> visible = c.departments().stream()
                     .filter(d -> d.archived() || "approved".equalsIgnoreCase(d.status())).toList();

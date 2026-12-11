@@ -25,6 +25,13 @@ export function isOtherNature(natures: { id: number; name: string }[], natureId:
   return Boolean(n && n.name.trim().toLowerCase() === "other");
 }
 
+/** Batch 35: opsyonal na ang nature; ito ang ipinapakita kapag wala */
+export const NATURE_NOT_SPECIFIED = "Not specified";
+
+export function natureLabel(v: string | null | undefined) {
+  return v && v.trim() ? v : NATURE_NOT_SPECIFIED;
+}
+
 export function natureOtherError(isOther: boolean, v: string) {
   if (!isOther) return null;
   const t = v.trim();

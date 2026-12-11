@@ -349,8 +349,18 @@ public class AnalyticsExportService {
     private int companies(SXSSFWorkbook wb, Styles st, Scope sc) {
         Table t = new Table(wb, st, "Companies", "Semester", "Company", "Nature", "Address", "Approved departments",
                 "Slots", "My students now");
+        stream(companiesSql(sc), sc, r -> t.add(companyCells(r)));
+        return t.finish();
+    }
+
+    /**
+     * Batch 35: ang nature ay dalawang column na (n.name, c.nature_other) at pinagsasama sa Java (companyCells), hindi
+     * na COALESCE sa SQL: magkaibang table ang dalawa, kaya iwas sa halo-halong collation (Batch 34). Pareho ang
+     * lumalabas: n.name kung mayroon, kung wala ang nature_other; bago lang ang "Not specified" kapag parehong wala.
+     */
+    static String companiesSql(Scope sc) {
         String company = sc.companyName() == null ? "" : " AND LOWER(TRIM(c.name)) = :companyName";
-        stream("SELECT se.semester, c.name, COALESCE(n.name, c.nature_other), c.address, "
+        return "SELECT se.semester, c.name, n.name, c.nature_other, c.address, "
                 + "(SELECT COUNT(*) FROM departments x WHERE x.company_id = c.id AND COALESCE(x.is_archived, 0) = 0 "
                 + "AND (x.status IS NULL OR LOWER(TRIM(x.status)) = 'approved')), "
                 + "(SELECT COALESCE(SUM(x.slots), 0) FROM departments x WHERE x.company_id = c.id AND COALESCE(x.is_archived, 0) = 0), "
@@ -359,8 +369,19 @@ public class AnalyticsExportService {
                 + "FROM companies c LEFT JOIN company_natures n ON n.id = c.nature_id JOIN semesters se ON se.id = c.semester_id "
                 + "WHERE c.coordinator_id = :c AND c.semester_id IN (:sems) AND COALESCE(c.is_archived, 0) = 0 "
                 + "AND (c.request_status IS NULL OR TRIM(c.request_status) = '' OR LOWER(c.request_status) = 'approved')"
-                + company + " ORDER BY se.id, c.name", sc, r -> t.add(r[0], r[1], r[2], r[3], r[4], r[5], r[6]));
-        return t.finish();
+                + company + " ORDER BY se.id, c.name";
+    }
+
+    /** Ang 7 cell ng isang row ng Companies sheet mula sa row ng companiesSql (8 column) */
+    static Object[] companyCells(Object[] r) {
+        return new Object[]{r[0], r[1], natureCell(r[2], r[3]), r[4], r[5], r[6], r[7]};
+    }
+
+    /** Gaya ng dating COALESCE(n.name, c.nature_other); "Not specified" kapag parehong wala (Batch 35) */
+    static Object natureCell(Object natureName, Object natureOther) {
+        if (natureName != null) return natureName;
+        if (natureOther != null) return natureOther;
+        return CompanyNatures.NOT_SPECIFIED;
     }
 
     private int companyHistory(SXSSFWorkbook wb, Styles st, Scope sc) {

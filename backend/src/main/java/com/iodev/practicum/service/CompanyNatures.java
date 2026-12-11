@@ -12,6 +12,9 @@ public final class CompanyNatures {
     public static final int OTHER_MAX = 100;
     public static final String OTHER_REQUIRED = "Please specify the nature of business.";
     public static final String OTHER_TOO_LONG = "Keep it under " + OTHER_MAX + " characters.";
+    /** Batch 35: opsyonal na ang nature; ito ang ipinapakita kapag wala */
+    public static final String NOT_SPECIFIED = "Not specified";
+    public static final String NOT_FOUND = "Selected nature was not found.";
 
     private CompanyNatures() {}
 
@@ -44,6 +47,12 @@ public final class CompanyNatures {
             if (s != null) return s;
         }
         return c.getNature().getName();
+    }
+
+    /** Batch 35: para sa mga file na ginagawa ng server (export): "Not specified" kapag walang nature */
+    public static String displayLabel(Company c) {
+        String s = label(c);
+        return s == null ? NOT_SPECIFIED : s;
     }
 
     /** Ang isusulat sa nature_other: ang paliwanag lang kapag "Other", kung hindi ay null */

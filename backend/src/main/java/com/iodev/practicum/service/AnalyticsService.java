@@ -433,7 +433,7 @@ public class AnalyticsService {
                 + " AND s.department_id IS NULL", sc)[0]);
 
         // Isang company kahit nasa ilang semester (ayon sa pangalan)
-        StringBuilder nature = new StringBuilder("SELECT COALESCE(MIN(n.name), 'Not set'), COUNT(DISTINCT LOWER(TRIM(c.name))) "
+        StringBuilder nature = new StringBuilder("SELECT COALESCE(MIN(n.name), 'Not specified'), COUNT(DISTINCT LOWER(TRIM(c.name))) "
                 + "FROM companies c LEFT JOIN company_natures n ON n.id = c.nature_id WHERE c.coordinator_id = :c "
                 + "AND c.semester_id IN (:sems) AND COALESCE(c.is_archived, 0) = 0 "
                 + "AND (c.request_status IS NULL OR TRIM(c.request_status) = '' OR LOWER(c.request_status) = 'approved')");

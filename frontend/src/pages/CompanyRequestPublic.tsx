@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { CheckCircle2, Link2Off, Loader2, Plus, ShieldCheck } from "lucide-react";
 import api from "@/lib/api";
 import { getErrorMessage, getFieldErrors } from "@/lib/errors";
-import { CONTACT_HINT, CONTACT_MAX, NATURE_OTHER_LABEL, NATURE_OTHER_MAX, companyContactError, contactError, isOtherNature, natureOtherError,
+import { CONTACT_HINT, CONTACT_MAX, NATURE_NOT_SPECIFIED, NATURE_OTHER_LABEL, NATURE_OTHER_MAX, companyContactError, contactError, isOtherNature, natureOtherError,
   supervisorEmailError, supervisorPositionError } from "@/lib/company";
 import { cn } from "@/lib/utils";
 import { emptyLinkDepartment, linkDepartmentPayload, type LinkDepartmentForm } from "@/types/companyRequest";
@@ -157,7 +157,6 @@ export default function CompanyRequestPublic() {
   function validate(): Record<string, string> {
     const e: Record<string, string> = {};
     if (!companyName.trim()) e.companyName = "Enter the company name.";
-    if (!natureId) e.natureId = "Select the nature of the company.";
     const otherProblem = natureOtherError(otherNature, natureOther);
     if (otherProblem) e.natureOther = otherProblem;
     Object.assign(e, validateAddress(address));
@@ -214,7 +213,7 @@ export default function CompanyRequestPublic() {
     // Walang MOA o file mula sa company; ang coordinator ang nagtatala ng MOA
     const data = {
       token,
-      companyName, natureId: Number(natureId), address: null, addressParts: inputOf(address), location: null,
+      companyName, natureId: natureId ? Number(natureId) : null, address: null, addressParts: inputOf(address), location: null,
       companyContactNumber, description,
       contactFullname, contactPosition, contactNumber, contactEmail,
       idType: "", idNumber: "",
@@ -308,10 +307,10 @@ export default function CompanyRequestPublic() {
                   <Input id="companyName" value={companyName} maxLength={255} autoComplete="organization"
                     aria-invalid={Boolean(errors.companyName)} onChange={(e) => { setCompanyName(e.target.value); clear("companyName"); }} />
                 </Field>
-                <Field label="Nature of the company" htmlFor="nature" required error={errors.natureId}>
+                <Field label="Nature of the company (optional)" htmlFor="nature" error={errors.natureId}>
                   <NativeSelect id="nature" value={natureId} className="w-full" aria-invalid={Boolean(errors.natureId)}
                     onChange={(e) => { setNatureId(e.target.value); clear("natureId", "natureOther"); }}>
-                    <NativeSelectOption value="">Select...</NativeSelectOption>
+                    <NativeSelectOption value="">{NATURE_NOT_SPECIFIED}</NativeSelectOption>
                     {(info.natures ?? []).map((n) => (
                       <NativeSelectOption key={n.id} value={String(n.id)}>{n.name}</NativeSelectOption>
                     ))}

@@ -73,9 +73,10 @@ public class CompanyLinkRequestService {
         if (name.isEmpty()) e.add("companyName", "Enter the company name.");
         else if (name.length() > 255) e.add("companyName", "Company name is too long (max 255 characters).");
         CompanyNature chosen = in.natureId() == null ? null : natureRepository.findById(in.natureId()).orElse(null);
-        if (chosen == null) {
-            e.add("natureId", "Select the nature of the company.");
-        } else {
+        // Batch 35: opsyonal ang nature
+        if (in.natureId() != null && chosen == null) {
+            e.add("natureId", CompanyNatures.NOT_FOUND);
+        } else if (chosen != null) {
             String natureError = CompanyNatures.problem(chosen, in.natureOther());
             if (natureError != null) e.add("natureOther", natureError);
         }
