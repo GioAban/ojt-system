@@ -1,0 +1,22 @@
+{
+ "_note": "Batch 37 (c): MOA dates in the company import. Read by Batch37ImportMoaTest (Java) and lib/batch37c.test.ts (TypeScript). Each case: [cell, yyyy-mm-dd or null, code or null, message or null]; the label is MOA start date.",
+ "dates": [
+  ["", null, null, null],
+  ["N/A", null, null, null],
+  ["2026-03-04", "2026-03-04", null, null],
+  ["2026/3/4", "2026-03-04", null, null],
+  ["March 4, 2026", "2026-03-04", null, null],
+  ["Mar. 4 2026", "2026-03-04", null, null],
+  ["4 March 2026", "2026-03-04", null, null],
+  ["4-Mar-2026", "2026-03-04", null, null],
+  ["Sept 30, 2026", "2026-09-30", null, null],
+  ["03/04/2026", null, "AMBIGUOUS", "\"03/04/2026\" could be March 4 or April 3. Write it as 2026-03-04 or 2026-04-03."],
+  ["4/4/2026", null, "FORMAT", "Write it as 2026-04-04 (year-month-day)."],
+  ["25/12/2026", null, "FORMAT", "Write it as 2026-12-25 (year-month-day)."],
+  ["12/25/26", null, "FORMAT", "Write it as 2026-12-25 (year-month-day)."],
+  ["2026-02-30", null, "INVALID", "MOA start date must look like 2026-10-30."],
+  ["Febtember 4, 2026", null, "INVALID", "MOA start date must look like 2026-10-30."],
+  ["next year", null, "INVALID", "MOA start date must look like 2026-10-30."],
+  ["1999-12-31", null, "YEAR", "MOA start date must be between the years 2000 and 2100."]
+ ]
+}

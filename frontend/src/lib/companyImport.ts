@@ -13,7 +13,7 @@ export const OTHER_MAX = 100;
 export type Status = "READY" | "ATTENTION" | "DUPLICATE" | "EXCLUDED";
 
 export const FIELDS = ["name", "address", "supervisorName", "supervisorPosition", "contactNumber", "nature", "slots",
-  "supervisorContact", "supervisorEmail"] as const;
+  "supervisorContact", "supervisorEmail", "moaStart", "moaExpiration"] as const;
 export type Field = (typeof FIELDS)[number];
 export const REQUIRED_FIELDS: Field[] = ["name", "address"];
 
@@ -27,6 +27,8 @@ export const FIELD_LABELS: Record<Field, string> = {
   slots: "Slots",
   supervisorContact: "Supervisor contact number",
   supervisorEmail: "Supervisor email",
+  moaStart: "MOA start",
+  moaExpiration: "MOA expiration",
 };
 
 // ---------------------------------------------------------------- headers
@@ -49,6 +51,10 @@ syn("nature", "Nature", "Nature of business");
 syn("slots", "Slots", "No of slots", "No. of slots", "Number of slots");
 syn("supervisorContact", "Supervisor contact number", "Supervisor contact", "Supervisor contact no");
 syn("supervisorEmail", "Supervisor email", "Email", "Email address");
+// Batch 37 (c): opsyonal na MOA dates (isinusulat sa N/A ng company)
+syn("moaStart", "MOA start", "MOA start date", "Start of MOA", "MOA date start");
+syn("moaExpiration", "MOA expiration", "MOA expiration date", "MOA expiry", "MOA end", "MOA end date", "End of MOA",
+  "Validity", "MOA validity", "Valid until");
 
 export function fieldOf(header: string): Field | null {
   return SYNONYMS[headerKey(header)] ?? null;
@@ -156,6 +162,9 @@ export interface RuleRow {
   keepName: boolean;
   keepSupervisor: boolean;
   allowSimilar: boolean;
+  /** Batch 37 (c): opsyonal */
+  moaStart?: string;
+  moaExpiration?: string;
 }
 
 export interface Existing { id: number; name: string; archived: boolean }
@@ -233,6 +242,14 @@ export function check(rows: RuleRow[], existing: Existing[], natures: Nature[]):
       if (n < 1 || n > SLOTS_MAX) m.push({ field: "slots", code: "SLOTS_INVALID", text: "Slots must be a number from 1 to 500, or blank." });
     }
 
+    // Batch 37 (c): MOA dates (hindi hinuhulaan ang 03/04/2026)
+    const start = moaDate(r.moaStart, "MOA start date"), end = moaDate(r.moaExpiration, "MOA expiration date");
+    if (start.problem) m.push({ field: "moaStart", code: `MOA_START_${start.code}`, text: start.problem });
+    if (end.problem) m.push({ field: "moaExpiration", code: `MOA_END_${end.code}`, text: end.problem });
+    if (start.iso && end.iso && end.iso < start.iso) {
+      m.push({ field: "moaExpiration", code: "MOA_ORDER", text: "The MOA expiration can't be before its start date." });
+    }
+
     let dup: Message | null = null;
     const k = key(name), exact = exactKey(name);
     if (k) {
@@ -260,6 +277,69 @@ export function check(rows: RuleRow[], existing: Existing[], natures: Nature[]):
   });
 }
 
+// ---------------------------------------------------------------- Batch 37 (c): MOA dates
+
+export interface MoaDate { iso: string | null; code: string | null; problem: string | null; choices: string[] }
+
+const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
+  "november", "december"];
+
+function monthOf(word: string): number {
+  const w = word.toLowerCase();
+  if (w === "sept") return 9;
+  const i = MONTHS.findIndex((m) => w === m || (w.length === 3 && m.startsWith(w)));
+  return i + 1;
+}
+
+/** yyyy-mm-dd kapag totoong petsa (hal. hindi 2026-02-30) */
+function dateOf(y: number, m: number, d: number): string | null {
+  const t = new Date(Date.UTC(y, m - 1, d));
+  if (t.getUTCFullYear() !== y || t.getUTCMonth() !== m - 1 || t.getUTCDate() !== d) return null;
+  return `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+
+const spoken = (iso: string) => {
+  const m = MONTHS[Number(iso.slice(5, 7)) - 1];
+  return `${m[0].toUpperCase()}${m.slice(1)} ${Number(iso.slice(8, 10))}`;
+};
+
+/**
+ * Kapareho ng CompanyImportRules.moaDate: yyyy-mm-dd, o may pangalan ng buwan ("March 4, 2026", "4 Mar 2026"). Ang
+ * 03/04/2026 ay hindi hinuhulaan; ang choices ay ang mga puwedeng ibig sabihin (para sa "Use …" sa row sheet).
+ */
+export function moaDate(raw: string | null | undefined, label: string): MoaDate {
+  const v = value(raw);
+  const none = (code: string, problem: string, choices: string[] = []): MoaDate => ({ iso: null, code, problem, choices });
+  if (!v) return { iso: null, code: null, problem: null, choices: [] };
+  const low = v.toLowerCase();
+  const unreadable = `${label} must look like 2026-10-30.`;
+  const okDate = (d: string | null): MoaDate => {
+    if (!d) return none("INVALID", unreadable);
+    const y = Number(d.slice(0, 4));
+    if (y < 2000 || y > 2100) return none("YEAR", `${label} must be between the years 2000 and 2100.`);
+    return { iso: d, code: null, problem: null, choices: [] };
+  };
+  let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(low);
+  if (m) return okDate(dateOf(Number(m[1]), Number(m[2]), Number(m[3])));
+  m = /^([a-z]+)\.?[\s-]+(\d{1,2})(?:st|nd|rd|th)?,?[\s-]+(\d{4})$/.exec(low);
+  if (m && monthOf(m[1]) > 0) return okDate(dateOf(Number(m[3]), monthOf(m[1]), Number(m[2])));
+  m = /^(\d{1,2})(?:st|nd|rd|th)?[\s-]+(?:of\s+)?([a-z]+)\.?,?[\s-]+(\d{4})$/.exec(low);
+  if (m && monthOf(m[2]) > 0) return okDate(dateOf(Number(m[3]), monthOf(m[2]), Number(m[1])));
+  m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2}|\d{4})$/.exec(low);
+  if (m) {
+    const a = Number(m[1]), b = Number(m[2]);
+    const y = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
+    const monthDay = dateOf(y, a, b), dayMonth = dateOf(y, b, a);
+    if (monthDay && dayMonth && monthDay !== dayMonth) {
+      return none("AMBIGUOUS", `"${v}" could be ${spoken(monthDay)} or ${spoken(dayMonth)}. Write it as ${monthDay} or ${dayMonth}.`,
+        [monthDay, dayMonth]);
+    }
+    const one = monthDay ?? dayMonth;
+    if (one) return none("FORMAT", `Write it as ${one} (year-month-day).`, [one]);
+  }
+  return none("INVALID", unreadable);
+}
+
 /** Kung puwedeng "Include" ang Duplicate: iba ang eksaktong pangalan sa lahat (kung hindi, tatanggihan ng server) */
 export function canIncludeDuplicate(c: RowState | undefined): boolean {
   return !!c && c.status === "DUPLICATE" && c.messages[0]?.code !== "DUP_EXACT";
@@ -284,7 +364,7 @@ export function forServer(r: ReviewRow): RuleRow {
     natureId: suggestedOnly ? null : r.natureId, natureText: suggestedOnly ? "" : r.natureText,
     natureOther: suggestedOnly ? "" : r.natureOther, slots: value(r.slots), supervisorContact: value(r.supervisorContact),
     supervisorEmail: value(r.supervisorEmail), keepName: r.keepName, keepSupervisor: r.keepSupervisor,
-    allowSimilar: r.allowSimilar,
+    allowSimilar: r.allowSimilar, moaStart: value(r.moaStart), moaExpiration: value(r.moaExpiration),
   };
 }
 

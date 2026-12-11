@@ -66,6 +66,7 @@ function toReview(r: ReadResult["rows"][number]): ReviewRow {
     supervisorPosition: s(r.supervisorPosition), contactNumber: s(r.contactNumber), natureId: r.natureId ?? null,
     natureText: s(r.natureText), natureOther: s(r.natureOther), slots: s(r.slots), supervisorContact: s(r.supervisorContact),
     supervisorEmail: s(r.supervisorEmail), keepName: false, keepSupervisor: false, allowSimilar: false,
+    moaStart: s(r.moaStart), moaExpiration: s(r.moaExpiration),
     id: `r${r.line}`, natureSuggested: false, excluded: false,
   };
 }
@@ -367,7 +368,7 @@ export default function CompanyImport() {
               <li>Review the rows. Nothing is saved until you press Import.</li>
             </ol>
             <p className="mt-3"><span className="font-medium">Needed:</span> Name of HTE/ Industry Partner, Address/Location, Contact Person (the immediate supervisor).</p>
-            <p><span className="font-medium">Optional:</span> Position, Company contact number, Nature, Slots, Supervisor contact number, Supervisor email. A "No" column is ignored.</p>
+            <p><span className="font-medium">Optional:</span> Position, Company contact number, Nature, Slots, Supervisor contact number, Supervisor email, MOA start, MOA expiration (write dates as 2026-10-30). A "No" column is ignored.</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <Button type="button" variant="outline" size="sm"
                 onClick={() => downloadFile(`${BASE}/template.xlsx`, {}, "company-import-template.xlsx").catch((e: Error) => notify.error(e.message))}>

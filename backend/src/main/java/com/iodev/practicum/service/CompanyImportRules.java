@@ -30,15 +30,16 @@ public final class CompanyImportRules {
 
     /** Mga field ng isang row, sa ayos ng template */
     public static final List<String> FIELDS = List.of("name", "address", "supervisorName", "supervisorPosition",
-            "contactNumber", "nature", "slots", "supervisorContact", "supervisorEmail");
+            "contactNumber", "nature", "slots", "supervisorContact", "supervisorEmail", "moaStart", "moaExpiration");
     public static final Set<String> REQUIRED = Set.of("name", "address");
 
     public static final List<String> TEMPLATE_HEADERS = List.of("Name of HTE/ Industry Partner", "Address/Location",
             "Contact Person", "Position", "Company contact number", "Nature", "Slots", "Supervisor contact number",
-            "Supervisor email");
+            "Supervisor email", "MOA start", "MOA expiration");
     /** Gawa-gawang halimbawa (walang totoong tao o company) */
     public static final List<String> TEMPLATE_SAMPLE = List.of("Sample Trading Corp.", "1 Sample St., Poblacion, Sample City",
-            "Juan Dela Cruz", "HR Manager", "(075) 000 0000", "Business", "3", "0917 000 0000", "juan@example.com");
+            "Juan Dela Cruz", "HR Manager", "(075) 000 0000", "Business", "3", "0917 000 0000", "juan@example.com",
+            "2026-01-15", "2027-01-14");
 
     /** Ang halimbawang row ng template (pangalan at address), kahit iba ang laki ng titik o espasyo */
     public static boolean isTemplateSample(String name, String address) {
@@ -61,6 +62,10 @@ public final class CompanyImportRules {
         syn("slots", "Slots", "No of slots", "No. of slots", "Number of slots");
         syn("supervisorContact", "Supervisor contact number", "Supervisor contact", "Supervisor contact no");
         syn("supervisorEmail", "Supervisor email", "Email", "Email address");
+        // Batch 37 (c): opsyonal na MOA dates (isinusulat sa N/A ng company)
+        syn("moaStart", "MOA start", "MOA start date", "Start of MOA", "MOA date start");
+        syn("moaExpiration", "MOA expiration", "MOA expiration date", "MOA expiry", "MOA end", "MOA end date",
+                "End of MOA", "Validity", "MOA validity", "Valid until");
     }
 
     private static void syn(String field, String... names) {
@@ -133,7 +138,18 @@ public final class CompanyImportRules {
     public record Row(Integer line, String name, String address, String supervisorName, String supervisorPosition,
                       String contactNumber, Long natureId, String natureText, String natureOther, String slots,
                       String supervisorContact, String supervisorEmail, Boolean keepName, Boolean keepSupervisor,
-                      Boolean allowSimilar) {}
+                      Boolean allowSimilar,
+                      /* Batch 37 (c): opsyonal; teksto para maipakita ang maling halaga */
+                      String moaStart, String moaExpiration) {
+        /** Ang dating hugis (walang MOA) */
+        public Row(Integer line, String name, String address, String supervisorName, String supervisorPosition,
+                   String contactNumber, Long natureId, String natureText, String natureOther, String slots,
+                   String supervisorContact, String supervisorEmail, Boolean keepName, Boolean keepSupervisor,
+                   Boolean allowSimilar) {
+            this(line, name, address, supervisorName, supervisorPosition, contactNumber, natureId, natureText, natureOther,
+                    slots, supervisorContact, supervisorEmail, keepName, keepSupervisor, allowSimilar, null, null);
+        }
+    }
 
     public record Existing(Long id, String name, boolean archived) {}
 
@@ -272,6 +288,15 @@ public final class CompanyImportRules {
                 if (n < 1 || n > SLOTS_MAX) m.add(new Message("slots", "SLOTS_INVALID", "Slots must be a number from 1 to 500, or blank."));
             }
 
+            // Batch 37 (c): MOA dates (hindi hinuhulaan ang 03/04/2026)
+            MoaDate start = moaDate(r.moaStart(), "MOA start date");
+            MoaDate end = moaDate(r.moaExpiration(), "MOA expiration date");
+            if (start.problem() != null) m.add(new Message("moaStart", "MOA_START_" + start.code(), start.problem()));
+            if (end.problem() != null) m.add(new Message("moaExpiration", "MOA_END_" + end.code(), end.problem()));
+            if (start.iso() != null && end.iso() != null && end.iso().compareTo(start.iso()) < 0) {
+                m.add(new Message("moaExpiration", "MOA_ORDER", "The MOA expiration can't be before its start date."));
+            }
+
             // Duplicate: una ang existing, saka ang naunang row sa file
             Message dup = null;
             String k = key(name);
@@ -313,6 +338,90 @@ public final class CompanyImportRules {
     }
 
     /** null kapag blangko o mali (nasuri na ng check) */
+    // ---------------------------------------------------------------- Batch 37 (c): MOA dates
+
+    /** iso = yyyy-MM-dd kapag nabasa; problem/code kapag hindi (blangko = parehong null) */
+    public record MoaDate(String iso, String code, String problem) {}
+
+    private static final Pattern ISO = Pattern.compile("^(\\d{4})[-/.](\\d{1,2})[-/.](\\d{1,2})$");
+    private static final Pattern NUMERIC = Pattern.compile("^(\\d{1,2})[-/.](\\d{1,2})[-/.](\\d{2}|\\d{4})$");
+    private static final Pattern MONTH_FIRST = Pattern.compile("^([a-z]+)\\.?[\\s-]+(\\d{1,2})(?:st|nd|rd|th)?,?[\\s-]+(\\d{4})$");
+    private static final Pattern DAY_FIRST = Pattern.compile("^(\\d{1,2})(?:st|nd|rd|th)?[\\s-]+(?:of\\s+)?([a-z]+)\\.?,?[\\s-]+(\\d{4})$");
+    private static final List<String> MONTHS = List.of("january", "february", "march", "april", "may", "june", "july",
+            "august", "september", "october", "november", "december");
+
+    private static int monthOf(String word) {
+        String w = word.toLowerCase(Locale.ROOT);
+        if (w.equals("sept")) return 9;
+        for (int i = 0; i < MONTHS.size(); i++) {
+            String m = MONTHS.get(i);
+            if (w.equals(m) || (w.length() == 3 && m.startsWith(w))) return i + 1;
+        }
+        return 0;
+    }
+
+    /** null kapag hindi totoong petsa (hal. 2026-02-30) */
+    private static java.time.LocalDate dateOf(int y, int m, int d) {
+        try {
+            return java.time.LocalDate.of(y, m, d);
+        } catch (java.time.DateTimeException e) {
+            return null;
+        }
+    }
+
+    private static MoaDate ok(java.time.LocalDate d, String label) {
+        if (d.getYear() < 2000 || d.getYear() > 2100) {
+            return new MoaDate(null, "YEAR", label + " must be between the years 2000 and 2100.");
+        }
+        return new MoaDate(d.toString(), null, null);
+    }
+
+    /**
+     * Binabasa ang MOA date ng isang cell: yyyy-mm-dd (ang petsa sa Excel ay ganito na), o may pangalan ng buwan
+     * ("March 4, 2026", "4 Mar 2026"). Ang 03/04/2026 ay hindi hinuhulaan: sinasabi kung paano isulat.
+     */
+    public static MoaDate moaDate(String raw, String label) {
+        String v = value(raw);
+        if (v.isEmpty()) return new MoaDate(null, null, null);
+        String low = v.toLowerCase(Locale.ROOT);
+        String unreadable = label + " must look like 2026-10-30.";
+        java.util.regex.Matcher m = ISO.matcher(low);
+        if (m.matches()) {
+            java.time.LocalDate d = dateOf(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3)));
+            return d == null ? new MoaDate(null, "INVALID", unreadable) : ok(d, label);
+        }
+        m = MONTH_FIRST.matcher(low);
+        if (m.matches() && monthOf(m.group(1)) > 0) {
+            java.time.LocalDate d = dateOf(Integer.parseInt(m.group(3)), monthOf(m.group(1)), Integer.parseInt(m.group(2)));
+            return d == null ? new MoaDate(null, "INVALID", unreadable) : ok(d, label);
+        }
+        m = DAY_FIRST.matcher(low);
+        if (m.matches() && monthOf(m.group(2)) > 0) {
+            java.time.LocalDate d = dateOf(Integer.parseInt(m.group(3)), monthOf(m.group(2)), Integer.parseInt(m.group(1)));
+            return d == null ? new MoaDate(null, "INVALID", unreadable) : ok(d, label);
+        }
+        m = NUMERIC.matcher(low);
+        if (m.matches()) {
+            int a = Integer.parseInt(m.group(1)), b = Integer.parseInt(m.group(2));
+            int y = Integer.parseInt(m.group(3));
+            if (m.group(3).length() == 2) y += 2000;
+            java.time.LocalDate monthDay = dateOf(y, a, b), dayMonth = dateOf(y, b, a);
+            if (monthDay != null && dayMonth != null && !monthDay.equals(dayMonth)) {
+                return new MoaDate(null, "AMBIGUOUS", "\"" + v + "\" could be " + spoken(monthDay) + " or " + spoken(dayMonth)
+                        + ". Write it as " + monthDay + " or " + dayMonth + ".");
+            }
+            java.time.LocalDate one = monthDay != null ? monthDay : dayMonth;
+            if (one != null) return new MoaDate(null, "FORMAT", "Write it as " + one + " (year-month-day).");
+        }
+        return new MoaDate(null, "INVALID", unreadable);
+    }
+
+    /** 2026-03-04 → "March 4" */
+    private static String spoken(java.time.LocalDate d) {
+        String m = MONTHS.get(d.getMonthValue() - 1);
+        return Character.toUpperCase(m.charAt(0)) + m.substring(1) + " " + d.getDayOfMonth();
+    }
+
     public static Integer slotsOf(String raw) {
         String s = value(raw);
         if (!SLOTS.matcher(s).matches()) return null;

@@ -6,15 +6,15 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { NATURE_NOT_SPECIFIED, NATURE_OTHER_LABEL } from "@/lib/company";
 import {
-  FIELD_LABELS, canIncludeDuplicate, clean, people, type RowState, type Nature, type ReviewRow,
+  FIELD_LABELS, canIncludeDuplicate, clean, moaDate, people, type RowState, type Nature, type ReviewRow,
 } from "@/lib/companyImport";
 import { StatusChip } from "./parts";
 
 type Fields = Pick<ReviewRow, "name" | "address" | "supervisorName" | "supervisorPosition" | "contactNumber" | "slots"
-  | "supervisorContact" | "supervisorEmail" | "natureOther">;
+  | "supervisorContact" | "supervisorEmail" | "natureOther" | "moaStart" | "moaExpiration">;
 
 const TEXT_FIELDS: (keyof Fields)[] = ["name", "address", "supervisorName", "supervisorPosition", "contactNumber", "slots",
-  "supervisorContact", "supervisorEmail"];
+  "supervisorContact", "supervisorEmail", "moaStart", "moaExpiration"];
 
 /**
  * Batch 35: pag-edit ng isang row ng company import. Sa phone ay bottom sheet; sa desktop ay sheet sa kanan.
@@ -67,6 +67,13 @@ export function RowSheet({ row, side, natures, preview, onSave, onSplit, onClose
             Use Other: {form.natureText.trim()}
           </Button>
         ) : null;
+      // Batch 37 (c): ang puwedeng ibig sabihin ng 03/04/2026 (o ng 25/12/2026)
+      case "MOA_START_AMBIGUOUS": case "MOA_START_FORMAT": case "MOA_END_AMBIGUOUS": case "MOA_END_FORMAT": {
+        const field = code.startsWith("MOA_START") ? "moaStart" : "moaExpiration";
+        return moaDate(form[field], "").choices.map((iso) => (
+          <Button key={iso} type="button" size="sm" variant="outline" onClick={() => set({ [field]: iso })}>Use {iso}</Button>
+        ));
+      }
       case "DUP_EXISTING": case "DUP_ARCHIVED": case "DUP_FILE":
         return canIncludeDuplicate(checked) ? (
           <Button type="button" size="sm" variant="outline" onClick={() => set({ allowSimilar: true })}>Include anyway</Button>
@@ -150,6 +157,13 @@ export function RowSheet({ row, side, natures, preview, onSave, onSplit, onClose
             </Labeled>
           ))}
           {!form.slots.trim() && <p className="-mt-2 text-xs text-muted-foreground">Blank: no slots yet. You can set them later in Edit company.</p>}
+
+          {(["moaStart", "moaExpiration"] as const).map((f) => (
+            <Labeled key={f} id={`row-${f}`} label={`${FIELD_LABELS[f]} (optional)`} errors={msg(f).map((m) => m.text)}>
+              <Input id={`row-${f}`} value={form[f] ?? ""} maxLength={40} placeholder="2026-10-30" aria-invalid={msg(f).length > 0}
+                onChange={(e) => set({ [f]: e.target.value })} />
+            </Labeled>
+          ))}
         </div>
 
         <SheetFooter className="sticky bottom-0 flex-row flex-wrap justify-between gap-2 border-t bg-popover p-4 pb-[max(env(safe-area-inset-bottom),1rem)]">

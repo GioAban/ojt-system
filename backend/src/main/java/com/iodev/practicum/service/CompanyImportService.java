@@ -116,7 +116,8 @@ public class CompanyImportService {
                         value(cells, mapping, "supervisorName"), value(cells, mapping, "supervisorPosition"),
                         value(cells, mapping, "contactNumber"), natureId, natureId == null ? natureText : "",
                         "", value(cells, mapping, "slots"), value(cells, mapping, "supervisorContact"),
-                        value(cells, mapping, "supervisorEmail"), false, false, false));
+                        value(cells, mapping, "supervisorEmail"), false, false, false,
+                        value(cells, mapping, "moaStart"), value(cells, mapping, "moaExpiration")));
             }
         }
         // Ang halimbawang row ng template (naiwan ng coordinator) ay hindi kasama: hindi ito tunay na company
@@ -274,6 +275,9 @@ public class CompanyImportService {
         na.setSlots(slots == null ? 0 : slots);
         na.setStatus("approved");
         na.setIsArchived(false);
+        // Batch 37 (c): ang MOA dates ng file (nasuri na ng check: Ready lang ang dumarating dito)
+        na.setMoaStart(CompanyImportRules.moaDate(r.moaStart(), "MOA start date").iso());
+        na.setMoaExpiration(CompanyImportRules.moaDate(r.moaExpiration(), "MOA expiration date").iso());
         em.persist(na);
         em.flush();
         return c.getId();

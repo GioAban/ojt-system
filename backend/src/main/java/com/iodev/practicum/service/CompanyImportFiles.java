@@ -84,6 +84,9 @@ public final class CompanyImportFiles {
                         case BOOLEAN -> String.valueOf(cell.getBooleanCellValue());
                         default -> "";
                     };
+                } else if (cell.getCellType() == CellType.NUMERIC && DateUtil.isCellDateFormatted(cell)) {
+                    // Batch 37 (c): ang petsa sa Excel ay yyyy-mm-dd (hindi "3/4/26" na puwedeng mabasa sa dalawang paraan)
+                    v = cell.getLocalDateTimeCellValue().toLocalDate().toString();
                 } else {
                     v = fmt.formatCellValue(cell);
                 }
