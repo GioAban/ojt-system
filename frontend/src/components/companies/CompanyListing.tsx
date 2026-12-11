@@ -19,6 +19,7 @@ import type { CompanyItem, DepartmentItem } from "@/types/company";
 import type { CompanyMatch, ListingRow } from "@/types/companyListing";
 import { exportListing, exportSelected, patchListingCell, saveMoaWarningDays, type CellTarget } from "@/components/companies/listing/api";
 import { SkillsCell } from "@/components/companies/listing/SkillsCell";
+import { NatureCell } from "@/components/companies/listing/NatureCell";
 import { CompanyBulkBar } from "@/components/companies/bulk/CompanyBulkBar";
 import { RemoveCompanies } from "@/components/companies/bulk/RemoveCompanies";
 import { SelectBox } from "@/components/tracking/SelectBox";
@@ -211,6 +212,22 @@ export function CompanyListing({
   const frozen = (r: ListingRow) => r.companyArchived || r.departmentArchived;
   const canEdit = (r: ListingRow) => online && !frozen(r);
 
+  /**
+   * Batch 37 (e): ang Nature of business ay sa maliit na editor (hindi sa buong Edit company). Basa lang kapag offline,
+   * naka-archive ang semester o ang company (ang department ay hindi mahalaga: buong company ang nature).
+   */
+  function natureCell(r: ListingRow, variant: "cell" | "phone") {
+    const c = companyOf(r);
+    if (!online || readOnly || r.companyArchived || !c) return null;
+    return <NatureCell key={`${c.id}:${c.natureId}:${c.natureOther}`} semesterId={semesterId} company={r.company} label={r.nature}
+      now={{ id: c.id, natureId: c.natureId, natureOther: c.natureOther }} natures={list.data?.natures ?? []} variant={variant}
+      onSaved={(natureId, nature) => {
+        list.patchRows((x) => x.companyId === r.companyId, { natureId, nature });
+        list.reload();
+        onChanged();
+      }} />;
+  }
+
   function text(v: string | number | null | undefined) {
     return v === null || v === undefined || v === "" ? <span className="text-muted-foreground">—</span> : v;
   }
@@ -244,16 +261,8 @@ export function CompanyListing({
             )}
           </div>
         );
-      case "nature": {
-        const c = companyOf(r);
-        if (!edit || !c) return <span className="block px-2 py-1">{text(natureLabel(r.nature))}</span>;
-        return (
-          <button type="button" onClick={() => onEditCompany(c)} title="Change it in Edit company"
-            className="w-full rounded-md px-2 py-1 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            {text(natureLabel(r.nature))}
-          </button>
-        );
-      }
+      case "nature":
+        return natureCell(r, "cell") ?? <span className="block px-2 py-1">{text(natureLabel(r.nature))}</span>;
       case "address":
         // Batch 29: address form sa dialog (bahagi-bahagi, o ang buong tinype)
         return edit ? <AddressCell address={r.address} parts={r.addressParts} dialogTitle={`Address of ${r.company}`}
@@ -388,7 +397,7 @@ export function CompanyListing({
       case "companyStatus": return r.companyArchived ? "Archived" : "Active";
       case "departmentStatus": return r.departmentId === null ? text(null) : r.departmentArchived ? "Archived" : "Active";
       case "company": return <span className="font-medium">{r.company}</span>;
-      case "nature": return text(natureLabel(r.nature));
+      case "nature": return natureCell(r, "phone") ?? text(natureLabel(r.nature));
       // Batch 29: maliit na paalala sa lumang tinype na address (ang pag-edit ay sa Edit company)
       case "address": return isOldAddress(r.address, r.addressParts) && canEdit(r)
         ? <>{text(r.address)}<span className="block text-xs text-muted-foreground">Old format. Tap to update the address.</span></>
@@ -413,6 +422,8 @@ export function CompanyListing({
     const c = companyOf(r);
     const d = departmentOf(r);
     if (!c) return null;
+    // Batch 37 (e): ang nature ay may sariling maliit na editor (natureCell)
+    if (key === "nature") return null;
     const supervisorKey = ["supervisor", "position", "supervisorContact", "supervisorEmail"].includes(key);
     if (COMPANY_KEYS.includes(key) || (supervisorKey && (r.supervisorEditTarget === "company" || !d))) {
       return () => onEditCompany(c);
