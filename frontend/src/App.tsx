@@ -21,6 +21,7 @@ import RequirementSubmissions from "@/pages/coordinator/RequirementSubmissions";
 import HostTraining from "@/pages/coordinator/HostTraining";
 import Students from "@/pages/coordinator/Students";
 import StudentImport from "@/pages/coordinator/StudentImport";
+import CompanyImport from "@/pages/coordinator/CompanyImport";
 import RegistrationMoved from "@/pages/RegistrationMoved";
 import CompanyRequestPublic from "@/pages/CompanyRequestPublic";
 import PrivacyNotice from "@/pages/PrivacyNotice";
@@ -267,6 +268,16 @@ const router = createBrowserRouter(
             <ProtectedRoute>
               <RoleRoute roles={["COORDINATOR"]}>
                 <Students />
+              </RoleRoute>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/coordinator/host-training-establishments/import"
+          element={
+            <ProtectedRoute>
+              <RoleRoute roles={["COORDINATOR"]}>
+                <CompanyImport />
               </RoleRoute>
             </ProtectedRoute>
           }

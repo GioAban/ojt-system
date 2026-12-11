@@ -95,6 +95,10 @@ public class Company {
     @Column(name = "request_skills", length = 1000)
     private String requestSkills;
 
+    /** Batch 35: ang import kung saan ginawa ang company (null kapag hindi galing sa import); pang-ulit ng chunk */
+    @Column(name = "import_id", length = 36)
+    private String importId;
+
     @org.hibernate.annotations.CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private Timestamp createdAt;
@@ -178,6 +182,9 @@ public class Company {
     public boolean isHiddenRequest() {
         return requestStatus != null && !requestStatus.isBlank() && !requestStatus.equalsIgnoreCase("approved");
     }
+
+    public String getImportId() { return importId; }
+    public void setImportId(String importId) { this.importId = importId; }
 
     public Timestamp getCreatedAt() { return createdAt; }
     public void setCreatedAt(Timestamp createdAt) { this.createdAt = createdAt; }

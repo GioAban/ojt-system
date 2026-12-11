@@ -1,0 +1,584 @@
+{
+ "_note": "Batch 35: invented rows only (no real names). Read by Batch35CompanyImportRulesTest (Java) and lib/batch35.test.ts (TypeScript).",
+ "clean": [
+  [
+   "  SAN ISIDRO  AGRI–FEEDS TRADING /",
+   "SAN ISIDRO AGRI-FEEDS TRADING"
+  ],
+  [
+   "Poblacion – San Isidro",
+   "Poblacion - San Isidro"
+  ],
+  [
+   "Poblacion— San Isidro",
+   "Poblacion - San Isidro"
+  ],
+  [
+   "Tala Corp. ,",
+   "Tala Corp."
+  ],
+  [
+   "ABC Trading -",
+   "ABC Trading"
+  ],
+  [
+   "A/B Printing",
+   "A/B Printing"
+  ],
+  [
+   "MUNICIPAL HALL OF STA. NIÑA",
+   "MUNICIPAL HALL OF STA. NIÑA"
+  ],
+  [
+   "juan  dela cruz",
+   "juan dela cruz"
+  ],
+  [
+   "\tHello\r\nWorld ",
+   "Hello World"
+  ],
+  [
+   "Store ; /",
+   "Store"
+  ],
+  [
+   "",
+   ""
+  ]
+ ],
+ "value": [
+  [
+   "N/A",
+   ""
+  ],
+  [
+   "  n.a. ",
+   ""
+  ],
+  [
+   "-",
+   ""
+  ],
+  [
+   "TBA",
+   ""
+  ],
+  [
+   "None",
+   ""
+  ],
+  [
+   "Nonesuch",
+   "Nonesuch"
+  ],
+  [
+   "NA",
+   ""
+  ],
+  [
+   "Nayon",
+   "Nayon"
+  ]
+ ],
+ "key": [
+  [
+   "PARAÑAQUE Trading Corp.",
+   "Paranaque Trading Corporation",
+   true
+  ],
+  [
+   "ABC Trading",
+   "ABC Trading Inc.",
+   true
+  ],
+  [
+   "ABC Trading",
+   "ABD Trading",
+   false
+  ],
+  [
+   "Sta. Niña",
+   "STA NINA",
+   true
+  ],
+  [
+   "The Bituin Company",
+   "bituin",
+   true
+  ]
+ ],
+ "notAPerson": [
+  [
+   "HR Department",
+   true
+  ],
+  [
+   "The Manager",
+   true
+  ],
+  [
+   "Personnel Office",
+   true
+  ],
+  [
+   "Owner",
+   true
+  ],
+  [
+   "Office of the Mayor",
+   true
+  ],
+  [
+   "Pedro Penduko",
+   false
+  ],
+  [
+   "Engr. Ana Bituin",
+   false
+  ],
+  [
+   "Ana Bituin, HR Head",
+   false
+  ]
+ ],
+ "headers": [
+  [
+   "Name of HTE/ Industry Partner",
+   "name"
+  ],
+  [
+   "Address/Location",
+   "address"
+  ],
+  [
+   "Contact Person",
+   "supervisorName"
+  ],
+  [
+   "Position",
+   "supervisorPosition"
+  ],
+  [
+   "Company contact number",
+   "contactNumber"
+  ],
+  [
+   "Nature",
+   "nature"
+  ],
+  [
+   "Slots",
+   "slots"
+  ],
+  [
+   "Supervisor contact number",
+   "supervisorContact"
+  ],
+  [
+   "Supervisor email",
+   "supervisorEmail"
+  ],
+  [
+   "No",
+   null
+  ],
+  [
+   "Remarks",
+   null
+  ]
+ ],
+ "check": {
+  "natures": [
+   {
+    "id": 1,
+    "name": "Industry"
+   },
+   {
+    "id": 2,
+    "name": "Government"
+   },
+   {
+    "id": 3,
+    "name": "Business"
+   },
+   {
+    "id": 4,
+    "name": "Other"
+   }
+  ],
+  "existing": [
+   {
+    "id": 101,
+    "name": "Municipal Hall of Sta. Nina",
+    "archived": false
+   },
+   {
+    "id": 102,
+    "name": "Old Bakery Corp.",
+    "archived": true
+   }
+  ],
+  "rows": [
+   {
+    "line": 2,
+    "name": "  SAN ISIDRO  AGRI–FEEDS TRADING /",
+    "address": "Poblacion, San Isidro",
+    "supervisorName": "Pedro Penduko",
+    "supervisorPosition": "Manager",
+    "contactNumber": "",
+    "natureId": null,
+    "natureText": "",
+    "natureOther": "",
+    "slots": "",
+    "supervisorContact": "",
+    "supervisorEmail": "",
+    "keepName": false,
+    "keepSupervisor": false,
+    "allowSimilar": false
+   },
+   {
+    "line": 3,
+    "name": "MUNICIPAL HALL OF STA. NIÑA",
+    "address": "Poblacion, San Isidro",
+    "supervisorName": "Pedro Penduko",
+    "supervisorPosition": "Manager",
+    "contactNumber": "",
+    "natureId": null,
+    "natureText": "",
+    "natureOther": "",
+    "slots": "",
+    "supervisorContact": "",
+    "supervisorEmail": "",
+    "keepName": false,
+    "keepSupervisor": false,
+    "allowSimilar": false
+   },
+   {
+    "line": 4,
+    "name": "Bayani Builders / Lakan Steel",
+    "address": "Poblacion, San Isidro",
+    "supervisorName": "HR Department",
+    "supervisorPosition": "Manager",
+    "contactNumber": "",
+    "natureId": null,
+    "natureText": "",
+    "natureOther": "",
+    "slots": "",
+    "supervisorContact": "",
+    "supervisorEmail": "",
+    "keepName": false,
+    "keepSupervisor": false,
+    "allowSimilar": false
+   },
+   {
+    "line": 5,
+    "name": "Malaya Bakeshop",
+    "address": "Poblacion, San Isidro",
+    "supervisorName": "Ana Bituin / Ben Tala",
+    "supervisorPosition": "Owner / Manager",
+    "contactNumber": "",
+    "natureId": null,
+    "natureText": "",
+    "natureOther": "",
+    "slots": "",
+    "supervisorContact": "",
+    "supervisorEmail": "",
+    "keepName": false,
+    "keepSupervisor": false,
+    "allowSimilar": false
+   },
+   {
+    "line": 6,
+    "name": "San Isidro Agri-Feeds Trading",
+    "address": "Poblacion, San Isidro",
+    "supervisorName": "Pedro Penduko",
+    "supervisorPosition": "Manager",
+    "contactNumber": "",
+    "natureId": null,
+    "natureText": "",
+    "natureOther": "",
+    "slots": "",
+    "supervisorContact": "",
+    "supervisorEmail": "",
+    "keepName": false,
+    "keepSupervisor": false,
+    "allowSimilar": false
+   },
+   {
+    "line": 7,
+    "name": "Old Bakery Corporation",
+    "address": "Poblacion, San Isidro",
+    "supervisorName": "Pedro Penduko",
+    "supervisorPosition": "Manager",
+    "contactNumber": "",
+    "natureId": null,
+    "natureText": "",
+    "natureOther": "",
+    "slots": "",
+    "supervisorContact": "",
+    "supervisorEmail": "",
+    "keepName": false,
+    "keepSupervisor": false,
+    "allowSimilar": false
+   },
+   {
+    "line": 8,
+    "name": "Tala Water District",
+    "address": "N/A",
+    "supervisorName": "",
+    "supervisorPosition": "Manager",
+    "contactNumber": "",
+    "natureId": null,
+    "natureText": "",
+    "natureOther": "",
+    "slots": "",
+    "supervisorContact": "",
+    "supervisorEmail": "",
+    "keepName": false,
+    "keepSupervisor": false,
+    "allowSimilar": false
+   },
+   {
+    "line": 9,
+    "name": "Liwayway Store",
+    "address": "Poblacion, San Isidro",
+    "supervisorName": "Pedro Penduko",
+    "supervisorPosition": "Manager",
+    "contactNumber": "",
+    "natureId": null,
+    "natureText": "Retail",
+    "natureOther": "",
+    "slots": "abc",
+    "supervisorContact": "",
+    "supervisorEmail": "bad@",
+    "keepName": false,
+    "keepSupervisor": false,
+    "allowSimilar": false
+   },
+   {
+    "line": 10,
+    "name": "Bituin Motors",
+    "address": "Poblacion, San Isidro",
+    "supervisorName": "Pedro Penduko",
+    "supervisorPosition": "Manager",
+    "contactNumber": "",
+    "natureId": 4,
+    "natureText": "",
+    "natureOther": "",
+    "slots": "",
+    "supervisorContact": "",
+    "supervisorEmail": "",
+    "keepName": false,
+    "keepSupervisor": false,
+    "allowSimilar": false
+   },
+   {
+    "line": 11,
+    "name": "Bituin Motors Inc",
+    "address": "Poblacion, San Isidro",
+    "supervisorName": "Pedro Penduko",
+    "supervisorPosition": "Manager",
+    "contactNumber": "",
+    "natureId": null,
+    "natureText": "",
+    "natureOther": "",
+    "slots": "",
+    "supervisorContact": "",
+    "supervisorEmail": "",
+    "keepName": false,
+    "keepSupervisor": false,
+    "allowSimilar": true
+   },
+   {
+    "line": 12,
+    "name": "BITUIN MOTORS",
+    "address": "Poblacion, San Isidro",
+    "supervisorName": "Pedro Penduko",
+    "supervisorPosition": "Manager",
+    "contactNumber": "",
+    "natureId": null,
+    "natureText": "",
+    "natureOther": "",
+    "slots": "",
+    "supervisorContact": "",
+    "supervisorEmail": "",
+    "keepName": false,
+    "keepSupervisor": false,
+    "allowSimilar": true
+   },
+   {
+    "line": 13,
+    "name": "Hiraya Printing / Graphics",
+    "address": "Poblacion, San Isidro",
+    "supervisorName": "Personnel Office",
+    "supervisorPosition": "Manager",
+    "contactNumber": "",
+    "natureId": 3,
+    "natureText": "",
+    "natureOther": "",
+    "slots": "5",
+    "supervisorContact": "",
+    "supervisorEmail": "",
+    "keepName": true,
+    "keepSupervisor": true,
+    "allowSimilar": false
+   },
+   {
+    "line": 14,
+    "name": "",
+    "address": "Somewhere",
+    "supervisorName": "Pedro Penduko",
+    "supervisorPosition": "Manager",
+    "contactNumber": "",
+    "natureId": null,
+    "natureText": "",
+    "natureOther": "",
+    "slots": "",
+    "supervisorContact": "",
+    "supervisorEmail": "",
+    "keepName": false,
+    "keepSupervisor": false,
+    "allowSimilar": false
+   },
+   {
+    "line": 15,
+    "name": "Dalisay Eatery",
+    "address": "Poblacion, San Isidro",
+    "supervisorName": "Pedro Penduko",
+    "supervisorPosition": "Manager",
+    "contactNumber": "",
+    "natureId": null,
+    "natureText": "",
+    "natureOther": "",
+    "slots": "501",
+    "supervisorContact": "",
+    "supervisorEmail": "",
+    "keepName": false,
+    "keepSupervisor": false,
+    "allowSimilar": false
+   },
+   {
+    "line": 16,
+    "name": "Kalinaw <b>Cafe",
+    "address": "Poblacion, San Isidro",
+    "supervisorName": "Pedro Penduko",
+    "supervisorPosition": "Manager",
+    "contactNumber": "",
+    "natureId": null,
+    "natureText": "",
+    "natureOther": "",
+    "slots": "",
+    "supervisorContact": "",
+    "supervisorEmail": "",
+    "keepName": false,
+    "keepSupervisor": false,
+    "allowSimilar": false
+   }
+  ],
+  "expected": [
+   {
+    "line": 2,
+    "status": "READY",
+    "codes": []
+   },
+   {
+    "line": 3,
+    "status": "DUPLICATE",
+    "codes": [
+     "DUP_EXISTING"
+    ]
+   },
+   {
+    "line": 4,
+    "status": "ATTENTION",
+    "codes": [
+     "NAME_TWO",
+     "SUPERVISOR_NOT_PERSON"
+    ]
+   },
+   {
+    "line": 5,
+    "status": "ATTENTION",
+    "codes": [
+     "SUPERVISOR_TWO"
+    ]
+   },
+   {
+    "line": 6,
+    "status": "DUPLICATE",
+    "codes": [
+     "DUP_FILE"
+    ]
+   },
+   {
+    "line": 7,
+    "status": "DUPLICATE",
+    "codes": [
+     "DUP_ARCHIVED"
+    ]
+   },
+   {
+    "line": 8,
+    "status": "ATTENTION",
+    "codes": [
+     "ADDRESS_REQUIRED",
+     "SUPERVISOR_REQUIRED"
+    ]
+   },
+   {
+    "line": 9,
+    "status": "ATTENTION",
+    "codes": [
+     "EMAIL_INVALID",
+     "NATURE_UNKNOWN",
+     "SLOTS_INVALID"
+    ]
+   },
+   {
+    "line": 10,
+    "status": "ATTENTION",
+    "codes": [
+     "NATURE_OTHER_REQUIRED"
+    ]
+   },
+   {
+    "line": 11,
+    "status": "READY",
+    "codes": []
+   },
+   {
+    "line": 12,
+    "status": "DUPLICATE",
+    "codes": [
+     "DUP_EXACT"
+    ]
+   },
+   {
+    "line": 13,
+    "status": "READY",
+    "codes": []
+   },
+   {
+    "line": 14,
+    "status": "ATTENTION",
+    "codes": [
+     "NAME_REQUIRED"
+    ]
+   },
+   {
+    "line": 15,
+    "status": "ATTENTION",
+    "codes": [
+     "SLOTS_INVALID"
+    ]
+   },
+   {
+    "line": 16,
+    "status": "ATTENTION",
+    "codes": [
+     "NAME_ANGLE"
+    ]
+   }
+  ]
+ }
+}

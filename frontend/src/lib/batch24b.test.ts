@@ -85,7 +85,7 @@ describe("the main write buttons", () => {
     const files: Record<string, number> = {
       "pages/coordinator/Students.tsx": 2,
       "pages/coordinator/Announcements.tsx": 1,
-      "pages/coordinator/HostTraining.tsx": 1,
+      "pages/coordinator/HostTraining.tsx": 2, // Batch 35: pati ang Import
       "pages/coordinator/Tracking.tsx": 1,
       "components/companies/CompanyListing.tsx": 1,
       "pages/student/Work.tsx": 4,

@@ -195,7 +195,7 @@ export function StudentBulkBar({ selected, onClear, onDone }: {
       <Sheet open={action === "fields"} onOpenChange={(o) => !o && setAction(null)}>
         <SheetContent side="right" className="w-full sm:max-w-sm">
           <SheetHeader>
-            <SheetTitle>Change course, subject code or year</SheetTitle>
+            <SheetTitle className="pr-8">Change course, subject code or year</SheetTitle>
             <SheetDescription>
               For {selected.length} {selected.length === 1 ? "student" : "students"}. Leave a field empty to keep it.
             </SheetDescription>

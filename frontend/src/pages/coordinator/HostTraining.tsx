@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isPlaceholderDepartment } from "@/lib/companyDepartments";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { Building2, Clock, Layers, Plus, Search, Sparkles, Users } from "lucide-react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Building2, Clock, Layers, Plus, Search, Sparkles, Upload, Users } from "lucide-react";
 import api from "@/lib/api";
 import { NATURE_NOT_SPECIFIED, isApproved, natureLabel } from "@/lib/company";
 import { getErrorMessage } from "@/lib/errors";
@@ -33,7 +33,7 @@ import { CompanyListing } from "@/components/companies/CompanyListing";
 import { DepartmentFormDialog } from "@/components/companies/DepartmentFormDialog";
 import { StatCard } from "@/components/companies/parts";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { OLD_APPLICANTS_TARGET, oldApplicantsTab } from "@/lib/applicationsRemoved";
 import { Input } from "@/components/ui/input";
 import {
@@ -385,6 +385,18 @@ export default function HostTraining() {
               <Sparkles className="h-4 w-4" />
               Skills
             </Button>
+            {/* Batch 35: import ng listahan (CSV o .xlsx), may review bago mag-save */}
+            {semesterId === null || readOnly ? (
+              <Button type="button" variant="outline" disabled title={readOnly ? ARCHIVED_TOOLTIP : undefined}>
+                <Upload className="h-4 w-4" />
+                Import
+              </Button>
+            ) : (
+              <Link to="/coordinator/host-training-establishments/import" className={buttonVariants({ variant: "outline" })}>
+                <Upload className="h-4 w-4" />
+                Import
+              </Link>
+            )}
             <Button
               type="button"
               disabled={semesterId === null || readOnly}
