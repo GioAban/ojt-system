@@ -3,7 +3,7 @@ import { patchCompanyAddress } from "@/components/company-info/api";
 import { type AddressInput, isOldAddress } from "@/lib/address";
 import { Fragment, useState } from "react";
 import {
-  Archive, ArchiveRestore, CheckCircle2, Ellipsis, Info, Paperclip, Pencil, Plus, Search, WifiOff,
+  Archive, ArchiveRestore, CheckCircle2, Ellipsis, Info, Paperclip, Pencil, Plus, Search, Trash2, WifiOff,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CONTACT_MAX, NATURE_NOT_SPECIFIED, natureLabel, companyContactError, contactError, isApproved, supervisorEmailError, supervisorPositionError } from "@/lib/company";
@@ -15,10 +15,11 @@ import { notify } from "@/lib/notify";
 import { useConnection } from "@/offline/connection";
 import { ariaSort } from "@/hooks/useTableView";
 import type { CompanyItem, DepartmentItem } from "@/types/company";
-import type { ListingRow } from "@/types/companyListing";
+import type { CompanyMatch, ListingRow } from "@/types/companyListing";
 import { exportListing, exportSelected, patchListingCell, saveMoaWarningDays, type CellTarget } from "@/components/companies/listing/api";
 import { SkillsCell } from "@/components/companies/listing/SkillsCell";
 import { CompanyBulkBar } from "@/components/companies/bulk/CompanyBulkBar";
+import { RemoveCompanies } from "@/components/companies/bulk/RemoveCompanies";
 import { SelectBox } from "@/components/tracking/SelectBox";
 import { useRowSelection } from "@/hooks/useRowSelection";
 import { MoaBadge, MoaLegend } from "@/components/moa/MoaBadge";
@@ -96,6 +97,9 @@ export function CompanyListing({
   const columns = useHiddenColumns(LISTING_STORAGE_KEY, LISTING_DEFAULT_HIDDEN);
   const visible = LISTING_COLUMNS.filter((c) => LISTING_LOCKED.includes(c.key) || !columns.isHidden(c.key));
   const [askAgain, setAskAgain] = useState(true);
+  const [removing, setRemoving] = useState<CompanyMatch[] | null>(null);
+  /** Bagong bar pagkatapos ng Remove: ang naiwang Undo ng nature ay hindi dapat mapagkamalang Undo ng Remove */
+  const [removals, setRemovals] = useState(0);
   const warningDays = useMoaWarningDays();
   const [warnDraft, setWarnDraft] = useState<string | null>(null);
 
@@ -126,6 +130,8 @@ export function CompanyListing({
     }
   }
 
+  /** Batch 36: mga company na tumutugma sa filter, sa lahat ng pahina */
+  const matches = list.data?.matches ?? [];
   const companyOf = (r: ListingRow) => companies.find((c) => c.id === r.companyId) ?? null;
   const departmentOf = (r: ListingRow) => companyOf(r)?.departments.find((d) => d.id === r.departmentId) ?? null;
 
@@ -463,6 +469,11 @@ export function CompanyListing({
               {c.archived ? "Restore company" : "Archive company"}
             </DropdownMenuItem>
           )}
+          {online && !readOnly && (
+            <DropdownMenuItem className="gap-2" variant="destructive" onClick={() => setRemoving(matches.filter((m) => m.id === c.id))}>
+              <Trash2 className="h-4 w-4" /> Remove company
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
     );
@@ -472,7 +483,6 @@ export function CompanyListing({
   const rows = data?.rows ?? [];
   const groups = new Map((data?.groups ?? []).map((g) => [g.key, g]));
   // Batch 36: ang pinipili ay ang company; ang isang company ay puwedeng may maraming hilera (department)
-  const matches = data?.matches ?? [];
   const pageCompanies = [...new Set(rows.map((r) => r.companyId))];
   const selection = useRowSelection(matches.map((m) => m.id), pageCompanies, String(semesterId));
   const selectedCompanies = matches.filter((m) => selection.isSelected(m.id));
@@ -755,10 +765,13 @@ export function CompanyListing({
         )}
       </div>
 
-      <CompanyBulkBar key={semesterId} semesterId={semesterId} selected={selectedCompanies} natures={data?.natures ?? []}
+      <CompanyBulkBar key={`${semesterId}:${removals}`} semesterId={semesterId} selected={selectedCompanies} natures={data?.natures ?? []}
         filtered={list.filtered} online={online} readOnly={readOnly} onClear={selection.clear}
         onDone={() => { list.reload(); onChanged(); }}
-        onExport={(format) => exportSelected(list.request, format, visible.map((c) => c.key), selection.selectedIds)} />
+        onExport={(format) => exportSelected(list.request, format, visible.map((c) => c.key), selection.selectedIds)}
+        onRemove={() => setRemoving(selectedCompanies)} />
+      <RemoveCompanies semesterId={semesterId} targets={removing} onClose={() => setRemoving(null)}
+        onDone={() => { setRemovals((x) => x + 1); selection.clear(); list.reload(); onChanged(); }} />
     </div>
   );
 }

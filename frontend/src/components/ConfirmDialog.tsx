@@ -19,6 +19,10 @@ interface ConfirmDialogProps {
   onCancel: () => void;
   /** Batch 16: dagdag na laman sa ilalim ng paliwanag (hal. dahilan ng Disable) */
   children?: React.ReactNode;
+  /** Batch 36: pulang button (walang undo) */
+  destructive?: boolean;
+  /** Batch 36: hindi pa puwedeng ituloy (hal. hindi pa na-type ang bilang) */
+  confirmDisabled?: boolean;
 }
 
 export function ConfirmDialog({
@@ -30,6 +34,8 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   children,
+  destructive = false,
+  confirmDisabled = false,
 }: ConfirmDialogProps) {
   return (
     <AlertDialog
@@ -46,7 +52,7 @@ export function ConfirmDialog({
         {children}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={loading}>Cancel</AlertDialogCancel>
-          <AlertDialogAction disabled={loading} onClick={onConfirm}>
+          <AlertDialogAction variant={destructive ? "destructive" : "default"} disabled={loading || confirmDisabled} onClick={onConfirm}>
             {loading ? "Please wait..." : confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>

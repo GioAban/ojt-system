@@ -85,3 +85,8 @@ export async function bulkNature(semesterId: number, items: NatureChange[]) {
 export async function bulkArchive(semesterId: number, ids: number[], action: "archive" | "restore") {
   return (await api.post<BulkItemsResult>(`${BULK}/${action}`, { semesterId, ids }, { timeout: BULK_TIMEOUT })).data;
 }
+
+/** Walang undo: binubura ang company, mga department at skills; ang may record ng student o MOA ay nilalaktawan */
+export async function removeCompanies(semesterId: number, ids: number[]) {
+  return (await api.post<BulkItemsResult>(`${BULK}/remove`, { semesterId, ids }, { timeout: BULK_TIMEOUT })).data;
+}

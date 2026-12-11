@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Archive, ArchiveRestore, Download, Eraser, Sparkles, Tag } from "lucide-react";
+import { Archive, ArchiveRestore, Download, Eraser, Sparkles, Tag, Trash2 } from "lucide-react";
 import { ARCHIVED_TOOLTIP } from "@/lib/archivedSemester";
 import { NATURE_NOT_SPECIFIED } from "@/lib/company";
 import {
@@ -25,7 +25,7 @@ type Ask = "nature" | "clear" | "suggest" | "archive" | "restore";
  * Batch 36: mga bulk action ng Company & department list. Ang nature ay may Undo (huling gawa lang, nawawala sa refresh);
  * ang Archive ay binabawi ng Restore. Bawat company ay sinusuri ng server; ang hindi nagawa ay may dahilan.
  */
-export function CompanyBulkBar({ semesterId, selected, natures, filtered, online, readOnly, onClear, onDone, onExport }: {
+export function CompanyBulkBar({ semesterId, selected, natures, filtered, online, readOnly, onClear, onDone, onExport, onRemove }: {
   semesterId: number;
   selected: CompanyMatch[];
   natures: NatureOption[];
@@ -37,6 +37,7 @@ export function CompanyBulkBar({ semesterId, selected, natures, filtered, online
   /** May nabago (o posibleng nabago): kunin ulit ang listahan */
   onDone: () => void;
   onExport: (format: "xlsx" | "csv") => Promise<void>;
+  onRemove: () => void;
 }) {
   const mobile = useIsMobile();
   const [sheet, setSheet] = useState(false);
@@ -115,6 +116,10 @@ export function CompanyBulkBar({ semesterId, selected, natures, filtered, online
       )}
       <Button type="button" size="sm" variant="outline" disabled={!online || busy} onClick={() => void exportNow("xlsx")}><Download className="h-4 w-4" /> Export Excel</Button>
       <Button type="button" size="sm" variant="outline" disabled={!online || busy} onClick={() => void exportNow("csv")}><Download className="h-4 w-4" /> Export CSV</Button>
+      <Button type="button" size="sm" variant="outline" className="text-destructive" disabled={locked} title={why}
+        onClick={() => { setSheet(false); onRemove(); }}>
+        <Trash2 className="h-4 w-4" /> Remove
+      </Button>
     </>
   );
 
