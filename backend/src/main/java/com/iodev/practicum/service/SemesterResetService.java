@@ -121,6 +121,7 @@ public class SemesterResetService {
             new FileColumn("document_requirement_files", "file_path", "document_requirement_id in {R}"),
             new FileColumn("department_moa_files", "stored_path", "department_id in {D}"),
             new FileColumn("students", "image", "id in {S}"),
+            new FileColumn("students", "photo_key", "id in {S}"), // Batch 38
             new FileColumn("companies", "logo", "id in {C}"),
             new FileColumn("departments", "signed_moa", "id in {D}"),
             new FileColumn("departments", "supervisor_photo", "id in {D}"));
@@ -336,7 +337,8 @@ public class SemesterResetService {
         for (String p : paths) {
             if (stillUsed(p)) continue; // ginagamit pa ng ibang row: hindi binubura, hindi rin "pending"
             try {
-                if (p.startsWith("submissions/")) requirementStorage.deleteStrict(p);
+                // Batch 38: ang submissions/ at student-photos/ ay nasa RequirementStorage (S3)
+                if (RequirementStorage.holds(p)) requirementStorage.deleteStrict(p);
                 else fileStorage.deleteStrict(p);
             } catch (Exception e) {
                 failed.add(p);

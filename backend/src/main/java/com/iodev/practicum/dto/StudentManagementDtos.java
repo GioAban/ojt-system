@@ -155,7 +155,9 @@ public class StudentManagementDtos {
             String deployedAt,
             String endTrainingDate,
             /* Batch 14 */
-            RecordInfo record) {}
+            RecordInfo record,
+            /* Batch 38: version ng profile photo; null = walang photo */
+            String photoVersion) {}
 
     /** Resulta ng pag-accept/reset; ang temporaryPassword ay ang default password (ID + initials) */
     public record ApprovalResult(

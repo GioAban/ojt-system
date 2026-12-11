@@ -69,4 +69,9 @@ public class StudentProfileResponse {
     private boolean semesterArchived;
     public boolean isSemesterArchived() { return semesterArchived; }
     public void setSemesterArchived(boolean semesterArchived) { this.semesterArchived = semesterArchived; }
+
+    /** Batch 38: version ng profile photo (para sa avatar sa menu); null = walang photo */
+    private String photoVersion;
+    public String getPhotoVersion() { return photoVersion; }
+    public void setPhotoVersion(String photoVersion) { this.photoVersion = photoVersion; }
 }

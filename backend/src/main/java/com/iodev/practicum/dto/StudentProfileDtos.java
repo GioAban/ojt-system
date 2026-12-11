@@ -19,7 +19,9 @@ public final class StudentProfileDtos {
             /* Batch 16: napatunayan na ba ang email (kailangan ng Forgot password) */
             boolean emailConfirmed,
             /* Batch 25: para sa name plate sa Profile (read-only; galing sa program ng coordinator) */
-            Plate plate) {}
+            Plate plate,
+            /* Batch 38: version ng profile photo (para sa ?v=); null = walang photo */
+            String photoVersion) {}
 
     /**
      * Batch 25: ang program (buong pangalan) at college ng coordinator ng student, para sa name plate.

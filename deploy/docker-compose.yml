@@ -66,6 +66,9 @@ services:
       # "Continue with Google": walang laman = naka-off (walang button). Tingnan ang google-setup-guide.
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_SIGNIN_ENABLED: ${GOOGLE_SIGNIN_ENABLED:-true}
+      # Batch 38: ang version ng privacy notice. Palitan sa deploy/.env (hal. 2027-01) at i-restart ang backend para
+      # tanungin ulit ang bawat student; ang default ay ang kasalukuyan (walang pagbabago hangga't hindi itinatakda).
+      PRIVACY_NOTICE_VERSION: ${PRIVACY_NOTICE_VERSION:-2026-12}
       SPRING_JPA_SHOW_SQL: "false"
       # Batch 32: dito sine-save ang mga file ng coordinator (attachments, period files, announcements, MOA, logo).
       # Pareho sa dati (WORKDIR + uploads), isinulat lang para hindi mapunta sa labas ng volume

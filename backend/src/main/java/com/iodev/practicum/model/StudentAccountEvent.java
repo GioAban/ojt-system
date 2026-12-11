@@ -38,6 +38,10 @@ public class StudentAccountEvent {
     public static final String VERIFY_EMAIL_CHANGED = "VERIFY_EMAIL_CHANGED";
     public static final String VERIFY_NOT_ME = "VERIFY_NOT_ME";
     public static final String VERIFY_MODE_SWITCHED = "VERIFY_MODE_SWITCHED";
+    // Batch 38: profile photo (walang pangalan o file key sa detail)
+    public static final String PHOTO_SET = "PHOTO_SET";
+    public static final String PHOTO_REMOVED = "PHOTO_REMOVED";
+    public static final String PHOTO_REMOVED_BY_COORDINATOR = "PHOTO_REMOVED_BY_COORDINATOR";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

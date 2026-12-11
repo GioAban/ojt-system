@@ -62,6 +62,14 @@ public class Student {
 
     private String image;
 
+    /** Batch 38: opsyonal na profile photo (key sa RequirementStorage, student-photos/…); null = walang photo */
+    @Column(name = "photo_key", length = 255)
+    private String photoKey;
+
+    /** Batch 38: kailan huling pinalitan ang photo (ito rin ang "version" para sa cache) */
+    @Column(name = "photo_updated_at")
+    private java.time.LocalDateTime photoUpdatedAt;
+
     @Column(nullable = false)
     private String gender;
 
@@ -363,6 +371,10 @@ public class Student {
     public String getMiddleInitial() { return middleInitial; }
     public void setMiddleInitial(String middleInitial) { this.middleInitial = middleInitial; }
 
+    public String getPhotoKey() { return photoKey; }
+    public void setPhotoKey(String photoKey) { this.photoKey = photoKey; }
+    public java.time.LocalDateTime getPhotoUpdatedAt() { return photoUpdatedAt; }
+    public void setPhotoUpdatedAt(java.time.LocalDateTime photoUpdatedAt) { this.photoUpdatedAt = photoUpdatedAt; }
     public String getImage() { return image; }
     public void setImage(String image) { this.image = image; }
 

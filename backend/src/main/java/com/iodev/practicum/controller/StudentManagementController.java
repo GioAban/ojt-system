@@ -494,7 +494,8 @@ public class StudentManagementController {
                 new LinkedHashMap<>(),
                 com.iodev.practicum.service.DeployDates.display(s),
                 s.getEndTrainingDate() == null ? null : s.getEndTrainingDate().toString(),
-                recordInfo(s)));
+                recordInfo(s),
+                com.iodev.practicum.service.StudentPhotoService.version(s)));
     }
 
     /** Batch 14: pinagmulan ng datos at account (para sa note sa drawer at sa summary) */

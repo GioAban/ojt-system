@@ -27,10 +27,13 @@ public class PendingFileCleanup {
 
     private final PendingFileDeletionRepository repository;
     private final FileStorageService storage;
+    private final RequirementStorage requirementStorage;
 
-    public PendingFileCleanup(PendingFileDeletionRepository repository, FileStorageService storage) {
+    public PendingFileCleanup(PendingFileDeletionRepository repository, FileStorageService storage,
+                              RequirementStorage requirementStorage) {
         this.repository = repository;
         this.storage = storage;
+        this.requirementStorage = requirementStorage;
     }
 
     @Scheduled(initialDelay = 7 * 60_000, fixedDelay = 60 * 60_000)
@@ -45,14 +48,20 @@ public class PendingFileCleanup {
     /** @return [nabura, naiwan] */
     @Transactional
     public int[] run() {
-        List<PendingFileDeletion> rows = repository.findAllByOrderByIdAsc(PageRequest.of(0, BATCH));
+        return process(repository.findAllByOrderByIdAsc(PageRequest.of(0, BATCH)));
+    }
+
+    /** Batch 38: ang mismong pagbura ng mga row na ito (hiwalay para masubukan ng test ang sarili niyang mga row lang) */
+    int[] process(List<PendingFileDeletion> rows) {
         if (rows.isEmpty()) return new int[] {0, 0};
         int done = 0;
         int left = 0;
         Timestamp now = new Timestamp(System.currentTimeMillis());
         for (PendingFileDeletion p : rows) {
             try {
-                storage.deleteStrict(p.getStoredPath());
+                // Batch 38: ang student-photos/ (at submissions/) ay nasa RequirementStorage (S3), ang iba ay sa uploads/
+                if (RequirementStorage.holds(p.getStoredPath())) requirementStorage.deleteStrict(p.getStoredPath());
+                else storage.deleteStrict(p.getStoredPath());
                 repository.delete(p);
                 done++;
             } catch (IOException | RuntimeException e) {

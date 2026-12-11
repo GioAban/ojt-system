@@ -43,6 +43,8 @@ public class StudentController {
         r.setSemester(s.getSemester().getSemester());
         // Batch 24: read-only ang naka-archive na semester (banner at naka-disable na mga button)
         r.setSemesterArchived(Boolean.TRUE.equals(s.getSemester().getIsArchived()));
+        // Batch 38: para sa avatar sa menu (walang dagdag na tawag)
+        r.setPhotoVersion(com.iodev.practicum.service.StudentPhotoService.version(s));
         r.setCoordinatorName(s.getCoordinator().getUser().getFullname());
 
         if (s.getDepartment() != null) {

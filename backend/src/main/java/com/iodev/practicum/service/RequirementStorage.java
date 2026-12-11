@@ -39,6 +39,17 @@ import java.util.HexFormat;
 @Service
 public class RequirementStorage {
 
+    /** Batch 38: ang prefix ng mga profile photo ng student (sa S3 din, gaya ng submissions/) */
+    public static final String PHOTO_PREFIX = "student-photos/";
+
+    /**
+     * Batch 38: ang mga path na nasa storage na ito (S3 o STORAGE_LOCAL_DIR), hindi sa FileStorageService (uploads/).
+     * Ginagamit ng reset ng semester at ng PendingFileCleanup para malaman kung saan buburahin.
+     */
+    public static boolean holds(String path) {
+        return path != null && (path.startsWith("submissions/") || path.startsWith(PHOTO_PREFIX));
+    }
+
     @Value("${app.s3.bucket:}")
     private String bucket;
 

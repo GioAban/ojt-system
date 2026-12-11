@@ -93,7 +93,8 @@ public class StudentProfileController {
                         s.getContact(), s.getBirthday(), s.getAddress(), s.getParent(), s.getGuardian(), s.getOjtSubjectCode(),
                         ContactNumbers.of(s), AddressRules.view(s.getAddressParts(), s.getAddress())),
                 emailChanges.pending(s), StudentEmailChangeService.allowed(s), s.getEmailVerifiedAt() != null,
-                plateOf(coordinator));
+                plateOf(coordinator),
+                com.iodev.practicum.service.StudentPhotoService.version(s));
     }
 
     /** Batch 25: program at college ng coordinator para sa name plate; null ang wala */
