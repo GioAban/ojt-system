@@ -7,6 +7,7 @@ import type { StudentProfile } from "@/types/studentProfile";
 import { Button } from "@/components/ui/button";
 import { AddressEditDialog } from "@/components/address/AddressEditDialog";
 import { UpdateAddressNudge } from "@/components/address/UpdateAddressNudge";
+import { PROFILE_LABELS } from "@/lib/profileLabels";
 
 /**
  * Batch 29: ang address ng student sa sariling Profile. Bahagi-bahagi lang (walang buong tinype para sa student);
@@ -22,7 +23,7 @@ export function ProfileAddress({ profile, onSaved }: { profile: StudentProfile; 
     <div className="flex flex-col gap-1">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-xs text-muted-foreground">Address</p>
+          <p className="text-xs text-muted-foreground">{PROFILE_LABELS.address}</p>
           <p className="break-words text-sm font-medium">
             {address || <span className="font-normal text-muted-foreground">—</span>}
           </p>

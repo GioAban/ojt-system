@@ -1,5 +1,5 @@
 import { courseLine } from "@/lib/courseLine";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { KeyRound, Lock, Mail, MailWarning } from "lucide-react";
 import api from "@/lib/api";
@@ -8,7 +8,7 @@ import { getErrorMessage } from "@/lib/errors";
 import { notify } from "@/lib/notify";
 import { GENDERS, YEARS } from "@/lib/students";
 import { cn } from "@/lib/utils";
-import type { StudentProfile } from "@/types/studentProfile";
+import type { StudentHomeData, StudentProfile } from "@/types/studentProfile";
 import { rememberProfile } from "@/lib/studentSession";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import ComingSoon from "@/pages/ComingSoon";
@@ -24,6 +24,10 @@ import { NamePlate } from "@/components/profile/NamePlate";
 import { ProfilePhotoCard } from "@/components/profile/ProfilePhotoCard";
 import { ProfileAddress } from "@/components/profile/ProfileAddress";
 import { useRefreshKey } from "@/lib/refresh";
+import { ProfileReminder } from "@/components/student/ProfileReminder";
+import { useOwnPhotoVersion } from "@/hooks/useOwnPhotoVersion";
+import { PROFILE_LABELS } from "@/lib/profileLabels";
+import { goToProfileItem, isReminderKey } from "@/lib/profileReminder";
 
 function formatHours(value: number | null) {
   if (value === null || value === undefined) return "—";
@@ -35,21 +39,21 @@ const PERSONAL: ProfileField[] = [
   { key: "lastname", label: "Last name", required: true, maxLength: 100, autoComplete: "family-name" },
   { key: "middleInitial", label: "Middle initial", maxLength: 3 },
   { key: "gender", label: "Sex at birth", kind: "select", options: GENDERS, required: true },
-  { key: "birthday", label: "Birthday", kind: "date", required: true, autoComplete: "bday" },
+  { key: "birthday", label: PROFILE_LABELS.birthday, kind: "date", required: true, autoComplete: "bday" },
   { key: "year", label: "Year level", kind: "select", options: YEARS },
   // Batch 16: puwedeng baguhin ng student ang Course code (nasa Account history ang bawat pagbabago)
   { key: "course", label: "Course", required: true, maxLength: 50, hint: "Use your program code, like BSIT" },
 ];
 
 const CONTACT: ProfileField[] = [
-  { key: "contacts", label: "Contact numbers", kind: "contacts", wide: true,
+  { key: "contacts", label: PROFILE_LABELS.contacts, kind: "contacts", wide: true,
     hint: "Example: 0917 123 4567. You can add up to 5 numbers. The first one is your primary number." },
   // Batch 29: ang address ay may sariling form (ProfileAddress)
 ];
 
 const FAMILY: ProfileField[] = [
-  { key: "parent", label: "Parent's name", required: true, maxLength: 255 },
-  { key: "guardian", label: "Guardian's name", maxLength: 255, hint: "If someone other than your parent takes care of you." },
+  { key: "parent", label: PROFILE_LABELS.parent, required: true, maxLength: 255 },
+  { key: "guardian", label: PROFILE_LABELS.guardian, maxLength: 255, hint: "If someone other than your parent takes care of you." },
 ];
 
 function statusTone(status: string) {
@@ -84,8 +88,26 @@ function StudentProfileView() {
   // Google account na wala pang sariling password (Batch 10): may "Set a password"
   const [googleOnly, setGoogleOnly] = useState(false);
 
+  // Ang kulang sa profile: ang parehong tuntunin ng Home (profileMissing ng /student/requirements), binabasa ulit pagkatapos mag-save
+  const [missing, setMissing] = useState<string[] | undefined>(undefined);
+  // May skill ba (null = hindi pa alam); binabasa ulit ang kulang kapag nagbago lang ito, hindi sa unang pag-load
+  const hasSkills = useRef<boolean | null>(null);
+  const photoVersion = useOwnPhotoVersion(profile ? (profile.photoVersion ?? null) : undefined);
+  function refreshMissing() {
+    api
+      .get<StudentHomeData>("/student/requirements")
+      .then((res) => setMissing(res.data.profileMissing))
+      .catch(() => {
+        // walang paalala kapag hindi nabasa (hal. offline); walang naaapektuhan
+      });
+  }
+
   const refreshKey = useRefreshKey();
   useEffect(() => {
+    api
+      .get<StudentHomeData>("/student/requirements")
+      .then((res) => setMissing(res.data.profileMissing))
+      .catch(() => setMissing(undefined));
     api
       .get<{ passwordLogin: boolean }>("/student/password/status")
       .then((res) => setGoogleOnly(res.data.passwordLogin === false))
@@ -103,7 +125,13 @@ function StudentProfileView() {
   const loaded = profile !== null;
   useEffect(() => {
     if (!loaded || !hash) return;
-    const el = document.getElementById(decodeURIComponent(hash.slice(1)));
+    const target = decodeURIComponent(hash.slice(1));
+    // Galing sa isang item ng paalala (hal. /profile#birthday): buksan ang Edit ng card nito
+    if (isReminderKey(target)) {
+      goToProfileItem(target);
+      return;
+    }
+    const el = document.getElementById(target);
     if (!el) return;
     el.scrollIntoView({ behavior: "smooth", block: "start" });
     el.querySelector<HTMLElement>("input, button, textarea")?.focus({ preventScroll: true });
@@ -125,6 +153,7 @@ function StudentProfileView() {
   function saved(next: StudentProfile) {
     setProfile(next);
     rememberProfile(next);
+    refreshMissing();
     try {
       // Ang pangalan sa itaas at sa Home
       localStorage.setItem("fullname", `${next.firstname} ${next.lastname}`.trim());
@@ -172,6 +201,8 @@ function StudentProfileView() {
       )}
       {profile && (
         <div className="flex flex-col gap-4">
+          {/* Paalala kung ano pa ang kulang (pareho ng sa Home, pero walang Later; bawat item ay nagbubukas ng Edit) */}
+          <ProfileReminder missing={missing} photoVersion={photoVersion} onProfile />
           <div className="flex flex-col gap-2">
             <NamePlate profile={profile} />
             {/* Batch 25: ang status at ang dating linya, sa ilalim ng plate */}
@@ -302,6 +333,12 @@ function StudentProfileView() {
           <StudentSkillsEditor
             endpoint="/student/skills"
             searchUrl="/student/skills/search"
+            title={PROFILE_LABELS.skills}
+            onSaved={(skills) => {
+              const now = skills.length > 0;
+              if (hasSkills.current !== null && hasSkills.current !== now) refreshMissing();
+              hasSkills.current = now;
+            }}
             description="Add what you can do, like Excel, Photoshop or Customer service. These help match you with companies."
           />
           </div>

@@ -43,3 +43,25 @@ export function useOwnPhotoVersion(known?: string | null): string | null {
   if (changed) return changed.version;
   return known !== undefined ? known : fromMe;
 }
+
+/**
+ * Gaya ng useOwnPhotoVersion, pero undefined habang hindi pa alam (o hindi nabasa ang /student/me, hal. offline),
+ * para hindi magpakita ng "Add a profile photo" bago malaman kung may photo na.
+ */
+export function useOwnPhotoState(): string | null | undefined {
+  const changed = useSyncExternalStore(subscribe, snapshot, () => null);
+  const [fromMe, setFromMe] = useState<string | null | undefined>(undefined);
+  const isStudent = localStorage.getItem("role") === "STUDENT";
+
+  useEffect(() => {
+    if (!isStudent) return;
+    let live = true;
+    void studentMe().then((m) => live && setFromMe(m.photoVersion === undefined ? undefined : m.photoVersion));
+    return () => {
+      live = false;
+    };
+  }, [isStudent]);
+
+  if (changed) return changed.version;
+  return fromMe;
+}

@@ -14,6 +14,7 @@ import { PhotoAvatar } from "@/components/profile/PhotoAvatar";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PROFILE_LABELS } from "@/lib/profileLabels";
 
 // Ang crop (react-easy-crop) ay hiwalay na chunk: kinukuha lang kapag may piniling photo
 const PhotoCropDialog = lazy(() => import("@/components/profile/PhotoCropDialog"));
@@ -70,9 +71,9 @@ export function ProfilePhotoCard({ firstname, lastname, photoVersion }: {
   }
 
   return (
-    <Card>
+    <Card id="photo" className="scroll-mt-20">
       <CardHeader>
-        <CardTitle className="text-base">Profile photo</CardTitle>
+        <CardTitle className="text-base">{PROFILE_LABELS.photo}</CardTitle>
         <p className="text-xs text-muted-foreground">
           Optional. Only you and your coordinator can see it. <Link to="/privacy" className="underline underline-offset-2">Privacy notice</Link>
         </p>

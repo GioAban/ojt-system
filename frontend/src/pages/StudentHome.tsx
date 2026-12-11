@@ -9,6 +9,7 @@ import type { StudentHomeData, WorkCard } from "@/types/studentProfile";
 import { STATE_PILL, formatDue, normType, pendingCount, workState, type WorkState } from "@/lib/requirementUi";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { ProfileReminder } from "@/components/student/ProfileReminder";
+import { useOwnPhotoState } from "@/hooks/useOwnPhotoVersion";
 import { TabBar, type TabDef } from "@/components/TabBar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useOnRefresh } from "@/lib/refresh";
@@ -157,6 +158,7 @@ function EvaluationTab({ card }: { card: WorkCard | undefined }) {
 
 export default function StudentHome() {
   const [data, setData] = useState<StudentHomeData | null>(null);
+  const photoVersion = useOwnPhotoState();
   const [error, setError] = useState("");
   const [main, setMain] = useState<MainTab>(() =>
     loadTab<MainTab>("home_main_tab", ["INITIAL", "PRE_DEPLOYMENT", "POST_DEPLOYMENT"], "INITIAL"),
@@ -295,7 +297,7 @@ export default function StudentHome() {
       </div>
       <p className="mb-4 mt-1 text-sm text-muted-foreground">Your requirements for the practicum.</p>
 
-      <ProfileReminder missing={data?.profileMissing} />
+      <ProfileReminder missing={data?.profileMissing} photoVersion={photoVersion} />
 
       {data && note && (
         <div className="mb-5 flex items-start gap-2 rounded-xl border bg-muted/40 p-3 text-sm text-muted-foreground">
