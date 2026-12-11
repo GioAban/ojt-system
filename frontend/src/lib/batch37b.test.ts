@@ -101,10 +101,10 @@ describe("Edit company: screen", () => {
     expect(dialog).toContain("<fieldset disabled={locked}");
   });
 
-  it("Edit department and MOA files open it at that department; the old dialogs stay", () => {
+  it("Edit department opens it at that department; the old dialogs stay", () => {
     const page = read("pages/coordinator/HostTraining.tsx");
     expect(page).toContain("onEditDepartment={(c, d) => setCompanyForm({ company: c, focusDepartmentId: d.id })}");
-    expect(page).toContain("onManageMoa={(c, d) => setCompanyForm({ company: c, focusDepartmentId: d.id })}");
+    // Batch 37 (d): ang Signed MOA ay sa MOA files dialog lang (batch37d.test.ts)
     expect(page).toContain("readOnly={readOnly}");
     expect(existsSync(join(SRC, "components/companies/DepartmentFormDialog.tsx"))).toBe(true);
     expect(existsSync(join(SRC, "components/companies/MoaFilesDialog.tsx"))).toBe(true);

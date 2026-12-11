@@ -14,6 +14,7 @@ import { getErrorMessage } from "@/lib/errors";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import type { DepartmentItem, MoaFileItem } from "@/types/company";
+import { isPlaceholderDepartment } from "@/lib/companyDepartments";
 import {
   ACCEPT, MAX_PER_DEPARTMENT, MAX_PER_UPLOAD, formatSize, problemWith, typeLabel, type Picked,
 } from "@/lib/moaFiles";
@@ -46,6 +47,9 @@ export function MoaFilesDialog({
 }: MoaFilesDialogProps) {
   const base = `/coordinator/companies/departments/${department.id}/moa-files`;
   const files = department.moaFiles;
+  // Batch 37 (d): ang N/A (company na walang department) ay ipinapakita bilang ang company mismo
+  const companyOnly = isPlaceholderDepartment(department.name);
+  const where = companyOnly ? companyName : (department.name ?? "the department");
 
   const inputRef = useRef<HTMLInputElement>(null);
   const [picked, setPicked] = useState<Picked[]>([]);
@@ -93,7 +97,7 @@ export function MoaFilesDialog({
         headers: { "Content-Type": "multipart/form-data" },
       });
       notify.success(
-        `${valid.length} file${valid.length === 1 ? "" : "s"} uploaded to ${department.name ?? "the department"}.`,
+        `${valid.length} file${valid.length === 1 ? "" : "s"} uploaded to ${where}.`,
       );
       setPicked([]);
       await onChanged();
@@ -112,7 +116,7 @@ export function MoaFilesDialog({
       path: `${base}/${f.id}/file`,
       size: f.size,
       contentType: f.contentType,
-    })), Math.max(0, files.indexOf(file)), { title: `MOA files · ${department.name ?? "Department"}` });
+    })), Math.max(0, files.indexOf(file)), { title: `MOA files · ${companyOnly ? companyName : (department.name ?? "Department")}` });
   }
 
   async function removeFile(file: MoaFileItem) {
@@ -137,11 +141,11 @@ export function MoaFilesDialog({
         <DialogHeader>
           <DialogTitle>Signed MOA files</DialogTitle>
           <DialogDescription>
-            {department.name ?? "Department"} · {companyName}
+            {companyOnly ? `${companyName} (no departments)` : `${department.name ?? "Department"} · ${companyName}`}
           </DialogDescription>
         </DialogHeader>
 
-        <section className="flex flex-col gap-2">
+        <section className="flex min-w-0 flex-col gap-2">
           <p className="text-xs font-medium text-muted-foreground">
             Uploaded ({files.length} of {MAX_PER_DEPARTMENT})
           </p>
@@ -230,7 +234,7 @@ export function MoaFilesDialog({
             delete files.
           </p>
         ) : (
-          <section className="flex flex-col gap-3 border-t pt-4">
+          <section className="flex min-w-0 flex-col gap-3 border-t pt-4">
             <p className="text-xs font-medium text-muted-foreground">
               Upload signed MOA
             </p>
