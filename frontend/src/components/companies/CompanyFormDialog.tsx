@@ -48,6 +48,7 @@ const isPlaceholder = (name: string | null) => !name || !name.trim() || name.tri
 const isRealDepartment = (d: DepartmentItem) => !d.archived && !isPlaceholder(d.name) && d.status === "APPROVED";
 const newKey = () => Math.random().toString(36).slice(2, 10);
 const SLOTS_ERROR = "Slots must be a number from 1 to 500.";
+const NA_SLOTS_ERROR = "Slots must be a number from 1 to 500, or blank for no slots yet.";
 const validSlots = (v: string) => /^\d+$/.test(v.trim()) && Number(v) >= 1 && Number(v) <= 500;
 
 function rowFrom(d: DepartmentItem): DeptRow {
@@ -121,7 +122,8 @@ export function CompanyFormDialog({
   const [hasDepartments, setHasDepartments] = useState(realDepartments.length > 0);
   const [rows, setRows] = useState<DeptRow[]>(() =>
     realDepartments.length > 0 ? realDepartments.map(rowFrom) : [blankRow()]);
-  const [naSlots, setNaSlots] = useState(String(placeholder?.slots || 1));
+  // Batch 37: opsyonal ang slots ng company na walang department (blangko = "No slots yet")
+  const [naSlots, setNaSlots] = useState(placeholder?.slots ? String(placeholder.slots) : "");
   const naFilled = placeholder?.filled ?? 0;
 
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -176,8 +178,8 @@ export function CompanyFormDialog({
         });
       });
     } else {
-      if (!validSlots(naSlots)) e.naSlots = SLOTS_ERROR;
-      else if (Number(naSlots) < naFilled) e.naSlots = `${naFilled} student(s) are placed in this company, so slots can't be lower than that.`;
+      if (naSlots.trim() && !validSlots(naSlots)) e.naSlots = NA_SLOTS_ERROR;
+      else if (naFilled > 0 && Number(naSlots || 0) < naFilled) e.naSlots = `${naFilled} student(s) are placed in this company, so slots can't be lower than that.`;
       if (withStudents.length > 0) e.hasDepartments = `Reassign the students in ${placedText(withStudents)} first, then choose No.`;
     }
     return e;
@@ -230,7 +232,7 @@ export function CompanyFormDialog({
       idNumber: company?.idNumber ?? null,
       skills,
       hasDepartments,
-      naSlots: hasDepartments ? null : Number(naSlots),
+      naSlots: hasDepartments || !naSlots.trim() ? null : Number(naSlots),
       departments: hasDepartments
         ? rows.map((r) => ({
             id: r.id,
@@ -390,8 +392,8 @@ export function CompanyFormDialog({
                       <AlertDescription>Reassign the students in {placedText(withStudents)} before choosing No.</AlertDescription>
                     </Alert>
                   )}
-                  <Field label="Slots" htmlFor="co-na-slots" required error={errors.naSlots}
-                    hint={naFilled > 0 ? `${naFilled} placed in the company` : "How many students this company can take (1 to 500)"}
+                  <Field label="Slots" htmlFor="co-na-slots" error={errors.naSlots}
+                    hint={naFilled > 0 ? `${naFilled} placed in the company` : "How many students this company can take (1 to 500). Leave it blank if you don't know yet."}
                     className="sm:max-w-xs">
                     <Input id="co-na-slots" inputMode="numeric" aria-invalid={Boolean(errors.naSlots)} value={naSlots}
                       onChange={(e) => { setNaSlots(e.target.value.replace(/\D/g, "")); clear("naSlots"); }} />

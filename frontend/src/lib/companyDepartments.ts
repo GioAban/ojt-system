@@ -11,6 +11,13 @@ export const NO_DEPARTMENT_YET = "No department yet";
 /** Company information: halaga ng filter na "No department yet" (ci_dept) */
 export const NO_DEPARTMENT_YET_FILTER = "0";
 export const SLOTS_DEFAULT = 5;
+/** Batch 37: 0 ang slots ng company (N/A); hindi Open at hindi Full */
+export const NO_SLOTS_YET = "No slots yet";
+
+/** Batch 37: ang teksto ng SlotsMeter; 0 slots at walang student = "No slots yet" (hindi "0/0 placed") */
+export function slotsMeterText(filled: number, slots: number): string {
+  return slots <= 0 && filled === 0 ? NO_SLOTS_YET : `${filled}/${slots} placed`;
+}
 
 /** Ang nakatagong department ng company na walang department (blangko o "N/A") */
 export function isPlaceholderDepartment(name: string | null | undefined): boolean {

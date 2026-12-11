@@ -83,7 +83,13 @@ class Batch35CompanyImportCommitTest {
         assertEquals("imp-1", co.get("import_id"));
         assertEquals(Boolean.FALSE, co.get("is_archived"));
         assertNull(co.get("request_status"));
-        assertEquals(0, departments(co));
+        // Batch 37: laging may N/A na department (approved, 0 slots), para mababago agad ang MOA, files at slots
+        assertEquals(1, departments(co));
+        Map<String, Object> na = jdbc.queryForMap("select * from departments where company_id = ?", co.get("id"));
+        assertEquals("N/A", na.get("name"));
+        assertEquals(0, ((Number) na.get("slots")).intValue());
+        assertEquals("approved", na.get("status"));
+        assertEquals(Boolean.FALSE, na.get("is_archived"));
 
         // Sa listahan: "No slots yet" at "Update address" (walang addressParts)
         JsonNode list = ok(mvc.perform(get("/api/coordinator/companies?semesterId=" + sem.getId()).header("Authorization", bearer())).andReturn());

@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { ContactText } from "@/components/ContactText";
 import type { CompanyItem, DepartmentItem } from "@/types/company";
 import { Label } from "@/components/ui/label";
+import { slotsMeterText } from "@/lib/companyDepartments";
 
 const CHIP = "inline-flex h-5 shrink-0 items-center rounded-md border px-1.5 text-xs font-medium";
 
@@ -107,7 +108,8 @@ export function SlotsMeter({ filled, slots }: { filled: number; slots: number })
   return (
     <div className="flex min-w-24 flex-col gap-1">
       <span className="text-xs">
-        {filled}/{slots} placed
+        {/* Batch 37: 0 slots at walang student = "No slots yet" (hindi "0/0") */}
+        {slotsMeterText(filled, slots)}
         {full && <span className="ml-1 font-medium text-destructive">Full</span>}
       </span>
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">

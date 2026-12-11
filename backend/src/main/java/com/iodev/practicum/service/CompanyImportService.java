@@ -19,8 +19,8 @@ import java.util.*;
  *   nasa semester na (para sa duplicate) para masuri ng browser habang ine-edit.
  * - commit: hanggang CHUNK na row; bawat isa ay sariling transaction. Laging sinusuri ulit (CompanyImportRules), hindi
  *   pinagkakatiwalaan ang status ng browser. Ang import_id ay para hindi madoble kapag inulit ang chunk.
- * Ang company ay sa coordinator na naka-sign in (JWT) at sa piniling semester; walang department (walang slots) maliban
- * kung may slots: ang N/A na department, gaya ng Add company → "No". Ang address ay tinype (walang bahagi-bahagi), kaya
+ * Ang company ay sa coordinator na naka-sign in (JWT) at sa piniling semester; laging may N/A na department (Batch 37),
+ * gaya ng Add company → "No"; ang slots ay 0 kapag blangko. Ang address ay tinype (walang bahagi-bahagi), kaya
  * lumalabas ang "Update address".
  */
 @Service
@@ -262,20 +262,19 @@ public class CompanyImportService {
         em.persist(c);
 
         Integer slots = CompanyImportRules.slotsOf(r.slots());
-        if (slots != null) {
-            // Gaya ng Add company → "No departments": ang N/A na department ang may slots
-            Department na = new Department();
-            na.setCompany(c);
-            na.setName("N/A");
-            na.setSupervisorFullname("");
-            na.setSupervisorPosition("");
-            na.setSupervisorContactNumber("");
-            na.setSupervisorEmail("");
-            na.setSlots(slots);
-            na.setStatus("approved");
-            na.setIsArchived(false);
-            em.persist(na);
-        }
+        // Batch 37: laging may N/A na department (approved), gaya ng Add company → "No departments", para agad na
+        // mababago ang MOA, signed MOA files, slots at status. Walang slots = 0 ("No slots yet"; itatanong sa Deploy).
+        Department na = new Department();
+        na.setCompany(c);
+        na.setName("N/A");
+        na.setSupervisorFullname("");
+        na.setSupervisorPosition("");
+        na.setSupervisorContactNumber("");
+        na.setSupervisorEmail("");
+        na.setSlots(slots == null ? 0 : slots);
+        na.setStatus("approved");
+        na.setIsArchived(false);
+        em.persist(na);
         em.flush();
         return c.getId();
     }

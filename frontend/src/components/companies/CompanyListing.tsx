@@ -6,6 +6,7 @@ import {
   Archive, ArchiveRestore, CheckCircle2, Ellipsis, Info, Paperclip, Pencil, Plus, Search, Trash2, WifiOff,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { NO_SLOTS_YET } from "@/lib/companyDepartments";
 import { CONTACT_MAX, NATURE_NOT_SPECIFIED, natureLabel, companyContactError, contactError, isApproved, supervisorEmailError, supervisorPositionError } from "@/lib/company";
 import {
   MOA_MAX_WARNING_DAYS, MOA_MIN_WARNING_DAYS, type MoaState, moaInfo, setMoaWarningDays, useMoaWarningDays,
@@ -538,6 +539,7 @@ export function CompanyListing({
             <NativeSelectOption value="all">Any slots</NativeSelectOption>
             <NativeSelectOption value="open">With open slots</NativeSelectOption>
             <NativeSelectOption value="full">Full</NativeSelectOption>
+            <NativeSelectOption value="none">{NO_SLOTS_YET}</NativeSelectOption>
           </NativeSelect>
           <NativeSelect aria-label="Filter by status" value={list.status} onChange={(e) => list.setFilter("status", e.target.value)}>
             {STATUS_OPTIONS.map((o) => <NativeSelectOption key={o.value} value={o.value}>{o.label}</NativeSelectOption>)}

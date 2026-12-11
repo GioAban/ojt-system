@@ -429,6 +429,9 @@ public class CompanyManagementController {
         return ResponseEntity.status(409).body(message);
     }
 
+    /** Batch 37: ang slots ng N/A ay puwedeng blangko (0 = "No slots yet") */
+    static final String NA_SLOTS_ERROR = "Slots must be a number from 1 to 500, or blank for no slots yet.";
+
     private static String clean(String value) {
         return value == null ? "" : value.trim().replaceAll("\\s+", " ");
     }
@@ -573,15 +576,16 @@ public class CompanyManagementController {
                         + " before removing " + (removedWithStudents.size() == 1 ? "it." : "them."));
             }
         } else {
-            Integer slots = r.naSlots();
-            if (slots == null || slots < 1 || slots > 500) e.add("naSlots", "Slots must be a number from 1 to 500.");
+            // Batch 37: opsyonal ang slots ng company na walang department (blangko o 0 = "No slots yet")
+            Integer slots = r.naSlots() == null ? Integer.valueOf(0) : r.naSlots();
+            if (slots < 0 || slots > 500) e.add("naSlots", NA_SLOTS_ERROR);
             List<Department> withStudents = activeReal.stream().filter(d -> filled.getOrDefault(d.getId(), 0L) > 0).toList();
             if (!withStudents.isEmpty()) {
                 e.add("hasDepartments", "Reassign the students in " + placed(withStudents, filled) + " first, then choose No.");
             }
             Department na = existing.stream().filter(d -> SupervisorResolver.isPlaceholderDepartment(d.getName())).findFirst().orElse(null);
             long onNa = na == null ? 0 : filled.getOrDefault(na.getId(), 0L);
-            if (slots != null && slots < onNa) e.add("naSlots", onNa + " student(s) are placed under N/A, so slots can't be lower than that.");
+            if (onNa > 0 && slots < onNa) e.add("naSlots", onNa + " student(s) are placed under N/A, so slots can't be lower than that.");
         }
     }
 
@@ -657,7 +661,7 @@ public class CompanyManagementController {
             na.setSupervisorContactNumber("");
             na.setSupervisorEmail("");
         }
-        na.setSlots(r.naSlots());
+        na.setSlots(r.naSlots() == null ? 0 : r.naSlots());
         na.setStatus("approved");
         na.setIsArchived(false);
         departmentRepository.save(na);

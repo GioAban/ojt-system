@@ -34,7 +34,8 @@ public class CompanyListingService {
 
     public static final Set<String> STATUSES = Set.of("active", "archived", "all");
     public static final Set<String> APPROVALS = Set.of("all", "approved", "pending");
-    public static final Set<String> SLOTS = Set.of("all", "open", "full");
+    /** Batch 37: "none" = No slots yet (0 slots); ang 0 ay hindi Open at hindi Full */
+    public static final Set<String> SLOTS = Set.of("all", "open", "full", "none");
     public static final Set<String> GROUPS = Set.of("none", "company");
     public static final List<Integer> SIZES = List.of(10, 20, 50, 100);
 
@@ -195,7 +196,8 @@ public class CompanyListingService {
             if (f.duplicatesOnly() && dupes.isEmpty()) continue;
 
             if (visible.isEmpty()) {
-                if (!approval.equals("all") || !slots.equals("all")) continue;
+                // Walang department (lumang datos bago ang Batch 37 backfill): walang slots, walang approval
+                if (!approval.equals("all") || !(slots.equals("all") || slots.equals("none"))) continue;
                 if (!statusOk(status, c.archived())) continue;
                 Row r = row(c, null, dupes, today, warn);
                 if (!q.isEmpty() && !haystack(r).contains(q)) continue;
@@ -207,8 +209,7 @@ public class CompanyListingService {
                 boolean approved = "approved".equalsIgnoreCase(d.status());
                 if (approval.equals("approved") && !approved) continue;
                 if (approval.equals("pending") && approved) continue;
-                if (slots.equals("open") && d.filled() >= d.slots()) continue;
-                if (slots.equals("full") && d.filled() < d.slots()) continue;
+                if (!slotsMatch(slots, d.slots(), d.filled())) continue;
                 Row r = row(c, d, dupes, today, warn);
                 if (!q.isEmpty() && !haystack(r).contains(q)) continue;
                 out.add(r);
@@ -216,6 +217,16 @@ public class CompanyListingService {
         }
         out.sort(comparator(f));
         return out;
+    }
+
+    /** Batch 37: Open = may bakante; Full = may slots at puno na; No slots yet = 0 slots */
+    static boolean slotsMatch(String filter, int slots, long filled) {
+        return switch (filter) {
+            case "open" -> slots > 0 && filled < slots;
+            case "full" -> slots > 0 && filled >= slots;
+            case "none" -> slots <= 0;
+            default -> true;
+        };
     }
 
     public Page page(List<CompanyItem> companies, List<NatureItem> natures, Filter f, int page, int size) {

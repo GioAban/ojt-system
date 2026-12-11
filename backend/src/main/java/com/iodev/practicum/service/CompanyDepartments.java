@@ -71,6 +71,15 @@ public class CompanyDepartments {
         return out;
     }
 
+    /**
+     * Batch 37: N/A na aktibo, 0 ang slots ("No slots yet") at walang student. Ginagawa na ito para sa bawat company (import,
+     * Add company na walang slots, backfill), kaya itinuturing itong "wala pang N/A": itinatanong ang slots bago maglagay.
+     */
+    public static boolean awaitingSlots(Department na, long filled) {
+        return isPlaceholder(na) && !Boolean.TRUE.equals(na.getIsArchived())
+                && (na.getSlots() == null || na.getSlots() <= 0) && filled == 0;
+    }
+
     /** Ang N/A ng company: ang hindi archived muna */
     public Department placeholder(Long companyId) {
         return departmentRepository.findAllByCompanyIds(List.of(companyId)).stream()
@@ -87,8 +96,11 @@ public class CompanyDepartments {
         if (hasDepartments(companyId)) return null;
         Department na = placeholder(companyId);
         if (na == null) return new CompanySlots(false, false, 0, 0);
+        long filled = filled(na);
+        // Batch 37: ang N/A na wala pang slots (at walang student) ay parang wala pa: itatanong ang slots sa dialog
+        if (awaitingSlots(na, filled)) return new CompanySlots(false, false, 0, 0);
         return new CompanySlots(true, Boolean.TRUE.equals(na.getIsArchived()),
-                na.getSlots() == null ? 0 : na.getSlots(), filled(na));
+                na.getSlots() == null ? 0 : na.getSlots(), filled);
     }
 
     public long filled(Department d) {
@@ -117,6 +129,13 @@ public class CompanyDepartments {
         if (chosen != null && !isPlaceholder(chosen)) return chosen; // hal. pending: ang PlacementService ang sasagot
 
         Department na = chosen != null ? chosen : placeholder(company.getId());
+        // Batch 37: ang N/A na wala pang slots at walang student: ang slots mula sa dialog ay isinusulat dito (walang bagong N/A)
+        if (na != null && awaitingSlots(na, filled(na))) {
+            if (slots == null) throw ActionException.conflict(NO_FREE_SLOTS);
+            if (slots < 1 || slots > 500) throw ActionException.bad("Slots must be a number from 1 to 500.");
+            na.setSlots(slots);
+            return departmentRepository.save(na);
+        }
         if (na != null) return na; // puno o archived: ang PlacementService ang magsasabi (NO_FREE_SLOTS)
 
         // Wala pang N/A: gagawin gamit ang slots mula sa dialog (gaya ng Edit company → No)

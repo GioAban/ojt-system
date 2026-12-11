@@ -83,4 +83,4 @@ export type ListingMoa = "all" | "expiring" | "expired";
 
 export type ListingStatus = "active" | "archived" | "all";
 export type ListingApproval = "all" | "approved" | "pending";
-export type ListingSlots = "all" | "open" | "full";
+export type ListingSlots = "all" | "open" | "full" | "none";

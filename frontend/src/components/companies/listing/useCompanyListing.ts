@@ -14,7 +14,7 @@ import {
 const P = { q: "cl_q", status: "cl_status", nature: "cl_nature", approval: "cl_approval", slots: "cl_slots", dupes: "cl_dupes", moa: "cl_moa", page: "cl_page" };
 const STATUSES: ListingStatus[] = ["active", "archived", "all"];
 const APPROVALS: ListingApproval[] = ["all", "approved", "pending"];
-const SLOTS: ListingSlots[] = ["all", "open", "full"];
+const SLOTS: ListingSlots[] = ["all", "open", "full", "none"];
 const MOAS: ListingMoa[] = ["all", "expiring", "expired"];
 
 function sizeKey() {
