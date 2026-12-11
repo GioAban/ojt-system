@@ -16,8 +16,11 @@ import { useConnection } from "@/offline/connection";
 import { ariaSort } from "@/hooks/useTableView";
 import type { CompanyItem, DepartmentItem } from "@/types/company";
 import type { ListingRow } from "@/types/companyListing";
-import { exportListing, patchListingCell, saveMoaWarningDays, type CellTarget } from "@/components/companies/listing/api";
+import { exportListing, exportSelected, patchListingCell, saveMoaWarningDays, type CellTarget } from "@/components/companies/listing/api";
 import { SkillsCell } from "@/components/companies/listing/SkillsCell";
+import { CompanyBulkBar } from "@/components/companies/bulk/CompanyBulkBar";
+import { SelectBox } from "@/components/tracking/SelectBox";
+import { useRowSelection } from "@/hooks/useRowSelection";
 import { MoaBadge, MoaLegend } from "@/components/moa/MoaBadge";
 import { MOA_BAR, MOA_ROW_TINT } from "@/lib/moaStyles";
 import { getErrorMessage } from "@/lib/errors";
@@ -44,6 +47,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ARCHIVED_TOOLTIP } from "@/lib/archivedSemester";
 import { useSemesterReadOnly } from "@/hooks/useSemesterReadOnly";
 
+const SEL_W = 40;
 const NUM_W = 44;
 const ACT_W = 52;
 
@@ -467,9 +471,14 @@ export function CompanyListing({
   const { data } = list;
   const rows = data?.rows ?? [];
   const groups = new Map((data?.groups ?? []).map((g) => [g.key, g]));
+  // Batch 36: ang pinipili ay ang company; ang isang company ay puwedeng may maraming hilera (department)
+  const matches = data?.matches ?? [];
+  const pageCompanies = [...new Set(rows.map((r) => r.companyId))];
+  const selection = useRowSelection(matches.map((m) => m.id), pageCompanies, String(semesterId));
+  const selectedCompanies = matches.filter((m) => selection.isSelected(m.id));
   const grouped = view.group === "company";
   const offset = (list.page - 1) * list.size;
-  const minWidth = NUM_W + visible.reduce((s, c) => s + c.width, 0) + ACT_W;
+  const minWidth = SEL_W + NUM_W + visible.reduce((s, c) => s + c.width, 0) + ACT_W;
   const sortOptions = LISTING_COLUMNS.filter((c) => c.sort && c.key !== "departmentStatus")
     .map((c) => ({ key: c.sort!, label: c.key === "companyStatus" ? "Status" : c.label }));
   const settingsColumns = LISTING_COLUMNS.map((c) => ({ key: c.key, label: c.label, group: c.group, locked: LISTING_LOCKED.includes(c.key) }));
@@ -486,7 +495,7 @@ export function CompanyListing({
     const g = groups.get(key);
     if (!g) return null;
     return (
-      <GroupHeader as={as} colSpan={visible.length + 2} label={g.label}
+      <GroupHeader as={as} colSpan={visible.length + 3} label={g.label}
         detail={`${g.rows} ${g.rows === 1 ? "row" : "rows"} · ${students(g.students)} deployed`}
         collapsed={view.isCollapsed(key)} continued={g.startsBefore} onToggle={() => view.toggleCollapsed(key)} />
     );
@@ -610,6 +619,29 @@ export function CompanyListing({
 
       {list.error && <p className="text-sm text-destructive">{list.error}</p>}
 
+      {/* Batch 36: piliin ang lahat ng tumutugma, sa lahat ng pahina */}
+      {selection.pageChecked && matches.length > pageCompanies.length && (
+        <div className="rounded-lg bg-muted/60 p-2 text-center text-sm max-md:hidden">
+          {selection.allFilteredSelected ? (
+            <>All {matches.length} matching companies are selected.{" "}
+              <button type="button" className="font-medium text-primary underline" onClick={selection.clear}>Clear selection</button></>
+          ) : (
+            <>All {pageCompanies.length} companies on this page are selected.{" "}
+              <button type="button" className="font-medium text-primary underline" onClick={selection.selectAllFiltered}>
+                Select all {matches.length} matching
+              </button></>
+          )}
+        </div>
+      )}
+      {matches.length > 0 && (
+        <label className="flex min-h-11 items-center gap-2 text-sm md:hidden">
+          <SelectBox className="h-5 w-5" checked={selection.allFilteredSelected} indeterminate={selection.count > 0}
+            label={`Select all ${matches.length} matching companies`}
+            onChange={(on) => (on ? selection.selectAllFiltered() : selection.clear())} />
+          Select all {matches.length} matching
+        </label>
+      )}
+
       <div className="isolate rounded-xl border bg-card">
         {list.loading && !data ? (
           <div className="flex flex-col gap-2 p-4" aria-busy="true">
@@ -633,12 +665,17 @@ export function CompanyListing({
             <div className="overflow-x-auto max-md:hidden">
               <table className="w-full table-fixed border-collapse text-sm" style={{ minWidth }}>
                 <colgroup>
+                  <col style={{ width: SEL_W }} />
                   <col style={{ width: NUM_W }} />
                   {visible.map((c) => <col key={c.key} style={{ width: c.width }} />)}
                   <col style={{ width: ACT_W }} />
                 </colgroup>
                 <thead>
                   <tr className="border-b text-left text-xs text-muted-foreground">
+                    <th scope="col" className="py-2 pl-3 align-bottom">
+                      <SelectBox checked={selection.pageChecked} indeterminate={selection.pageIndeterminate}
+                        label="Select all companies on this page" onChange={selection.togglePage} />
+                    </th>
                     <th scope="col" className="px-2 py-2 font-medium">#</th>
                     {visible.map((c) => (
                       <th key={c.key} scope="col" aria-sort={c.sort ? ariaSort(view.sort, c.sort) : undefined}
@@ -655,7 +692,11 @@ export function CompanyListing({
                   ) : (
                     <tr key={it.row.key} className={cn("border-b align-top last:border-0 hover:bg-muted/30", frozen(it.row) && "opacity-60",
                       MOA_ROW_TINT[rowMoa(it.row)])}>
-                      <td className={cn("px-2 py-2 text-muted-foreground tabular-nums", MOA_BAR[rowMoa(it.row)])}>{offset + it.index + 1}</td>
+                      <td className={cn("py-2 pl-3", MOA_BAR[rowMoa(it.row)])}>
+                        <SelectBox checked={selection.isSelected(it.row.companyId)} label={`Select ${it.row.company}`}
+                          onChange={() => selection.toggle(it.row.companyId)} />
+                      </td>
+                      <td className="px-2 py-2 text-muted-foreground tabular-nums">{offset + it.index + 1}</td>
                       {visible.map((c) => (
                         <td key={c.key} className="whitespace-normal break-words px-0 py-1">{cell(it.row, c.key)}</td>
                       ))}
@@ -674,6 +715,11 @@ export function CompanyListing({
                 <li key={it.row.key} data-edit-row className={cn("relative border-b p-3 last:border-0", frozen(it.row) && "opacity-60",
                   MOA_ROW_TINT[rowMoa(it.row)], MOA_BAR[rowMoa(it.row)])}>
                   <div className="absolute right-2 top-2">{actions(it.row)}</div>
+                  <label className="mb-1 flex min-h-11 w-fit items-center gap-2 text-sm">
+                    <SelectBox className="h-5 w-5" checked={selection.isSelected(it.row.companyId)} label={`Select ${it.row.company}`}
+                      onChange={() => selection.toggle(it.row.companyId)} />
+                    Select company
+                  </label>
                   <dl className="flex flex-col gap-2 pr-10">
                     {visible.map((c) => {
                       const edit = phoneEdit(it.row, c.key);
@@ -708,6 +754,11 @@ export function CompanyListing({
             onPageChange={list.setPage} onPageSizeChange={list.setSize} />
         )}
       </div>
+
+      <CompanyBulkBar key={semesterId} semesterId={semesterId} selected={selectedCompanies} natures={data?.natures ?? []}
+        filtered={list.filtered} online={online} readOnly={readOnly} onClear={selection.clear}
+        onDone={() => { list.reload(); onChanged(); }}
+        onExport={(format) => exportSelected(list.request, format, visible.map((c) => c.key), selection.selectedIds)} />
     </div>
   );
 }

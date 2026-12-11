@@ -295,7 +295,41 @@ public class CompanyListingController {
         } catch (ActionException e) {
             return e.toResponse();
         }
-        List<String> keys = columns(columns, scope);
+        return file(rows, semesterId, columns(columns, scope), csv);
+    }
+
+    /** Batch 36: ang mga napiling company lang; pareho ang filter, ayos at columns ng listahan */
+    public record SelectedExport(Long semesterId, List<Long> companyIds, String q, String status, Long natureId,
+                                 String approval, String slots, String sort, String group, Boolean duplicates, String moa,
+                                 String columns) {}
+
+    /** POST para hindi humaba ang URL; walang binabago, kaya puwede rin sa naka-archive na semester */
+    @PostMapping({"/export-selected.csv", "/export-selected.xlsx"})
+    @Transactional(readOnly = true)
+    public ResponseEntity<?> exportSelected(@RequestBody(required = false) SelectedExport b,
+                                            jakarta.servlet.http.HttpServletRequest request,
+                                            Authentication authentication) {
+        if (b == null || b.semesterId() == null) return ResponseEntity.badRequest().body("Please select a semester.");
+        if (b.companyIds() == null || b.companyIds().isEmpty()) {
+            return ResponseEntity.badRequest().body("Choose at least one company.");
+        }
+        ResponseEntity<?> source = companies.list(b.semesterId(), authentication);
+        if (!(source.getBody() instanceof CompaniesResponse data)) return source;
+        java.util.Set<Long> wanted = new java.util.HashSet<>(b.companyIds());
+        List<Row> rows;
+        try {
+            rows = service.rows(data.companies(), filter(b.q(), b.status(), b.natureId(), b.approval(), b.slots(),
+                            b.sort() == null || b.sort().isBlank() ? null : List.of(b.sort().split(",")), b.group(),
+                            Boolean.TRUE.equals(b.duplicates()), b.moa(), authentication))
+                    .stream().filter(r -> wanted.contains(r.companyId())).toList();
+        } catch (ActionException e) {
+            return e.toResponse();
+        }
+        if (rows.isEmpty()) return ResponseEntity.status(409).body("The selected companies are no longer in this list. Refresh and try again.");
+        return file(rows, b.semesterId(), columns(b.columns(), null), request.getRequestURI().endsWith(".csv"));
+    }
+
+    private ResponseEntity<?> file(List<Row> rows, Long semesterId, List<String> keys, boolean csv) {
         String semester = semesterRepository.findById(semesterId).map(Semester::getSemester).orElse("");
         String base = ("Company and department list - " + semester).replaceAll("[\\\\/:*?\"<>|]+", " ").trim();
 

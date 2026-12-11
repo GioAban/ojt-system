@@ -50,6 +50,15 @@ export interface ListingGroup {
   startsBefore: boolean;
 }
 
+/** Batch 36: isang company na tumutugma sa filter, sa lahat ng pahina (para sa bulk) */
+export interface CompanyMatch {
+  id: number;
+  name: string;
+  natureId: number | null;
+  natureOther: string | null;
+  archived: boolean;
+}
+
 /** GET /coordinator/companies/listing */
 export interface ListingPage {
   rows: ListingRow[];
@@ -66,6 +75,8 @@ export interface ListingPage {
   /** Mga aktibong department na malapit nang matapos / tapos na ang MOA (para sa mabilis na chip) */
   moaExpiring?: number;
   moaExpired?: number;
+  /** Batch 36: wala sa lumang naka-cache na sagot */
+  matches?: CompanyMatch[];
 }
 
 export type ListingMoa = "all" | "expiring" | "expired";

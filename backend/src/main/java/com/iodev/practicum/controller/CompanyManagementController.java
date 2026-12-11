@@ -43,6 +43,7 @@ import com.iodev.practicum.service.SupervisorResolver;
 public class CompanyManagementController {
 
     @Autowired private com.iodev.practicum.service.CompanySlots companySlots;
+    @Autowired private com.iodev.practicum.service.CompanyArchiveService archives;
     @Autowired private com.iodev.practicum.service.PsgcList psgc;
 
     @Autowired private com.iodev.practicum.repository.DeploymentQueries deploymentQueries;
@@ -241,15 +242,12 @@ public class CompanyManagementController {
         if (company == null || company.isHiddenRequest()) return ResponseEntity.notFound().build();
         if (!owns(coordinator, company)) return notOwner();
 
-        long placed = filledCounts(departmentRepository.findAllByCompanyIds(List.of(id)))
-                .values().stream().mapToLong(Long::longValue).sum();
-        if (placed > 0) {
-            return bad("This company still has " + placed
-                    + " student(s) placed. Remove them from the company first.");
+        // Batch 36: iisang rules sa isa-isa at sa bulk (CompanyArchiveService)
+        try {
+            archives.archive(company);
+        } catch (com.iodev.practicum.service.ActionException e) {
+            return e.toResponse();
         }
-
-        company.setIsArchived(true);
-        companyRepository.save(company);
         return ResponseEntity.ok().build();
     }
 
@@ -264,13 +262,12 @@ public class CompanyManagementController {
         if (company == null || company.isHiddenRequest()) return ResponseEntity.notFound().build();
         if (!owns(coordinator, company)) return notOwner();
 
-        if (companyRepository.nameExistsExcluding(
-                coordinator.getId(), company.getSemester().getId(), company.getName(), id)) {
-            return conflict("An active company with that name already exists. Rename one of them first.");
+        // Batch 36: iisang rules sa isa-isa at sa bulk (CompanyArchiveService)
+        try {
+            archives.restore(company);
+        } catch (com.iodev.practicum.service.ActionException e) {
+            return e.toResponse();
         }
-
-        company.setIsArchived(false);
-        companyRepository.save(company);
         return ResponseEntity.ok().build();
     }
 

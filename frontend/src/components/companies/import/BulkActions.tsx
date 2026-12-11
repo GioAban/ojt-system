@@ -1,11 +1,10 @@
 import { useMemo, useState } from "react";
-import { CaseSensitive, Check, Eraser, ListChecks, Minus, Plus, Tag, Trash2, Undo2, Users, X } from "lucide-react";
+import { CaseSensitive, Check, Eraser, Minus, Plus, Tag, Trash2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { NATURE_OTHER_LABEL } from "@/lib/company";
+import { BulkBarShell } from "@/components/companies/bulk/BulkBarShell";
+import { NatureDialog } from "@/components/companies/bulk/NatureDialog";
 import type { Nature, ReviewRow } from "@/lib/companyImport";
 import { CASE_FIELDS, casePreview, type BulkAction, type CaseField } from "@/lib/companyImportView";
 
@@ -49,36 +48,12 @@ export function BulkActions({ selectedRows, natures, mobile, undoLabel, onUndo, 
 
   return (
     <>
-      {(count > 0 || undoLabel) && (
-        <div className="sticky bottom-0 z-20 -mx-1 mt-3 flex flex-wrap items-center gap-2 rounded-xl border bg-background/95 p-2 shadow-lg backdrop-blur pb-[max(env(safe-area-inset-bottom),0.5rem)]">
-          {count > 0 && (
-            <span className="flex items-center gap-1 text-sm font-medium">
-              <ListChecks className="h-4 w-4" aria-hidden /> {count} selected
-              <Button type="button" size="icon-sm" variant="ghost" aria-label="Clear selection" onClick={onClear}><X className="h-4 w-4" /></Button>
-            </span>
-          )}
-          {count > 0 && (mobile
-            ? <Button type="button" size="sm" onClick={() => setSheet(true)}>Actions</Button>
-            : <div className="flex flex-wrap gap-2">{buttons}</div>)}
-          {undoLabel && (
-            <Button type="button" size="sm" variant="ghost" className="ml-auto" onClick={onUndo}>
-              <Undo2 className="h-4 w-4" /> Undo: {undoLabel}
-            </Button>
-          )}
-        </div>
-      )}
-
-      <Sheet open={sheet} onOpenChange={setSheet}>
-        <SheetContent side="bottom" className="max-h-[85dvh] gap-3 overflow-y-auto rounded-t-2xl p-4 pb-[max(env(safe-area-inset-bottom),1rem)]">
-          <SheetHeader className="p-0">
-            <SheetTitle className="pr-8">{count} selected</SheetTitle>
-          </SheetHeader>
-          <div className="grid grid-cols-1 gap-2 [&>button]:h-11 [&>button]:justify-start">{buttons}</div>
-        </SheetContent>
-      </Sheet>
+      <BulkBarShell count={count} label={`${count} selected`} mobile={mobile} buttons={buttons} sheetOpen={sheet}
+        onSheetChange={setSheet} undoLabel={undoLabel} onUndo={onUndo} onClear={onClear} />
 
       {dialog === "nature" && (
-        <NatureDialog count={count} natures={natures} onClose={() => setDialog(null)}
+        <NatureDialog count={count} natures={natures} description="Replaces the nature of the selected rows, also suggested ones."
+          onClose={() => setDialog(null)}
           onApply={(natureId, natureOther) => { setDialog(null); onAction({ kind: "setNature", natureId, natureOther }); }} />
       )}
       {dialog === "slots" && (
@@ -90,41 +65,6 @@ export function BulkActions({ selectedRows, natures, mobile, undoLabel, onUndo, 
           onApply={(fields) => { setDialog(null); onAction({ kind: "fixCase", fields }); }} />
       )}
     </>
-  );
-}
-
-function NatureDialog({ count, natures, onClose, onApply }: {
-  count: number; natures: Nature[]; onClose: () => void; onApply: (id: number, other: string) => void;
-}) {
-  const [id, setId] = useState("");
-  const [other, setOther] = useState("");
-  const isOther = natures.find((n) => String(n.id) === id)?.name.trim().toLowerCase() === "other";
-  const otherError = isOther && !other.trim() ? "Please specify the nature of business." : "";
-  return (
-    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="pr-8">Set nature ({count})</DialogTitle>
-          <DialogDescription>Replaces the nature of the selected rows, also suggested ones.</DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-3">
-          <NativeSelect aria-label="Nature" className="w-full" value={id} onChange={(e) => setId(e.target.value)}>
-            <NativeSelectOption value="">Choose a nature</NativeSelectOption>
-            {natures.map((n) => <NativeSelectOption key={n.id} value={String(n.id)}>{n.name}</NativeSelectOption>)}
-          </NativeSelect>
-          {isOther && (
-            <label className="flex flex-col gap-1.5 text-sm">
-              <span className="font-medium">{NATURE_OTHER_LABEL}</span>
-              <Input value={other} maxLength={100} placeholder="e.g. Hospitality" onChange={(e) => setOther(e.target.value)} />
-            </label>
-          )}
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-          <Button type="button" disabled={!id || !!otherError} onClick={() => onApply(Number(id), isOther ? other.trim() : "")}>Set nature</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
 

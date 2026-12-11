@@ -100,7 +100,25 @@ public class CompanyListingService {
 
     /** today, moaWarningDays, moaExpiring, moaExpired: Batch 14 (bilang ng chip, sa kasalukuyang filter maliban sa MOA) */
     public record Page(List<Row> rows, long total, int page, int size, List<Group> groups, List<NatureItem> natures,
-                       long duplicates, String today, int moaWarningDays, long moaExpiring, long moaExpired) {}
+                       long duplicates, String today, int moaWarningDays, long moaExpiring, long moaExpired,
+                       List<Match> matches) {}
+
+    /**
+     * Batch 36: isang company na tumutugma sa filter (lahat ng pahina, walang ulit), para sa "Select all N matching" at
+     * sa bulk. Ang nature ay ang nakikita ng user (sinusuri ng server bago palitan).
+     */
+    public record Match(Long id, String name, Long natureId, String natureOther, boolean archived) {}
+
+    static List<Match> matches(List<CompanyItem> companies, List<Row> rows) {
+        Map<Long, CompanyItem> byId = new java.util.HashMap<>();
+        for (CompanyItem c : companies) byId.put(c.id(), c);
+        Map<Long, Match> out = new LinkedHashMap<>();
+        for (Row r : rows) {
+            CompanyItem c = byId.get(r.companyId());
+            out.putIfAbsent(c.id(), new Match(c.id(), c.name(), c.natureId(), c.natureOther(), c.archived()));
+        }
+        return List.copyOf(out.values());
+    }
 
     // ---------------------------------------------------------------------
     // Whitelist ng ayos
@@ -215,7 +233,7 @@ public class CompanyListingService {
         long expiring = unfiltered.stream().filter(r -> MoaStatus.EXPIRING.equals(r.moaState()) && !archived(r)).count();
         long expired = unfiltered.stream().filter(r -> MoaStatus.EXPIRED.equals(r.moaState()) && !archived(r)).count();
         return new Page(slice, all.size(), p, pageSize, groups(all, from, slice.size(), group(f)), natures, dupes,
-                f.day().toString(), f.warningDays(), expiring, expired);
+                f.day().toString(), f.warningDays(), expiring, expired, matches(companies, all));
     }
 
     private static boolean archived(Row r) {

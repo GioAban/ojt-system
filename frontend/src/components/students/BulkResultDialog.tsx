@@ -15,10 +15,12 @@ interface Props {
   /** null = sarado */
   result: { title: string; doneLabel: string; data: BulkItemsResult } | null;
   onClose: () => void;
+  /** Batch 36: i-download ang buong resulta (CSV) */
+  onDownload?: () => void;
 }
 
 /** Resulta ng bulk na action: ilan ang nagawa, at bawat hindi nagawa kasama ang dahilan */
-export function BulkResultDialog({ result, onClose }: Props) {
+export function BulkResultDialog({ result, onClose, onDownload }: Props) {
   const data = result?.data;
   const failed = data?.results.filter((r) => !r.ok) ?? [];
   // Nagawa pero may dapat malaman (hal. napunta sa Needs approval, o hindi naipadala ang email)
@@ -28,7 +30,7 @@ export function BulkResultDialog({ result, onClose }: Props) {
     <Dialog open={result !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{result?.title}</DialogTitle>
+          <DialogTitle className="pr-8">{result?.title}</DialogTitle>
           <DialogDescription>
             {data ? `${data.done} ${result?.doneLabel}, ${data.skipped} not done.` : ""}
           </DialogDescription>
@@ -77,6 +79,7 @@ export function BulkResultDialog({ result, onClose }: Props) {
           )}
         </DialogBody>
         <DialogFooter>
+          {onDownload && <Button type="button" variant="outline" onClick={onDownload}>Download results (CSV)</Button>}
           <Button type="button" onClick={onClose}>OK</Button>
         </DialogFooter>
       </DialogContent>

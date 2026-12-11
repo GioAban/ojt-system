@@ -1,5 +1,7 @@
 import api from "@/lib/api";
-import { downloadFile } from "@/lib/download";
+import { downloadFile, downloadPost } from "@/lib/download";
+import type { NatureChange } from "@/lib/companyBulk";
+import type { BulkItemsResult } from "@/types/students";
 import type { ListingApproval, ListingMoa, ListingPage, ListingSlots, ListingStatus } from "@/types/companyListing";
 
 /** Batch 13: lahat ng tawag ng Company & department list */
@@ -62,4 +64,24 @@ export async function putCompanySkills(companyId: number, skills: string[], prev
 /** Batch 14: babala (araw) bago matapos ang MOA, kada coordinator */
 export async function saveMoaWarningDays(days: number) {
   return (await api.patch<{ days: number }>("/coordinator/settings/moa-warning-days", { days })).data;
+}
+
+// ---------- Batch 36: bulk sa mga company ----------
+
+const BULK = "/coordinator/companies/bulk";
+/** Hanggang 500 company, isa-isang transaction */
+const BULK_TIMEOUT = 3 * 60_000;
+
+/** Excel o CSV ng mga napiling company lang, sa parehong filter, ayos at column ng listahan */
+export function exportSelected(p: ListingQuery, format: "xlsx" | "csv", columns: string[], companyIds: number[]) {
+  return downloadPost(`${BASE}/export-selected.${format}`,
+    { ...params(p), companyIds, columns: ["num", ...columns].join(",") }, `company-department-list.${format}`);
+}
+
+export async function bulkNature(semesterId: number, items: NatureChange[]) {
+  return (await api.post<BulkItemsResult>(`${BULK}/nature`, { semesterId, items }, { timeout: BULK_TIMEOUT })).data;
+}
+
+export async function bulkArchive(semesterId: number, ids: number[], action: "archive" | "restore") {
+  return (await api.post<BulkItemsResult>(`${BULK}/${action}`, { semesterId, ids }, { timeout: BULK_TIMEOUT })).data;
 }
