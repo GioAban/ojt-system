@@ -41,6 +41,10 @@ const EVENT_LABEL: Record<string, string> = {
   VERIFY_EMAIL_CHANGED: "Email changed while waiting",
   VERIFY_NOT_ME: "Someone said the email isn't theirs",
   VERIFY_MODE_SWITCHED: "Verification setting changed",
+  // Batch 38
+  PHOTO_SET: "Added or changed their profile photo",
+  PHOTO_REMOVED: "Removed their profile photo",
+  PHOTO_REMOVED_BY_COORDINATOR: "Profile photo removed by coordinator",
 };
 
 /** Mga inisyal para sa paliwanag ("Student ID + J + D"), hindi ang password */

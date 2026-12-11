@@ -44,6 +44,8 @@ export function PrivacyNoticeContent() {
           <li>Weekly reports</li>
           <li>Evaluations from your supervisor and coordinator</li>
           <li>Files you upload for requirements</li>
+          {/* Batch 38: idinagdag nang hindi binabago ang notice version (ang privacy officer ang magpapasya) */}
+          <li>A profile photo, if you choose to add one</li>
         </ul>
         {/* Batch 10: idinagdag nang hindi binabago ang notice version (hindi pinapa-acknowledge ulit ang dating student) */}
         <p>
@@ -76,6 +78,7 @@ export function PrivacyNoticeContent() {
           <li>To evaluate and grade students</li>
           <li>To prepare reports for the college and for CHED</li>
           <li>To contact supervisors about the students they supervise</li>
+          <li>Your profile photo, if you add one, helps your coordinator recognise you. It is optional and is not used for grading.</li>
         </ul>
         <p>We do not sell your data or use it for advertising.</p>
       </Section>
@@ -87,6 +90,10 @@ export function PrivacyNoticeContent() {
           <li>Your program head</li>
           <li>System administrators, only when needed to run the system</li>
         </ul>
+        <p>
+          Your profile photo is seen only by you and your coordinator. It is not shown to companies or supervisors, not
+          printed on reports or exports, and not shared outside the university.
+        </p>
         <p>
           Companies and supervisors do not have accounts in this system. We
           share information outside the university only when the law requires
@@ -100,6 +107,10 @@ export function PrivacyNoticeContent() {
           <span className="font-medium text-foreground">{info.retention}</span>.
           After that, we delete or anonymize them, unless the law requires us
           to keep them longer.
+        </p>
+        <p>
+          Your profile photo is kept until you remove or replace it, or until the semester's records are deleted. A
+          removed or replaced photo is deleted from storage right away.
         </p>
       </Section>
 
@@ -117,6 +128,10 @@ export function PrivacyNoticeContent() {
           </li>
           <li>Connections to the system use HTTPS</li>
           <li>Uploaded requirement files open only through private, time-limited links</li>
+          <li>
+            Your profile photo is resized and its location and camera details are removed before it is stored. It opens
+            only through your login, never through a public link.
+          </li>
           <li>If you sign in with Google, we keep only your Google account ID to recognise your account. We don't keep any Google sign-in tokens.</li>
         </ul>
       </Section>
@@ -129,6 +144,7 @@ export function PrivacyNoticeContent() {
           <li>Correct data that is wrong or incomplete</li>
           <li>Object to processing, where allowed</li>
           <li>Ask us to delete or block your data, where allowed by law and school rules</li>
+          <li>Remove your profile photo at any time from your Profile</li>
           <li>
             File a complaint with the National Privacy Commission (
             <a

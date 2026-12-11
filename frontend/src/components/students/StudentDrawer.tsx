@@ -17,6 +17,7 @@ import { SelectCell } from "@/components/students/SelectCell";
 import type { StudentDetail, StudentRow } from "@/types/students";
 import { RecordSource } from "@/components/students/RecordSource";
 import { AccountPanel } from "@/components/students/AccountPanel";
+import { RemoveStudentPhoto, StudentPhotoAvatar } from "@/components/students/StudentPhoto";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ConfirmedEmailCell } from "./ConfirmedEmailCell";
 import { StudentSkillsEditor } from "@/components/skills/StudentSkillsEditor";
@@ -181,10 +182,21 @@ export function StudentDrawer({ studentId, onClose, onRowChange }: Props) {
     <Sheet open={studentId !== null} onOpenChange={(o) => !o && onClose()}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-md">
         <SheetHeader>
-          <SheetTitle>{d ? fullName(d.student) : "Student"}</SheetTitle>
-          <SheetDescription>
-            {d ? [d.student.studentNumber, courseLine(d.student)].filter(Boolean).join(" · ") : "Student profile"}
-          </SheetDescription>
+          {/* Batch 38: ang photo ng student (initials kapag wala) */}
+          <div className="flex items-center gap-3 pr-8">
+            {d && <StudentPhotoAvatar studentId={d.student.id} firstname={d.student.firstname} lastname={d.student.lastname}
+              photoVersion={d.photoVersion} />}
+            <div className="flex min-w-0 flex-col gap-1">
+              <SheetTitle>{d ? fullName(d.student) : "Student"}</SheetTitle>
+              <SheetDescription>
+                {d ? [d.student.studentNumber, courseLine(d.student)].filter(Boolean).join(" · ") : "Student profile"}
+              </SheetDescription>
+              {d?.photoVersion && (
+                <RemoveStudentPhoto studentId={d.student.id}
+                  onRemoved={() => setDetail((cur) => (cur ? { ...cur, photoVersion: null } : cur))} />
+              )}
+            </div>
+          </div>
         </SheetHeader>
 
         <div className="flex flex-col gap-4 px-4 pb-6">

@@ -129,6 +129,8 @@ export interface StudentDetail {
   endTrainingDate?: string | null;
   /** Batch 14 */
   record?: RecordInfo | null;
+  /** Batch 38: version ng profile photo; null o wala = walang photo */
+  photoVersion?: string | null;
 }
 
 export interface StudentForm {

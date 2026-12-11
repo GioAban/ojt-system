@@ -28,6 +28,8 @@ export interface StudentProfile {
   emailConfirmed?: boolean;
   /** Batch 25: para sa name plate (program at college ng coordinator); wala sa lumang naka-cache */
   plate?: { programName: string | null; collegeName: string | null } | null;
+  /** Batch 38: version ng profile photo; null o wala = walang photo (wala sa lumang naka-cache) */
+  photoVersion?: string | null;
 }
 
 export interface StudentProfileDetails {

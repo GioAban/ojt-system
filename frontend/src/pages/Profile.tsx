@@ -21,6 +21,7 @@ import { StudentSkillsEditor } from "@/components/skills/StudentSkillsEditor";
 import { ProfileSection, type ProfileField } from "@/components/profile/ProfileSection";
 import { EmailChangeDialog } from "@/components/profile/EmailChangeDialog";
 import { NamePlate } from "@/components/profile/NamePlate";
+import { ProfilePhotoCard } from "@/components/profile/ProfilePhotoCard";
 import { ProfileAddress } from "@/components/profile/ProfileAddress";
 import { useRefreshKey } from "@/lib/refresh";
 
@@ -198,6 +199,8 @@ function StudentProfileView() {
             </div>
 
             <div className="flex min-w-0 flex-col gap-4">
+              {/* Batch 38: opsyonal na profile photo (initials kapag wala) */}
+              <ProfilePhotoCard firstname={profile.firstname} lastname={profile.lastname} photoVersion={profile.photoVersion} />
               <Card>
                 <CardHeader>
                   <CardTitle className="text-base">Assigned to you</CardTitle>

@@ -2,7 +2,10 @@ import { useNavigate } from "react-router-dom";
 import { ChevronsUpDown, LogOut, Settings, User } from "lucide-react";
 import { useSafeLogout } from "@/hooks/useSafeLogout";
 import { LogoutDialog } from "@/components/offline/LogoutDialog";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useOwnPhotoVersion } from "@/hooks/useOwnPhotoVersion";
+import { usePhotoUrl } from "@/hooks/usePhotoUrl";
+import { OWN_PHOTO_PATH } from "@/lib/studentPhoto";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,6 +25,10 @@ export function UserMenu({ variant = "sidebar" }: UserMenuProps) {
   const email = localStorage.getItem("email") || "";
   // Batch 24: "Director" / "Coordinator" / "Student", hindi ang internal na code
   const role = roleLabel(localStorage.getItem("role"));
+  // Batch 38: ang sariling profile photo ng student (initials kapag wala); ang ibang role ay initials pa rin
+  const isStudent = localStorage.getItem("role") === "STUDENT";
+  const photoVersion = useOwnPhotoVersion();
+  const photoUrl = usePhotoUrl(isStudent ? OWN_PHOTO_PATH : null, photoVersion);
 
   const initials = fullname
     .split(" ")
@@ -45,6 +52,7 @@ export function UserMenu({ variant = "sidebar" }: UserMenuProps) {
         }
       >
         <Avatar className="h-8 w-8">
+          {photoUrl && <AvatarImage src={photoUrl} alt="" />}
           <AvatarFallback className="text-xs">{initials}</AvatarFallback>
         </Avatar>
 

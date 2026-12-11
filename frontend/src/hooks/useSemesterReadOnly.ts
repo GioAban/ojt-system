@@ -2,21 +2,28 @@ import { useContext, useEffect, useState } from "react";
 import api from "@/lib/api";
 import { SemesterContext } from "@/contexts/semesterContext";
 
-/** Ang sagot ng /student/me (isa bawat session; nililinis kapag nag-iba ang token) */
-let studentCache: { token: string; archived: Promise<boolean> } | null = null;
+/** Ang kailangan mula sa /student/me (Batch 38: pati ang version ng profile photo para sa menu) */
+export interface StudentMe { semesterArchived?: boolean; photoVersion?: string | null }
 
-function studentArchived(): Promise<boolean> {
+/** Ang sagot ng /student/me (isa bawat session; nililinis kapag nag-iba ang token) */
+let studentCache: { token: string; me: Promise<StudentMe> } | null = null;
+
+export function studentMe(): Promise<StudentMe> {
   const token = localStorage.getItem("token") ?? "";
   if (!studentCache || studentCache.token !== token) {
     studentCache = {
       token,
-      archived: api
-        .get<{ semesterArchived?: boolean }>("/student/me")
-        .then((r) => Boolean(r.data?.semesterArchived))
-        .catch(() => false),
+      me: api
+        .get<StudentMe>("/student/me")
+        .then((r) => r.data ?? {})
+        .catch(() => ({})),
     };
   }
-  return studentCache.archived;
+  return studentCache.me;
+}
+
+function studentArchived(): Promise<boolean> {
+  return studentMe().then((m) => Boolean(m.semesterArchived));
 }
 
 /**
