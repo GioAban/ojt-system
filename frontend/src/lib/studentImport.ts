@@ -10,7 +10,7 @@ export const IMPORT_FIELDS = [
   { key: "lastname", label: "Last name", required: true },
   { key: "firstname", label: "First name", required: true },
   { key: "middleName", label: "Middle name / MI", required: false },
-  { key: "gender", label: "Gender", required: true },
+  { key: "gender", label: "Sex at birth", required: true },
   // Batch 16: opsyonal ang Course code (blangko = code ng program); ang Subject code ng file ay pumapalit sa nasa unang hakbang
   { key: "course", label: "Course", required: false },
   { key: "subjectCode", label: "Subject code", required: false },

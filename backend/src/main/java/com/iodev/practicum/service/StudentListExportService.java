@@ -36,7 +36,7 @@ public class StudentListExportService {
         COLUMNS.put("lastname", new Column("Last name", 18, true, (i, r) -> r.lastname()));
         COLUMNS.put("firstname", new Column("First name", 18, true, (i, r) -> r.firstname()));
         COLUMNS.put("middleInitial", new Column("M.I.", 6, false, (i, r) -> r.middleInitial()));
-        COLUMNS.put("gender", new Column("Gender", 10, false, (i, r) -> r.gender()));
+        COLUMNS.put("gender", new Column("Sex at birth", 12, false, (i, r) -> r.gender()));
         COLUMNS.put("course", new Column("Course", 12, false, (i, r) -> r.subjectCode()));
         COLUMNS.put("ojtSubjectCode", new Column("Subject code", 14, false, (i, r) -> r.ojtSubjectCode()));
         COLUMNS.put("year", new Column("Year", 10, false, (i, r) -> r.year()));

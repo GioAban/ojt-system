@@ -402,7 +402,7 @@ export const METRICS = {
     scope: "analytics",
   },
   studentsBySex: {
-    label: "Students by sex",
+    label: "Students by sex at birth",
     shows: "Sex at birth, as recorded in the student profile.",
     formula: "Count per value; empty = Not set.",
     includes: ANALYTICS_STUDENTS,

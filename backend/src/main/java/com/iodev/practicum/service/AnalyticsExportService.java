@@ -208,7 +208,7 @@ public class AnalyticsExportService {
 
     private int students(SXSSFWorkbook wb, Styles st, Scope sc) {
         Table t = new Table(wb, st, "Students", "Semester", "School year", "Student ID", "Last name", "First name", "M.I.",
-                "Course", "Subject code", "Year", "Sex", "Email", "Status", "Company (current)", "Department (current)", "Deployed at",
+                "Course", "Subject code", "Year", "Sex at birth", "Email", "Status", "Company (current)", "Department (current)", "Deployed at",
                 "Start of training", "End of training", "Completed date", "Required hours", "Rendered hours", "Hours %",
                 "Hired date", "Job related to course", "Employability level", "Predicted employability");
         stream("SELECT se.semester, s.student_number, s.lastname, s.firstname, s.middle_initial, s.subject_code, s.year, "

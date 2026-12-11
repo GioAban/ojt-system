@@ -34,7 +34,7 @@ const PERSONAL: ProfileField[] = [
   { key: "firstname", label: "First name", required: true, maxLength: 100, autoComplete: "given-name" },
   { key: "lastname", label: "Last name", required: true, maxLength: 100, autoComplete: "family-name" },
   { key: "middleInitial", label: "Middle initial", maxLength: 3 },
-  { key: "gender", label: "Sex", kind: "select", options: GENDERS, required: true },
+  { key: "gender", label: "Sex at birth", kind: "select", options: GENDERS, required: true },
   { key: "birthday", label: "Birthday", kind: "date", required: true, autoComplete: "bday" },
   { key: "year", label: "Year level", kind: "select", options: YEARS },
   // Batch 16: puwedeng baguhin ng student ang Course code (nasa Account history ang bawat pagbabago)

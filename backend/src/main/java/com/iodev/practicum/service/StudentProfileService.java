@@ -59,10 +59,10 @@ public class StudentProfileService {
 
     public String validGender(String raw) {
         String v = clean(raw).toLowerCase();
-        if (v.isEmpty()) throw ActionException.bad("Gender is required.");
+        if (v.isEmpty()) throw ActionException.bad("Sex at birth is required.");
         if (v.equals("male") || v.equals("m")) return "Male";
         if (v.equals("female") || v.equals("f")) return "Female";
-        throw ActionException.bad("Gender must be Male or Female.");
+        throw ActionException.bad("Sex at birth must be Male or Female.");
     }
 
     public String validYear(String raw) {
@@ -194,7 +194,7 @@ public class StudentProfileService {
             case "lastname" -> "Last name";
             case "firstname" -> "First name";
             case "middleInitial" -> "Middle initial";
-            case "gender" -> "Gender";
+            case "gender" -> "Sex at birth";
             case "year" -> "Year";
             case "course" -> "Course";
             case "ojtSubjectCode" -> "Subject code";

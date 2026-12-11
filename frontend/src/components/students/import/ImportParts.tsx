@@ -96,7 +96,7 @@ export function ImportFixSheet({ row, checked, classSubjectCode, onClose, onSave
                   onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })} />
               </FormField>
             ))}
-            <FormField id="fix-gender" label="Gender" required error={errorFor("gender")}>
+            <FormField id="fix-gender" label="Sex at birth" required error={errorFor("gender")}>
               <NativeSelect id="fix-gender" value={/^f/i.test(draft.gender) ? "Female" : /^m/i.test(draft.gender) ? "Male" : ""}
                 onChange={(e) => setDraft({ ...draft, gender: e.target.value })}>
                 <NativeSelectOption value="">Choose…</NativeSelectOption>

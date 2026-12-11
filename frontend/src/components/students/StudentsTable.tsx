@@ -82,7 +82,7 @@ export function StudentsTable({
         return <EditableCell value={s.middleInitial} label="Middle initial" maxLength={3}
           onSave={(v) => onSave(s, "middleInitial", v)} />;
       case "gender":
-        return <SelectCell value={s.gender} label="Gender" options={GENDERS} onSave={(v) => onSave(s, "gender", v)} />;
+        return <SelectCell value={s.gender} label="Sex at birth" options={GENDERS} onSave={(v) => onSave(s, "gender", v)} />;
       case "course":
         return <EditableCell value={s.subjectCode} label="Course" maxLength={50}
           validate={(v) => required("Course")(v) ?? courseCodeError(v)} onSave={(v) => onSave(s, "course", v)} />;

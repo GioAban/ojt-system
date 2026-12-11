@@ -39,7 +39,7 @@ export function audienceHint(a: Audience, applicable?: number, total?: number): 
 
 /** Hindi kasarian ang alam: para lang sa Everyone */
 export function noGenderText(n: number): string {
-  return `${students(n)} ${n === 1 ? "has" : "have"} no gender set, so ${n === 1 ? "it doesn't" : "they don't"} get this requirement.`;
+  return `${students(n)} ${n === 1 ? "has" : "have"} no sex at birth set, so ${n === 1 ? "it doesn't" : "they don't"} get this requirement.`;
 }
 
 /** Bilang mula sa /audience-preview */

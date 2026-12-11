@@ -198,7 +198,7 @@ class Batch16ImportTest {
         Map<Integer, List<String>> texts = new HashMap<>();
         for (CheckedRow r : check.rows()) texts.put(r.line(), r.messages().stream().map(Message::text).toList());
         assertTrue(texts.get(2).contains("Student ID is missing."));
-        assertTrue(texts.get(3).containsAll(List.of("Gender is missing.",
+        assertTrue(texts.get(3).containsAll(List.of("Sex at birth is missing.",
                 "Subject code can only have letters, numbers, -, /, commas, & and spaces.")));
         assertEquals(x.t().program.getAbbreviation().toUpperCase(), check.rows().get(1).values().get("course"),
                 "a blank Course code uses the program code, with no message");
@@ -209,7 +209,7 @@ class Batch16ImportTest {
         assertTrue(texts.get(7).contains("Last name must contain at least one letter."));
         assertTrue(texts.get(7).contains("This email is already used by another account."));
         assertTrue(texts.get(8).containsAll(List.of("Student ID can only have letters, numbers, - and /.",
-                "Gender must be Male or Female.", "Year must be 1st to 5th Year.",
+                "Sex at birth must be Male or Female.", "Year must be 1st to 5th Year.",
                 "Contact number 12 looks unusual; check it.")));
         assertEquals(x.t().program.getAbbreviation().toUpperCase(), check.defaultCourse(), "used for a blank Course code");
 

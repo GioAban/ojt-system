@@ -107,7 +107,7 @@ const FIELD_LABELS: Record<StudentField, string> = {
   lastname: "Last name",
   firstname: "First name",
   middleInitial: "Middle initial",
-  gender: "Gender",
+  gender: "Sex at birth",
   year: "Year",
   course: "Course",
   ojtSubjectCode: "Subject code",

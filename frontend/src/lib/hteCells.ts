@@ -45,14 +45,14 @@ export function resolveTitle(content: HteContent, variant: HteVariant, ctx: Repo
   };
 }
 
-const STUDENT_FIELDS = { name: "Name of student", program: "Program", gender: "Gender", period: "Period of training", department: "Department" } as const;
+const STUDENT_FIELDS = { name: "Name of student", program: "Program", gender: "Sex at birth", period: "Period of training", department: "Department" } as const;
 
 /** Mga column ng table, sa ayos ng papel; gaya ng template kung walang pinili */
 export const HTE_COLUMNS = [
   { key: "company", label: "Company" },
   { key: "name", label: "Name of student" },
   { key: "program", label: "Program" },
-  { key: "gender", label: "Gender" },
+  { key: "gender", label: "Sex at birth" },
   { key: "period", label: "Period of training" },
   { key: "department", label: "Department" },
 ] as const;

@@ -77,7 +77,7 @@ export function PersonalSectionsReadOnly({ d }: { d: StudentDetail }) {
         <InfoItem label="Last name" value={s.lastname} />
         <InfoItem label="First name" value={s.firstname} />
         <InfoItem label="Middle initial" value={s.middleInitial} />
-        <InfoItem label="Sex" value={s.gender} />
+        <InfoItem label="Sex at birth" value={s.gender} />
         <InfoItem label="Year" value={s.year} />
       </InfoSection>
       <InfoSection title="Contact and personal">

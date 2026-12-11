@@ -52,7 +52,7 @@ public class StudentImportService {
     public static final Set<String> REQUIRED = Set.of("studentNumber", "lastname", "firstname", "gender");
 
     public static final List<String> TEMPLATE_HEADERS = List.of("Student ID", "Last name", "First name", "Middle name",
-            "Gender", "Course", "Subject code", "Year", "Email", "Contact");
+            "Sex at birth", "Course", "Subject code", "Year", "Email", "Contact");
     /** Gawa-gawang halimbawa (hindi totoong student) */
     public static final List<String> TEMPLATE_SAMPLE = List.of("2099-00123", "DELA CRUZ", "JUAN CARLOS", "P.", "MALE",
             "BSIT", "", "4", "", "0917 123 4567 / 0928 765 4321");
@@ -430,10 +430,10 @@ public class StudentImportService {
 
         String g = clean(row.gender()).toLowerCase(Locale.ROOT);
         String gender = null;
-        if (g.isEmpty()) m.add(err("gender", "Gender is missing."));
+        if (g.isEmpty()) m.add(err("gender", "Sex at birth is missing."));
         else if (g.equals("male") || g.equals("m")) gender = "Male";
         else if (g.equals("female") || g.equals("f")) gender = "Female";
-        else m.add(err("gender", "Gender must be Male or Female."));
+        else m.add(err("gender", "Sex at birth must be Male or Female."));
         v.put("gender", gender);
 
         // Course code: blangko = code ng program ng coordinator (tahimik); malalaking titik ang nasa file

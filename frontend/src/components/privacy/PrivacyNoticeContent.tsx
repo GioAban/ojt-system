@@ -37,7 +37,7 @@ export function PrivacyNoticeContent() {
       <Section title="What we collect">
         <p className="font-medium text-foreground">About students</p>
         <ul className="list-disc space-y-1 pl-5">
-          <li>Profile: name, student number, email, contact number, address, birthday, sex, year level, and parent or guardian details</li>
+          <li>Profile: name, student number, email, contact number, address, birthday, sex at birth, year level, and parent or guardian details</li>
           <li>Course, program and the semester you are enrolled in</li>
           <li>Your host training establishment (company) and department</li>
           <li>Daily Time Records (DTR) and rendered hours</li>

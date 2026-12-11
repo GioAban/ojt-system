@@ -32,7 +32,7 @@ const COL: Record<string, ListColumn> = {
   // Batch 26: "PROGRAM" (dati "COURSE"): code ng program ng coordinator; ang COURSE ay ang course ng student
   program: { key: "program", label: "PROGRAM", weight: 12, center: true },
   year: { key: "year", label: "YEAR", weight: 9, center: true },
-  gender: { key: "gender", label: "GENDER", weight: 13, center: true },
+  gender: { key: "gender", label: "SEX AT BIRTH", weight: 13, center: true },
   company: { key: "company", label: "COMPANY", weight: 24 },
   department: { key: "department", label: "DEPARTMENT", weight: 16 },
   supervisor: { key: "supervisor", label: "SUPERVISOR", weight: 18 },

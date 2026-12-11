@@ -45,7 +45,7 @@ const LABELS: Record<string, string> = {
   lastname: "Last name",
   firstname: "First name",
   middleInitial: "Middle initial",
-  gender: "Gender",
+  gender: "Sex at birth",
   year: "Year",
   course: "Course",
   ojtSubjectCode: "Subject code",
@@ -253,8 +253,8 @@ export function StudentDrawer({ studentId, onClose, onRowChange }: Props) {
                 <EditItem label="Middle initial">
                   <EditableCell value={d.student.middleInitial} label="Middle initial" maxLength={3} onSave={(v) => saveField("middleInitial", v)} />
                 </EditItem>
-                <EditItem label="Gender">
-                  <SelectCell value={d.student.gender} label="Gender" options={GENDERS} onSave={(v) => saveField("gender", v)} />
+                <EditItem label="Sex at birth">
+                  <SelectCell value={d.student.gender} label="Sex at birth" options={GENDERS} onSave={(v) => saveField("gender", v)} />
                 </EditItem>
                 <EditItem label="Year">
                   <SelectCell value={d.student.year} label="Year" options={YEARS} onSave={(v) => saveField("year", v)} />

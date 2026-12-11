@@ -185,7 +185,7 @@ export function StudentsSection({ state }: { state: SectionState<Overview> }) {
           )}
         </ChartCard>
         <ChartCard metric="studentsBySex" icon={Users} state={cardState(state, !!o && o.bySex.length === 0)}
-          table={o ? sliceTable(o.bySex, "Sex", "Students") : undefined} summary={o ? sliceSummary(o.bySex) : undefined}>
+          table={o ? sliceTable(o.bySex, "Sex at birth", "Students") : undefined} summary={o ? sliceSummary(o.bySex) : undefined}>
           {o && <BarsH data={asRows(o.bySex)} config={COUNT} labelWidth={90} />}
         </ChartCard>
         <ChartCard metric="studentsByYear" icon={GraduationCap} state={cardState(state, !!o && o.byYear.length === 0)}

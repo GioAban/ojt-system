@@ -62,7 +62,7 @@ describe("Who needs this? is optional and defaults to Everyone", () => {
   it("words the hints and counts", () => {
     expect(audienceHint("FEMALE", 18, 40)).toBe("Only female students will see it and be counted. 18 of 40 students.");
     expect(appliesToText(18, 40)).toBe("Applies to 18 of 40 students");
-    expect(noGenderText(1)).toBe("1 student has no gender set, so it doesn't get this requirement.");
+    expect(noGenderText(1)).toBe("1 student has no sex at birth set, so it doesn't get this requirement.");
   });
 
   it("asks only when students are affected", () => {

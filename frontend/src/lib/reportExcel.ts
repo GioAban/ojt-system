@@ -333,7 +333,7 @@ export function hteExcel(c: HteContent, title: string, context: ReportContext, v
     }
   }
   const LABELS: Record<string, string> = {
-    company: "HOST TRAINING ESTABLISHMENT", name: "NAME OF STUDENT", program: "PROGRAM", gender: "GENDER",
+    company: "HOST TRAINING ESTABLISHMENT", name: "NAME OF STUDENT", program: "PROGRAM", gender: "SEX AT BIRTH",
     period: "PERIOD OF TRAINING", department: "DEPARTMENT",
   };
   return {

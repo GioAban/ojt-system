@@ -231,7 +231,7 @@ export default function StudentImport() {
               <li>Paste your class list, one student per row.</li>
               <li>Save it as .xlsx or .csv and upload it here.</li>
             </ol>
-            <p className="mt-3"><span className="font-medium">Required columns:</span> Student ID, Last name, First name, Gender.</p>
+            <p className="mt-3"><span className="font-medium">Required columns:</span> Student ID, Last name, First name, Sex at birth.</p>
             <p>
               <span className="font-medium">Optional:</span> Middle name, Course (leave it blank to use your program
               code), Subject code (only if a student has a different one), Year, Email, Contact. A contact cell can have
@@ -241,7 +241,7 @@ export default function StudentImport() {
               <p className="mb-2 text-xs font-medium text-muted-foreground">Sample row</p>
               <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-7">
                 {[["Student ID", "2099-00123"], ["Last name", "DELA CRUZ"], ["First name", "JUAN CARLOS"], ["MI", "P."],
-                  ["Gender", "MALE"], ["Course", "BSIT"], ["Year", "4"]].map(([k, v]) => (
+                  ["Sex at birth", "MALE"], ["Course", "BSIT"], ["Year", "4"]].map(([k, v]) => (
                   <div key={k}><dt className="text-muted-foreground">{k}</dt><dd className="font-medium">{v}</dd></div>
                 ))}
               </dl>
@@ -363,7 +363,7 @@ export default function StudentImport() {
                   <TableHead>Row</TableHead>
                   <TableHead>Student ID</TableHead>
                   <TableHead>Name</TableHead>
-                  <TableHead>Gender</TableHead>
+                  <TableHead>Sex at birth</TableHead>
                   <TableHead>Course</TableHead>
                   <TableHead>Subject code</TableHead>
                   <TableHead>Year</TableHead>

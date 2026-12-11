@@ -673,9 +673,9 @@ function profileField(source: ReportSource, studentId: number, field: string): B
       const g = s.gender.trim().toLowerCase();
       const live = g.startsWith("f") ? "Female" : g.startsWith("m") ? "Male" : s.gender;
       return {
-        ...base, key: changeKey("student", s.id, field), label: "Gender", kind: "select", live, expected: s.gender,
+        ...base, key: changeKey("student", s.id, field), label: "Sex at birth", kind: "select", live, expected: s.gender,
         options: [{ value: "Male", label: "Male" }, { value: "Female", label: "Female" }],
-        validate: (v) => (v === "Male" || v === "Female" ? null : "Gender must be Male or Female."),
+        validate: (v) => (v === "Male" || v === "Female" ? null : "Sex at birth must be Male or Female."),
         show: (v) => formatGender(v),
       };
     }

@@ -124,7 +124,7 @@ class AnalyticsExportTest {
                 for (Cell c : s.getRow(0)) {
                     String h = c.getStringCellValue().toLowerCase(Locale.ROOT);
                     assertFalse(h.contains("password") || h.contains("token") || h.contains("otp")
-                            || h.contains("contact") || (h.contains("address") && !s.getSheetName().equals("Companies")) || h.contains("birth")
+                            || h.contains("contact") || (h.contains("address") && !s.getSheetName().equals("Companies")) || (h.contains("birth") && !h.equals("sex at birth"))
                             || h.contains("parent") || h.contains("guardian") || h.contains("path"), "column " + h);
                 }
             }

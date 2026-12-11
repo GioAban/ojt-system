@@ -173,7 +173,7 @@ export function AddStudentPanel({ semesterId, defaultCourse, onClose, onCreated 
         <Field label="Middle initial">
           <Input value={form.middleInitial} maxLength={3} onChange={(e) => set("middleInitial", e.target.value)} />
         </Field>
-        <Field label="Gender" required error={errors.gender}>
+        <Field label="Sex at birth" required error={errors.gender}>
           <NativeSelect value={form.gender} onChange={(e) => set("gender", e.target.value)} aria-invalid={Boolean(errors.gender)}>
             <NativeSelectOption value="">Select</NativeSelectOption>
             {GENDERS.map((g) => <NativeSelectOption key={g} value={g}>{g}</NativeSelectOption>)}

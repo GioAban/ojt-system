@@ -87,7 +87,7 @@ describe("import helpers", () => {
     const [row] = rowsFromRead(read, read.mapping);
     expect(row).toMatchObject({ line: 2, studentNumber: "2099-1", lastname: "CRUZ", gender: "F", subjectCode: "", email: "" });
     // Batch 16: opsyonal ang Course code; walang Block
-    expect(missingRequired({ studentNumber: 0 })).toEqual(["Last name", "First name", "Gender"]);
+    expect(missingRequired({ studentNumber: 0 })).toEqual(["Last name", "First name", "Sex at birth"]);
     expect(row).not.toHaveProperty("block");
   });
 

@@ -16,7 +16,7 @@ const HEAD: CSSProperties = { ...CELL, background: "#e7e6e6", textAlign: "center
 /** Hati sa lapad ng mga column, mula sa template (Annex D) */
 const WEIGHTS: Record<string, number> = { company: 23.6, name: 43.2, program: 8.1, gender: 8.6, period: 16.5, department: 16 };
 const HEADERS: Record<string, string> = {
-  company: "HOST TRAINING ESTABLISHMENT", name: "NAME OF STUDENT", program: "PROGRAM", gender: "GENDER",
+  company: "HOST TRAINING ESTABLISHMENT", name: "NAME OF STUDENT", program: "PROGRAM", gender: "SEX AT BIRTH",
   period: "PERIOD OF TRAINING", department: "DEPARTMENT",
 };
 
@@ -236,7 +236,7 @@ export function HteSheet({ content, context, variant, signatories, mode, edit, m
             case "program":
               return <td key={k} style={{ ...CELL, textAlign: "center" }}>{tx(`s:${s.id}:program`, fmt(s.program), undefined, "Program")}</td>;
             case "gender":
-              return <td key={k} style={{ ...CELL, textAlign: "center" }}>{tx(`s:${s.id}:gender`, fmt(s.gender), undefined, "Gender")}</td>;
+              return <td key={k} style={{ ...CELL, textAlign: "center" }}>{tx(`s:${s.id}:gender`, fmt(s.gender), undefined, "Sex at birth")}</td>;
             case "period":
               return (
                 <td key={k} style={CELL}>

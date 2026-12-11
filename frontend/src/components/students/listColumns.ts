@@ -32,7 +32,7 @@ export const STUDENT_COLUMNS: StudentColumn[] = [
   { key: "lastname", label: "Last name", width: 160, group: "Student", sortable: true, searchable: true, kind: "text" },
   { key: "firstname", label: "First name", width: 160, group: "Student", sortable: true, searchable: true, kind: "text" },
   { key: "middleInitial", label: "M.I.", width: 70, group: "Student", sortable: false, searchable: false, kind: "text" },
-  { key: "gender", label: "Gender", width: 110, group: "Student", sortable: true, searchable: true, kind: "text" },
+  { key: "gender", label: "Sex at birth", width: 110, group: "Student", sortable: true, searchable: true, kind: "text" },
   { key: "course", label: "Course", width: 110, group: "Student", sortable: true, searchable: true, kind: "text" },
   { key: "ojtSubjectCode", label: "Subject code", width: 130, group: "Student", sortable: true, searchable: true, kind: "text" },
   { key: "year", label: "Year", width: 120, group: "Student", sortable: true, searchable: true, kind: "text" },
