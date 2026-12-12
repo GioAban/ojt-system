@@ -20,6 +20,7 @@ import {
   saveBlob,
   type PreviewFile,
 } from "@/lib/filePreview";
+import { shownFileName } from "@/lib/fileNames";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { useFileBlob } from "@/hooks/useFileBlob";
@@ -211,8 +212,31 @@ function PreviewBody({ file, tall = true }: BodyProps) {
   );
 }
 
+/** Pangalang ipinapakita sa tab at sa linya ng pangalan: ang link ay gaya ng dati; ang file ay walang UUID o storage key */
+const nameOf = (f: PreviewFile) => (f.path ? shownFileName(f.name) : f.name);
+
+/**
+ * Pangalan ng file gaya ng pag-upload ng student (sa screen ng coordinator). Buo at bumabalot kapag mahaba
+ * (makikita sa phone), at nasa title rin. "Uploaded file" kapag walang pangalan (lumang upload).
+ */
+export function FileNameLine({ file, className }: { file: PreviewFile; className?: string }) {
+  const name = nameOf(file);
+  return (
+    <p data-file-name className={cn("flex min-w-0 items-start gap-1.5 text-sm text-muted-foreground", className)} title={name}>
+      <span className="mt-0.5 shrink-0">{fileIcon(file, "h-3.5 w-3.5")}</span>
+      <span className="min-w-0 [overflow-wrap:anywhere]">{name}</span>
+    </p>
+  );
+}
+
 /** Mga tab ng file kapag higit sa isa */
-function FileTabs({ files, index, onChange }: { files: PreviewFile[]; index: number; onChange: (i: number) => void }) {
+function FileTabs({ files, index, onChange, named }: {
+  files: PreviewFile[];
+  index: number;
+  onChange: (i: number) => void;
+  /** Screen ng coordinator: malinis na pangalan at buong pangalan sa title */
+  named?: boolean;
+}) {
   if (files.length < 2) return null;
   return (
     <div className="flex gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label="Files">
@@ -227,9 +251,10 @@ function FileTabs({ files, index, onChange }: { files: PreviewFile[]; index: num
             variant={i === index ? "default" : "outline"}
             className="max-w-52 shrink-0"
             onClick={() => onChange(i)}
+            {...(named ? { title: nameOf(f) } : {})}
           >
             {fileIcon(f, "h-3.5 w-3.5")}
-            <span className="truncate">{f.name}</span>
+            <span className="truncate">{named ? nameOf(f) : f.name}</span>
           </Button>
         );
       })}
@@ -243,10 +268,12 @@ interface InlineProps {
   emptyText?: string;
   tall?: boolean;
   className?: string;
+  /** Ipakita ang pangalan ng file sa itaas ng preview (mga screen ng coordinator) */
+  showFileName?: boolean;
 }
 
 /** Preview sa loob ng ibang view (hal. View work sa Tracking, signed copy ng evaluation) */
-export function FilePreviewInline({ files, emptyText = "Nothing has been uploaded yet.", tall, className }: InlineProps) {
+export function FilePreviewInline({ files, emptyText = "Nothing has been uploaded yet.", tall, className, showFileName }: InlineProps) {
   const [index, setIndex] = useState(0);
   const i = Math.min(index, Math.max(0, files.length - 1));
   if (files.length === 0) {
@@ -258,7 +285,8 @@ export function FilePreviewInline({ files, emptyText = "Nothing has been uploade
   }
   return (
     <div className={cn("flex min-w-0 flex-col gap-2", className)}>
-      <FileTabs files={files} index={i} onChange={setIndex} />
+      <FileTabs files={files} index={i} onChange={setIndex} named={showFileName} />
+      {showFileName && <FileNameLine file={files[i]} />}
       <PreviewBody key={`${files[i].path ?? files[i].url}-${i}`} file={files[i]} tall={tall} />
     </div>
   );
@@ -272,10 +300,12 @@ interface DialogProps {
   /** Pamagat sa itaas (default: pangalan ng file) */
   title?: string;
   description?: string;
+  /** Ipakita ang pangalan ng file sa ilalim ng pamagat (mga screen ng coordinator) */
+  showFileName?: boolean;
 }
 
 /** Preview sa modal (buong screen sa phone). ←/→ para lumipat ng file. */
-export function FilePreviewDialog({ files, index, onIndexChange, onClose, title, description }: DialogProps) {
+export function FilePreviewDialog({ files, index, onIndexChange, onClose, title, description, showFileName }: DialogProps) {
   const file = files[index];
   useEffect(() => {
     if (files.length < 2) return;
@@ -298,12 +328,20 @@ export function FilePreviewDialog({ files, index, onIndexChange, onClose, title,
       >
         <DialogHeader>
           <DialogTitle className="truncate">{title ?? file.name}</DialogTitle>
-          <DialogDescription className={description ? undefined : "sr-only"}>
-            {description ?? `Preview of ${file.name}`}
-          </DialogDescription>
+          {showFileName ? (
+            // Ang pangalan ng file sa ilalim ng pamagat (ang pamagat ay pangalan ng student)
+            <DialogDescription render={<div />}>
+              {description && <span className="block">{description}</span>}
+              <FileNameLine file={file} />
+            </DialogDescription>
+          ) : (
+            <DialogDescription className={description ? undefined : "sr-only"}>
+              {description ?? `Preview of ${file.name}`}
+            </DialogDescription>
+          )}
         </DialogHeader>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
-          <FileTabs files={files} index={index} onChange={onIndexChange} />
+          <FileTabs files={files} index={index} onChange={onIndexChange} named={showFileName} />
           <PreviewBody key={`${file.path ?? file.url}-${index}`} file={file} />
         </div>
       </DialogContent>

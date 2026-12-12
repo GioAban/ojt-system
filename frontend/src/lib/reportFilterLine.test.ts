@@ -16,7 +16,8 @@ import type { HteContent, HteStudent, HteVariant, ListContent, ListTemplate } fr
 // Walang canvas sa node: tantiyang lapad ang ginagamit ng listLayout
 (globalThis as unknown as { document: unknown }).document = { createElement: () => ({ getContext: () => null }) };
 
-const src = (p: string) => readFileSync(resolve(__dirname, "..", p), "utf8");
+// CRLF sa checkout sa Windows (core.autocrlf): ang mga pagsusuri ng teksto ay laging may "\n"
+const src = (p: string) => readFileSync(resolve(__dirname, "..", p), "utf8").replace(/\r\n/g, "\n");
 const SOURCE = fixtureSource();
 const LIVE = liveStudents(SOURCE);
 const LISTS: ListTemplate[] = ["list-students", "list-per-hte", "list-deployment", "list-requirements", "list-dtr", "list-evaluation"];

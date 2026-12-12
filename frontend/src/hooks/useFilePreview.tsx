@@ -9,8 +9,11 @@ import { FilePreviewDialog } from "@/components/files/FilePreview";
  * Ang link (http) ay diretsong binubuksan sa bagong tab.
  */
 export function useFilePreview() {
-  const [state, setState] = useState<{ files: PreviewFile[]; index: number; title?: string; description?: string } | null>(null);
-  function show(files: PreviewFile[], index = 0, options?: { title?: string; description?: string }) {
+  const [state, setState] = useState<{
+    files: PreviewFile[]; index: number; title?: string; description?: string; showFileName?: boolean;
+  } | null>(null);
+  /** showFileName: ipakita ang pangalan ng file sa ilalim ng pamagat (mga screen ng coordinator) */
+  function show(files: PreviewFile[], index = 0, options?: { title?: string; description?: string; showFileName?: boolean }) {
     const f = files[index];
     if (!f) return;
     if (f.url && !f.path) {
@@ -27,6 +30,7 @@ export function useFilePreview() {
       index={state.index}
       title={state.title}
       description={state.description}
+      {...(state.showFileName ? { showFileName: true } : {})}
       onIndexChange={(index) => setState((s) => (s ? { ...s, index } : s))}
       onClose={() => setState(null)}
     />

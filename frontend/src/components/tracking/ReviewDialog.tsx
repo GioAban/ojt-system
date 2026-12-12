@@ -199,6 +199,9 @@ export function ReviewDialog({
       <DialogContent
         className={cn(
           "max-h-[92dvh] overflow-y-auto",
+          // Isang column na hindi lumalapad sa nilalaman: ang mga tab ng file (mahahabang pangalan) ay nag-i-scroll
+          // sa sariling hanay, hindi ang buong dialog nang patagilid (sa telepono)
+          "grid-cols-[minmax(0,1fr)]",
           evaluation ? "sm:max-w-6xl" : "sm:max-w-5xl",
           // Phone: buong screen para may lugar ang preview
           "max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-full max-sm:rounded-none",
@@ -274,6 +277,7 @@ export function ReviewDialog({
               <FilePreviewInline
                 key={`${kind}-${itemId}-${studentId}`}
                 tall={false}
+                showFileName
                 emptyText="Nothing has been submitted yet. You can still set the status (for example, for a paper copy)."
                 files={detail.files.map((name, index) => {
                   const link = detail.links?.[index] ?? null;

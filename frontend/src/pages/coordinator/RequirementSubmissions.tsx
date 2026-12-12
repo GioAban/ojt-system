@@ -23,6 +23,7 @@ import { BulkHoursDialog } from "@/components/tracking/BulkHoursDialog";
 import { formatFullDate, formatPeriod } from "@/lib/dates";
 import { getErrorMessage } from "@/lib/errors";
 import { useFilePreview } from "@/hooks/useFilePreview";
+import { shownFileName } from "@/lib/fileNames";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import type { TrackingStatus } from "@/types/tracking";
@@ -257,6 +258,12 @@ function Initials({
   );
 }
 
+/** Pangalan sa card: ang file ay gaya ng pag-upload (walang UUID); ang link ay ang pamagat nito */
+const fileLabel = (f: SubmissionFile) => (f.kind === "LINK" ? f.name : shownFileName(f.name));
+
+/** Hanggang ilang pangalan ang nakalista sa card kapag maraming file */
+const CARD_NAMES = 3;
+
 function FileSummary({ files }: { files: SubmissionFile[] }) {
   if (files.length === 0) {
     return (
@@ -264,10 +271,24 @@ function FileSummary({ files }: { files: SubmissionFile[] }) {
     );
   }
   if (files.length > 1) {
+    // Bawat file ay may sariling pangalan (putol kapag mahaba; buo sa title)
+    const more = files.length - CARD_NAMES;
     return (
-      <span className="inline-flex items-center gap-1.5 text-xs">
-        <Paperclip className="h-3.5 w-3.5" />
-        {files.length} attachments
+      <span className="flex min-w-0 flex-col gap-1 text-xs">
+        <span className="inline-flex items-center gap-1.5">
+          <Paperclip className="h-3.5 w-3.5" />
+          {files.length} attachments
+        </span>
+        {files.slice(0, CARD_NAMES).map((f) => {
+          const Icon = f.kind === "LINK" ? Link2 : FileText;
+          return (
+            <span key={f.id} data-file-name className="inline-flex min-w-0 items-center gap-1.5 text-muted-foreground" title={fileLabel(f)}>
+              <Icon className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{fileLabel(f)}</span>
+            </span>
+          );
+        })}
+        {more > 0 && <span className="text-muted-foreground">+{more} more</span>}
       </span>
     );
   }
@@ -275,9 +296,9 @@ function FileSummary({ files }: { files: SubmissionFile[] }) {
   const file = files[0];
   const FileIcon = file.kind === "LINK" ? Link2 : FileText;
   return (
-    <span className="inline-flex min-w-0 items-center gap-1.5 text-xs">
+    <span className="inline-flex min-w-0 items-center gap-1.5 text-xs" title={fileLabel(file)}>
       <FileIcon className="h-3.5 w-3.5 shrink-0" />
-      <span className="truncate">{file.name}</span>
+      <span data-file-name className="truncate">{fileLabel(file)}</span>
     </span>
   );
 }
@@ -858,7 +879,7 @@ export default function RequirementSubmissions({
       name: f.name,
       path: f.kind === "LINK" ? undefined : `${API_BASE[kind]}/${requirementId}/submissions/${f.id}/file`,
       url: f.kind === "LINK" ? f.url : null,
-    })), files.indexOf(file), { title });
+    })), files.indexOf(file), { title, showFileName: true });
   }
 
   function openMaterial(material: MaterialItem) {
@@ -1232,7 +1253,7 @@ export default function RequirementSubmissions({
                 ) : filtered.length === 0 ? (
                   <NoStudentsMatch onClear={clearFilters} className="py-12" />
                 ) : (
-                  <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                  <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     {filtered.map((s) => {
                       const shown = display(kind, s);
                       return (
@@ -1416,12 +1437,13 @@ export default function RequirementSubmissions({
                       : "This student hasn't submitted anything yet."}
                   </p>
                 ) : (
-                  <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {selected.files.map((f) => (
                       <MaterialChip
                         key={f.id}
                         kind={f.kind}
-                        name={f.name}
+                        name={fileLabel(f)}
+                        fullName={fileLabel(f)}
                         url={f.url}
                         onOpen={() => openFile(f, selected.files, nameOf(selected))}
                       />

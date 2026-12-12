@@ -20,6 +20,8 @@ interface MaterialChipProps {
   kindLabel?: string;
   onOpen?: () => void;
   onRemove?: () => void;
+  /** Buong pangalan sa title (tooltip) ng pangalang naputol; wala = gaya ng dati */
+  fullName?: string;
 }
 
 function pickIcon(
@@ -60,6 +62,7 @@ export function MaterialChip({
   kindLabel,
   onOpen,
   onRemove,
+  fullName,
 }: MaterialChipProps) {
   const Icon = pickIcon(kind, contentType, name);
   const base =
@@ -79,7 +82,7 @@ export function MaterialChip({
         <Icon className="h-4 w-4" />
       </span>
       <span className="min-w-0">
-        <span className="block truncate text-sm font-medium">{heading}</span>
+        <span className="block truncate text-sm font-medium" {...(fullName ? { title: fullName } : {})}>{heading}</span>
         <span className="block truncate text-xs text-muted-foreground">
           {subtitle}
         </span>

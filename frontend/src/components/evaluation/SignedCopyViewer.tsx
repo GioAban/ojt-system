@@ -28,6 +28,7 @@ export function SignedCopyViewer({ requirementId, files }: Props) {
           path: `/coordinator/requirements/${requirementId}/submissions/${f.id}/file`,
         }))}
         emptyText="No signed copy has been uploaded yet."
+        showFileName
       />
       {links.map((l) => (
         <button
