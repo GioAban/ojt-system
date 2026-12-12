@@ -84,7 +84,8 @@ export function PrivateComments({ path, studentName }: PrivateCommentsProps) {
       const res = await api.post<CommentItem>(path, { message });
       setComments((prev) => [...(prev ?? []), res.data]);
       setDraft("");
-      await commentDraft.clear();
+      // Walang laman na ang kahon: hindi ito itinatabi bilang bagong hindi naipadalang comment
+      await commentDraft.clear("");
       notify.success(`Comment sent to ${studentName}.`);
     } catch (err) {
       notify.error(getErrorMessage(err, "Couldn't send the comment."));

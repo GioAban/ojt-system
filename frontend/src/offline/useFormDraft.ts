@@ -64,10 +64,14 @@ export function useFormDraft<T>(store: DraftStore<T>, key: string | null, meta: 
     return () => window.clearTimeout(id);
   }, [store, key, serialized]);
 
-  /** Naipadala na: burahin ang kopya sa device */
-  const clear = useCallback(async () => {
+  /**
+   * Naipadala na: burahin ang kopya sa device.
+   * @param next ang bagong laman ng form pagkatapos maipadala (hal. "" sa comment), para hindi ito itabi
+   *   bilang bagong hindi naipadalang draft. Wala = ang kasalukuyang laman.
+   */
+  const clear = useCallback(async (next?: T) => {
     if (!key) return;
-    baseline.current = latest.current;
+    baseline.current = next === undefined ? latest.current : JSON.stringify(next);
     await store.remove(key);
     setRestored(false);
     void refreshSyncSummary();

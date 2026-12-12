@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { checkNow, useConnection } from "@/offline/connection";
 import { useSyncSummary } from "@/offline/syncSummary";
 import { isSharedDevice } from "@/offline/session";
+import { msUntilNotice, showPendingNotice } from "@/offline/pendingNotice";
 import { startRelogin } from "@/offline/relogin";
 import { SyncCenter } from "@/components/offline/SyncCenter";
 import { Button } from "@/components/ui/button";
@@ -33,18 +34,39 @@ export function ConnectionStatus() {
   const [syncCenter, setSyncCenter] = useState(false);
   const [justSynced, setJustSynced] = useState(false);
   const previous = useRef<number | null>(null);
+  // Naipakita ba ang abiso ng naghihintay (para lang doon ang "All changes synced")
+  const noticeShown = useRef(false);
 
-  // May naghihintay kanina at wala na ngayon habang online: maikling "All changes synced"
+  // Online at naipadala agad: walang abiso. Tinitingnan ulit eksakto sa dulo ng palugit (3 s).
+  const [now, setNow] = useState(() => Date.now());
+  // Kapag lumabas na, nananatili hanggang wala nang naghihintay (walang kislap)
+  const [noticeOn, setNoticeOn] = useState(false);
+  const showNotice = showPendingNotice(online, drafts, now, noticeOn);
+  if (showNotice !== noticeOn) setNoticeOn(showNotice);
+  useEffect(() => {
+    if (!online || showNotice) return;
+    const wait = msUntilNotice(drafts, Date.now());
+    if (wait === null) return;
+    const t = window.setTimeout(() => setNow(Date.now()), wait);
+    return () => window.clearTimeout(t);
+  }, [drafts, online, showNotice, now]);
+
+  // May naghihintay kanina (at naipakita ito) at wala na ngayon habang online: maikling "All changes synced"
   useEffect(() => {
     if (!loaded) return;
     const before = previous.current;
     previous.current = pending;
-    if (before !== null && before > 0 && pending === 0 && online) {
-      setJustSynced(true);
-      const t = window.setTimeout(() => setJustSynced(false), 4000);
-      return () => window.clearTimeout(t);
+    if (pending > 0 && showNotice) noticeShown.current = true;
+    if (before !== null && before > 0 && pending === 0) {
+      const shown = noticeShown.current;
+      noticeShown.current = false;
+      if (shown && online) {
+        setJustSynced(true);
+        const t = window.setTimeout(() => setJustSynced(false), 4000);
+        return () => window.clearTimeout(t);
+      }
     }
-  }, [pending, online, loaded]);
+  }, [pending, online, loaded, showNotice]);
 
   const view: View = authExpired
     ? "auth"
@@ -52,7 +74,7 @@ export function ConnectionStatus() {
       ? "offline"
       : failed > 0
         ? "problem"
-        : pending > 0
+        : pending > 0 && showNotice
           ? "pending"
           : justSynced
             ? "synced"
@@ -107,8 +129,12 @@ export function ConnectionStatus() {
                     : "Changes are saved on this device and sent when you're back online. Weekly reports, DTRs and reports work offline now; other actions will tell you if they need a connection.")}
                 {view === "auth" && "Log in again to keep syncing. Everything saved on this device stays here until it's sent."}
                 {view === "problem" && `${failed} change${failed === 1 ? "" : "s"} need${failed === 1 ? "s" : ""} attention. Open the Sync center to retry or discard.`}
-                {(view === "online" || view === "synced") && "Connected. All changes are synced."}
-                {view === "pending" && `${pending} change${pending === 1 ? " is" : "s are"} saved on this device and waiting to be sent.`}
+                {(view === "online" || view === "synced") && (pending > 0 ? "Connected. Sending your changes." : "Connected. All changes are synced.")}
+                {(view === "pending" || (view === "offline" && !shared && pending > 0)) && (
+                  <span className={cn(view === "offline" && "mt-2 block font-medium text-foreground")}>
+                    {`${pending} change${pending === 1 ? " is" : "s are"} saved on this device and waiting to be sent.`}
+                  </span>
+                )}
               </PopoverDescription>
             </div>
 

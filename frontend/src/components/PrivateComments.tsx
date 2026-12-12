@@ -92,7 +92,8 @@ export function PrivateComments({
       });
       setItems(res.data);
       setText("");
-      await commentDraft.clear();
+      // Walang laman na ang kahon: hindi ito itinatabi bilang bagong hindi naipadalang comment
+      await commentDraft.clear("");
     } catch (err) {
       notify.error(getErrorMessage(err, "Couldn't send your comment."));
     } finally {

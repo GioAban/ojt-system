@@ -17,6 +17,8 @@ export interface PendingDraft {
   updatedAt: number | null;
   /** Saan bubuksan para mag-sync */
   link: string;
+  /** May naitabing dahilan kung bakit hindi naipadala (binabasa lang; hal. upload na tinanggihan) */
+  failed?: boolean;
 }
 
 interface Source {
@@ -73,6 +75,8 @@ interface Raw {
   label?: string;
   detail?: string;
   link?: string;
+  error?: string;
+  data?: unknown;
 }
 
 async function readAll(src: Source): Promise<Raw[]> {
@@ -138,7 +142,10 @@ export async function pendingDrafts(owner: string): Promise<PendingDraft[]> {
   const out: PendingDraft[] = [];
   for (const src of ALL) {
     for (const r of await readAll(src)) {
-      if (r.dirty && mine(src, r, owner)) out.push(describe(src, r));
+      if (!r.dirty || !mine(src, r, owner)) continue;
+      // Walang lamang comment (naiwan ng lumang bersyon pagkatapos maipadala): walang naghihintay
+      if (src.kind === "comment" && typeof r.data === "string" && r.data.trim() === "") continue;
+      out.push(r.error ? { ...describe(src, r), failed: true } : describe(src, r));
     }
   }
   return out.sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));

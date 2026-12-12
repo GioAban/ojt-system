@@ -17,9 +17,14 @@ export const syncSummary = createStore<SyncSummary>({ drafts: [], failed: 0, loa
 export const useSyncSummary = () => useStore(syncSummary);
 
 let running: Promise<void> | null = null;
+/** May humiling habang nagbabasa: basahin ulit pagkatapos (para hindi maiwan ang lumang bilang) */
+let again: Promise<void> | null = null;
 
 export function refreshSyncSummary(): Promise<void> {
-  if (running) return running;
+  if (running) {
+    if (!again) again = running.then(() => { again = null; return refreshSyncSummary(); });
+    return again;
+  }
   const owner = currentOwner();
   if (!owner) {
     syncSummary.set({ drafts: [], failed: 0, loaded: true });
