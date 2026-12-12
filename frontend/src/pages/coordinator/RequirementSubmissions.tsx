@@ -38,7 +38,7 @@ import type {
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { EvaluationReview, type EvaluationReviewHandle } from "@/components/evaluation/EvaluationReview";
 import { MaterialChip } from "@/components/requirements/MaterialChip";
-import { StudentPhotoAvatar } from "@/components/students/StudentPhoto";
+import { StudentListAvatar, StudentPhotoAvatar } from "@/components/students/StudentPhoto";
 import {
   StatusPairDialog,
   type PairValues,
@@ -1055,7 +1055,9 @@ export default function RequirementSubmissions({
                       onClick={() => setSelectedId(s.studentId)}
                       className="flex min-w-0 flex-1 items-center gap-3 py-2.5 pr-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <Initials student={s} />
+                      {/* Photo kapag mayroon (pang-display lang; ang hanay ang may click) */}
+                      <StudentListAvatar studentId={s.studentId} photoVersion={s.photoVersion} className="h-8 w-8"
+                        fallback={<Initials student={s} />} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm">
                           {nameOf(s)}
@@ -1209,10 +1211,9 @@ export default function RequirementSubmissions({
                             className="flex w-full flex-col gap-3 rounded-xl border bg-background p-3 text-left outline-none transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring"
                           >
                             <span className="flex min-w-0 items-center gap-2 pr-6">
-                              <Initials
-                                student={s}
-                                className="h-7 w-7 text-xs"
-                              />
+                              {/* Photo kapag mayroon (pang-display lang; ang card ang may click) */}
+                              <StudentListAvatar studentId={s.studentId} photoVersion={s.photoVersion}
+                                className="h-7 w-7" fallback={<Initials student={s} className="h-7 w-7 text-xs" />} />
                               <span className="truncate text-sm">
                                 {nameOf(s)}
                               </span>

@@ -124,7 +124,7 @@ describe("where the photo shows, and how it is fetched", () => {
     expect(read("components/UserMenu.tsx")).toContain('usePhotoUrl(isStudent ? OWN_PHOTO_PATH : null, photoVersion)');
     expect(read("components/students/StudentDrawer.tsx")).toContain("<StudentPhotoAvatar studentId={d.student.id}");
     const users = files(SRC).filter((f) => !f.endsWith(".test.ts")
-      && /usePhotoUrl\(|<PhotoAvatar|StudentPhotoAvatar|ViewablePhoto|PhotoViewerDialog/.test(readFileSync(f, "utf8")))
+      && /usePhotoUrl\(|useLazyPhotoUrl\(|<PhotoAvatar|StudentPhotoAvatar|StudentListAvatar|ListAvatarView|ViewablePhoto|PhotoViewerDialog/.test(readFileSync(f, "utf8")))
       .map((f) => f.slice(SRC.length).replace(/\\/g, "/")).sort();
     expect(users).toEqual([
       "components/UserMenu.tsx",
@@ -135,7 +135,7 @@ describe("where the photo shows, and how it is fetched", () => {
       // "View work" ng isang student (binubuksan mula sa Tracking); ang grid ng Tracking ay walang photo
       "components/tracking/ReviewDialog.tsx",
       "hooks/usePhotoUrl.ts",
-      // Ang screen ng isang student sa Submissions (hindi ang mga hanay ng listahan)
+      // Submissions: ang header ng napiling student (may modal) at ang mga hanay at card ng listahan (display lang)
       "pages/coordinator/RequirementSubmissions.tsx",
     ]);
     // Hindi sa reports, exports, PDF, Tracking o sa listahan ng Students

@@ -4,7 +4,8 @@ import { getErrorMessage } from "@/lib/errors";
 import { notify } from "@/lib/notify";
 import { coordinatorPhotoPath, initialsOf } from "@/lib/studentPhoto";
 import { ARCHIVED_TOOLTIP } from "@/lib/archivedSemester";
-import { usePhotoUrl } from "@/hooks/usePhotoUrl";
+import { cn } from "@/lib/utils";
+import { useLazyPhotoUrl, usePhotoUrl } from "@/hooks/usePhotoUrl";
 import { useSemesterReadOnly } from "@/hooks/useSemesterReadOnly";
 import { useConnection } from "@/offline/connection";
 import { PhotoAvatar } from "@/components/profile/PhotoAvatar";
@@ -30,6 +31,40 @@ export function StudentPhotoAvatar({ studentId, firstname, lastname, name, photo
   const url = usePhotoUrl(photoVersion ? coordinatorPhotoPath(studentId) : null, photoVersion ?? null);
   if (url) return <ViewablePhoto url={url} name={name} className={className} />;
   return fallback ?? <PhotoAvatar url={null} initials={initialsOf(firstname, lastname)} className={className} />;
+}
+
+/**
+ * Ang avatar sa isang hanay o card ng listahan (coordinator): pang-display lang (hindi button; ang hanay o card ang
+ * may click). Ang initials muna (`fallback`); ang photo ay kinukuha lang kapag nasa screen na, sa pila, at walang
+ * request kapag walang photo. Walang modal dito: nasa drawer at sa header ng napiling student iyon.
+ */
+export function StudentListAvatar({ studentId, photoVersion, className, fallback }: {
+  studentId: number;
+  photoVersion: string | null | undefined;
+  /** Laki ng bilog, kapareho ng initials (hal. "h-8 w-8") */
+  className: string;
+  fallback: ReactNode;
+}) {
+  const [ref, url] = useLazyPhotoUrl(photoVersion ? coordinatorPhotoPath(studentId) : null, photoVersion ?? null);
+  return <ListAvatarView avatarRef={ref} url={url} className={className} fallback={fallback} />;
+}
+
+/** Ang itsura lang (para sa test): ang photo kapag mayroon, kung hindi ang initials. Walang button, role o tabindex. */
+export function ListAvatarView({ avatarRef, url, className, fallback }: {
+  avatarRef?: (node: Element | null) => void;
+  url: string | null;
+  className: string;
+  fallback: ReactNode;
+}) {
+  return (
+    <span ref={avatarRef} className="inline-flex shrink-0" aria-hidden="true">
+      {url ? (
+        <img src={url} alt="" draggable={false} className={cn("shrink-0 rounded-full bg-muted object-cover", className)} />
+      ) : (
+        fallback
+      )}
+    </span>
+  );
 }
 
 export function RemoveStudentPhoto({ studentId, onRemoved }: { studentId: number; onRemoved: () => void }) {

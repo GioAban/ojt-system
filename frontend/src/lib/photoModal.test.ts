@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const get = vi.fn();
 vi.mock("@/lib/api", () => ({ default: { get: (...args: unknown[]) => get(...args) } }));
 
-import { loadPhotoUrl } from "@/hooks/usePhotoUrl";
+import { RETRY_AFTER_MS, loadPhotoUrl } from "@/hooks/usePhotoUrl";
 import { StudentPhotoAvatar } from "@/components/students/StudentPhoto";
 import { ViewablePhoto } from "@/components/students/StudentPhotoViewer";
 import { photoOfLabel, viewPhotoLabel } from "@/lib/studentPhoto";
@@ -106,7 +106,8 @@ describe("the review screens show the avatar in their header", () => {
     expect(subs).toContain('fallback={<Initials student={selected} className="h-10 w-10 text-sm" />}');
     // Ang mga hanay sa listahan ay initials pa rin (walang photo, walang request)
     expect(subs.match(/<StudentPhotoAvatar/g)).toHaveLength(1);
-    expect(subs).toContain("<Initials student={s} />");
+    // Ang mga hanay ng listahan: display-only na avatar (photoLists.test.ts), initials muna
+    expect(subs).toContain("fallback={<Initials student={s} />}");
     const review = read("components/tracking/ReviewDialog.tsx");
     expect(review).toContain("name={studentName} photoVersion={detail?.photoVersion}");
     expect(review.match(/<StudentPhotoAvatar/g)).toHaveLength(1);
@@ -159,10 +160,15 @@ describe("one request per user, student and version", () => {
     expect(get).toHaveBeenCalledTimes(4);
   });
 
-  it("a failed fetch (offline or 404) gives the initials and is tried again next time", async () => {
+  it("a failed fetch (offline or 404) gives the initials and is tried again later, not at once", async () => {
     const path = "/coordinator/student-management/9/photo";
+    let now = 5_000_000;
+    vi.spyOn(Date, "now").mockImplementation(() => now);
     get.mockRejectedValueOnce(new Error("offline"));
     expect(await loadPhotoUrl(path, "v1")).toBeNull();
+    expect(await loadPhotoUrl(path, "v1")).toBeNull(); // agad ulit: walang request
+    expect(get).toHaveBeenCalledTimes(1);
+    now += RETRY_AFTER_MS + 1;
     expect(await loadPhotoUrl(path, "v1")).toMatch(/^blob:/);
     expect(get).toHaveBeenCalledTimes(2);
   });
