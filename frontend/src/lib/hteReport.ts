@@ -1,6 +1,8 @@
 // Pagbuo ng laman ng "Report on the List of HTEs and Student Interns" at "List of HTEs" mula sa datos ng system.
 
 import { displayOf } from "@/lib/reportDisplay";
+import { liveStudents, parseStudentFilters, studentFilterActive, studentFiltersOf } from "@/lib/reportStudentFilters";
+import { matchesStudentFilters } from "@/lib/studentFilters";
 import {
   DEFAULT_DISPLAY, DEFAULT_PAGE_SETTINGS, type HteStudentSort,
   type HteContent, type HteGroup, type HteStudent, type PageSettings, type PendingChange, type ReportSource, type ReportStudent,
@@ -138,6 +140,7 @@ export function parseHteContent(raw: unknown): HteContent | null {
   if (!Array.isArray(c.groups)) return null;
   // Dati ay laging landscape; ngayon ay pwedeng palitan (landscape pa rin ang default ng mga luma)
   const settings: PageSettings = { ...HTE_PAGE_DEFAULTS, ...(c.settings ?? {}) };
+  const studentFilters = parseStudentFilters(c.studentFilters);
   return {
     hei: c.hei ?? "",
     address: c.address ?? "",
@@ -155,6 +158,8 @@ export function parseHteContent(raw: unknown): HteContent | null {
     studentSort: SORTS.includes(c.studentSort as HteStudentSort) ? (c.studentSort as HteStudentSort) : "manual",
     display: displayOf(c.display),
     ...(Array.isArray(c.leftOut) ? { leftOut: c.leftOut.filter((x): x is number => typeof x === "number") } : {}),
+    // Subject code at Sex at birth: wala sa lumang kopya (= lahat); ang sira ay inaalis
+    ...(studentFilters ? { studentFilters } : {}),
     groups: c.groups.map((g) => ({
       id: g.id || newId(),
       companyId: g.companyId ?? null,
@@ -174,6 +179,13 @@ export function parseHteContent(raw: unknown): HteContent | null {
         : [],
     })),
   };
+}
+
+/** Ilang row ang tina-type sa report (walang studentId): hindi sakop ng filter ng student, laging ipinapakita */
+export function typedRowCount(content: HteContent): number {
+  let n = 0;
+  for (const g of content.groups) for (const s of g.students) if (s.studentId === null) n++;
+  return n;
 }
 
 /** Mga id ng student sa system na nasa report */
@@ -352,22 +364,27 @@ export function hteFilterOptions(source: ReportSource): Record<string, { value: 
  */
 export function visibleHte(content: HteContent, source: ReportSource): HteContent {
   const filters = Object.entries(content.filters ?? {}).filter(([, v]) => v);
+  // Subject code at Sex at birth (kasalukuyang record ng student); null = walang filter ng student
+  const byStudent = studentFilterActive(content) ? studentFiltersOf(content) : null;
   const sort = content.studentSort ?? "manual";
-  if (filters.length === 0 && sort === "manual") return content;
+  if (filters.length === 0 && byStudent === null && sort === "manual") return content;
 
   const live = new Map(source.data.students.map((s) => [s.id, s]));
   const extra = new Map(source.lists.students.map((s) => [s.id, s]));
+  const people = byStudent === null ? null : liveStudents(source);
   const keep = (studentId: number | null) => {
+    // Row na tina-type sa report: laging ipinapakita (kasama sa bilang; may paalala sa screen kapag may filter ng student)
     if (studentId === null) return true;
     const s = live.get(studentId);
-    if (!s) return filters.length === 0;
+    // Wala na sa system: nakatago habang may kahit anong filter
+    if (!s) return filters.length === 0 && byStudent === null;
     return filters.every(([k, v]) => {
       if (k === "section") return (extra.get(s.id)?.subjectCode ?? "") === v;
       if (k === "company") return String(s.companyId ?? "") === v;
       if (k === "department") return String(s.departmentId ?? "") === v;
       if (k === "status") return (s.status || "For Approval") === v;
       return true;
-    });
+    }) && (byStudent === null || matchesStudentFilters(people?.get(s.id) ?? {}, byStudent));
   };
   const dir = sort === "desc" ? -1 : 1;
   const groups: HteGroup[] = [];

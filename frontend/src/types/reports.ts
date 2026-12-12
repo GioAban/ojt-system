@@ -289,6 +289,12 @@ export interface HteContent {
   footerText?: string;
   /** section, company (id), department (id), status; para sa mga student mula sa system lang */
   filters?: Record<string, string>;
+  /**
+   * Subject code at Sex at birth ayon sa kasalukuyang record ng student (gaya ng mga listahan).
+   * Wala = lahat (lahat ng lumang report). "" = lahat; "__none__" = walang laman; iba = ang halaga.
+   * Ang mga row na tina-type sa report (walang studentId) ay laging ipinapakita.
+   */
+  studentFilters?: { subject: string; sex: string };
   studentSort?: HteStudentSort;
   display?: DisplaySettings;
   /**

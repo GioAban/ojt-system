@@ -16,6 +16,8 @@ import {
 import { hteCoverage } from "@/lib/reportCoverage";
 import { useConnection } from "@/offline/connection";
 import { ReportCoverage } from "@/components/reports/ReportCoverage";
+import { ReportFilterChip, ReportStudentFilters, TypedRowsNotice } from "@/components/reports/ReportStudentFilters";
+import { studentFiltersOf, withStudentFilters } from "@/lib/reportStudentFilters";
 import { HTE_COLUMNS, applyCell, hteCells, hteColumnsOf, hteLiveIndex, signatoryOf } from "@/lib/hteCells";
 import { builtInAsSignatories } from "@/lib/manualSignatories";
 import { paperSize } from "@/lib/paperExport";
@@ -37,7 +39,7 @@ import {
   SignatoriesControl, TextAreaField, TextField,
 } from "@/components/reports/settings/ReportSettingsSidebar";
 import { DEFAULT_HTE_COLUMNS } from "@/lib/hteCells";
-import { HTE_FILTERS, HTE_PAGE_DEFAULTS, hteFilterOptions, visibleHte } from "@/lib/hteReport";
+import { HTE_FILTERS, HTE_PAGE_DEFAULTS, hteFilterOptions, typedRowCount, visibleHte } from "@/lib/hteReport";
 import { DEFAULT_DISPLAY, type HteStudentSort } from "@/types/reports";
 import { displayOf } from "@/lib/reportDisplay";
 import { EDIT_CSS } from "@/components/reports/editor/editCss";
@@ -475,6 +477,11 @@ export function HteEditor({ variant, reportId }: { variant: HteVariant; reportId
   const labels = new Map(cells.map((x) => [x.id, x.label]));
   // Batch 15: laging kinukuwenta (hindi lang sa Edit mode), para hindi tahimik na nawawala ang bagong student
   const coverage = hteCoverage(c, source);
+  const studentFilters = studentFiltersOf(c);
+  // Mga row na tina-type sa report: hindi sakop ng filter ng student (laging ipinapakita)
+  const typedRows = typedRowCount(c);
+  /** Inaalis ang lahat ng filter, pati Subject code at Sex at birth */
+  const clearFilters = (cur: HteContent) => withStudentFilters({ ...cur, filters: {} }, { subject: "", sex: "" });
   const addNew = () => {
     const n = coverage.added.length;
     mutate((cur) => addMissingStudents(cur, source));
@@ -489,7 +496,7 @@ export function HteEditor({ variant, reportId }: { variant: HteVariant; reportId
       notify.success("Left out of this report. You can add them back from the line above the report.");
     },
     onAddBack: () => mutate((cur) => addBackLeftOut(cur, source)),
-    onClearFilters: () => mutate((cur) => ({ ...cur, filters: {} }), "filters"),
+    onClearFilters: () => mutate(clearFilters, "filters"),
   };
   const live = hteLiveIndex(c, source, variant);
   const cols = hteColumnsOf(c);
@@ -623,6 +630,7 @@ export function HteEditor({ variant, reportId }: { variant: HteVariant; reportId
         onReload={() => setConfirm({ kind: "reload" })}
         onClear={() => setConfirm({ kind: "clear" })}
         onPreview={() => { flushTyping(); setShowPreview(true); }}
+        filterNote={<ReportFilterChip value={studentFilters} className="order-last basis-full sm:order-none sm:ml-auto sm:basis-auto sm:max-w-96" />}
       />
 
       <ReportCoverage {...coverageProps} />
@@ -663,7 +671,7 @@ export function HteEditor({ variant, reportId }: { variant: HteVariant; reportId
               <p className="text-xs text-muted-foreground">The title lines, HEI, address and degree program are edited on the paper.</p>
             </SettingsSection>
 
-            <SettingsSection title="Data and filters" onReset={() => mutate((cur) => ({ ...cur, filters: {} }))}>
+            <SettingsSection title="Data and filters" onReset={() => mutate(clearFilters)}>
               <FixedInfo items={[
                 { label: "Semester", value: ctx.semesterName },
                 { label: "Course", value: ctx.programAbbreviation || ctx.programName },
@@ -682,6 +690,13 @@ export function HteEditor({ variant, reportId }: { variant: HteVariant; reportId
                   })}
                 />
               ))}
+              <ReportStudentFilters
+                source={source}
+                value={studentFilters}
+                onChange={(next) => mutate((cur) => withStudentFilters(cur, next), "studentFilters")}
+                hint="These two use each student's current record in the system. Text typed into this report, and changes not yet saved to the database, don't change who is shown."
+              />
+              <TypedRowsNotice value={studentFilters} count={typedRows} />
               <p className="text-xs text-muted-foreground">Filters apply to students from the system. Rows you added always show.</p>
             </SettingsSection>
 
@@ -810,7 +825,17 @@ export function HteEditor({ variant, reportId }: { variant: HteVariant; reportId
         settings={c.settings}
         onSettings={(settings) => mutate((cur) => ({ ...cur, settings }), "settings")}
         onExcel={() => downloadExcel({ ...hteExcel(shownContent, title || meta.title, ctx, variant), signatories: manual.items.length === 0 ? [] : manual.showBuiltIn ? [...builtInAsSignatories(people), ...manual.items] : manual.items })}
-        notice={<ReportCoverage {...coverageProps} variant="preview" />}
+        notice={(
+          <>
+            {(studentFilters.subject || studentFilters.sex) && (
+              <div className="flex flex-wrap items-start gap-2">
+                <ReportFilterChip value={studentFilters} />
+                <TypedRowsNotice value={studentFilters} count={typedRows} />
+              </div>
+            )}
+            <ReportCoverage {...coverageProps} variant="preview" />
+          </>
+        )}
         renderSheet={(mode) => (
           <HteSheet content={shownContent} context={ctx} variant={variant} signatories={people} mode={mode} manual={manual} />
         )}

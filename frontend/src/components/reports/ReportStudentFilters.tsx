@@ -1,16 +1,21 @@
 import { useMemo } from "react";
-import { Filter } from "lucide-react";
+import { Filter, PenLine } from "lucide-react";
 import { SelectField } from "@/components/reports/settings/ReportSettingsSidebar";
 import { describeReportStudentFilters, reportStudentFilterOptions } from "@/lib/reportStudentFilters";
 import { filtersActive, type StudentFilterValue } from "@/lib/studentFilters";
 import { cn } from "@/lib/utils";
 import type { ReportSource } from "@/types/reports";
 
-/** Subject code at Sex at birth sa "Data and filters" ng isang printable list (naka-save sa report) */
-export function ReportStudentFilters({ source, value, onChange }: {
+/** Paliwanag sa ilalim ng mga filter ng printable list */
+const LIST_HINT = "These two use each student's current record. Editing a Subject code or Sex at birth cell in this report doesn't change who is shown.";
+
+/** Subject code at Sex at birth sa "Data and filters" ng isang report (naka-save sa report) */
+export function ReportStudentFilters({ source, value, onChange, hint = LIST_HINT }: {
   source: ReportSource;
   value: StudentFilterValue;
   onChange: (next: StudentFilterValue) => void;
+  /** Ibang paliwanag (hal. Annex D, na walang column ng Subject code) */
+  hint?: string;
 }) {
   const options = useMemo(() => reportStudentFilterOptions(source, value), [source, value]);
   return (
@@ -26,7 +31,7 @@ export function ReportStudentFilters({ source, value, onChange }: {
         value={value.sex}
         options={options.sex}
         onChange={(sex) => onChange({ ...value, sex })}
-        hint="These two use each student's current record. Editing a Subject code or Sex at birth cell in this report doesn't change who is shown."
+        hint={hint}
       />
     </>
   );
@@ -49,5 +54,28 @@ export function ReportFilterChip({ value, className }: { value: StudentFilterVal
       {/* Sa telepono ay bumababa sa susunod na linya; sa mas malapad ay pinuputol (buo sa title) */}
       <span className="min-w-0 sm:truncate">Filtered: {text}</span>
     </span>
+  );
+}
+
+/**
+ * Annex D: may filter ng Subject code o Sex at birth at may mga row na tina-type sa report (walang student sa
+ * system). Hindi sila sakop ng filter at ipinapakita pa rin; sinasabi ito sa screen (hindi napi-print).
+ */
+export function TypedRowsNotice({ value, count, className }: { value: StudentFilterValue; count: number; className?: string }) {
+  if (!filtersActive(value) || count <= 0) return null;
+  const text = count === 1
+    ? "1 typed row is not covered by the filter and is still shown."
+    : `${count} typed rows are not covered by the filter and are still shown.`;
+  return (
+    <p
+      role="note"
+      className={cn(
+        "flex w-fit max-w-full items-start gap-1.5 rounded-xl border border-[var(--chart-3)]/40 bg-[var(--chart-3)]/10 px-2.5 py-1.5 text-xs text-foreground print:hidden",
+        className,
+      )}
+    >
+      <PenLine className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
+      <span>{text}</span>
+    </p>
   );
 }

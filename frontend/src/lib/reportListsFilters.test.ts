@@ -277,8 +277,10 @@ describe("wiring", () => {
     expect(src("components/reports/ReportStudentFilters.tsx")).toContain("print:hidden");
   });
 
-  it("Annex C and Annex D are not touched", () => {
-    for (const f of ["components/reports/HteEditor.tsx", "components/reports/HteSheet.tsx", "lib/hteReport.ts",
+  // Ang Annex D (HteEditor, hteReport.ts) ay may sariling filter mula sa commit 2 (reportHteFilters.test.ts);
+  // ang papel nito (HteSheet) at ang Annex C ay hindi pa rin nagagalaw
+  it("Annex C and the Annex D sheet are not touched", () => {
+    for (const f of ["components/reports/HteSheet.tsx",
       "components/reports/AnnualEditor.tsx", "components/reports/AnnualSheet.tsx", "lib/annualReport.ts"]) {
       expect(src(f), f).not.toMatch(/studentFilters|ReportStudentFilters|reportStudentFilters/);
     }
