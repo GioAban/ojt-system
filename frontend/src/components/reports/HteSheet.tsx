@@ -9,6 +9,7 @@ import { TypedCell } from "@/components/reports/editor/TypedCell";
 import { hteColumnsOf, resolveTitle } from "@/lib/hteCells";
 import { STRIPE, displayOf, shownCell } from "@/lib/reportDisplay";
 import type { CellSpec } from "@/lib/reportFields";
+import { FILTER_LINE_LABEL } from "@/lib/reportFilterLine";
 import type { HteContent, HteVariant, PendingMap, ReportContext, SignatorySet } from "@/types/reports";
 
 const CELL: CSSProperties = { border: "1px solid #000", padding: "4px 6px", verticalAlign: "top", overflowWrap: "anywhere" };
@@ -70,6 +71,8 @@ interface HteSheetProps {
   edit?: HteEditBindings;
   /** Mga pirmahang tina-type ng coordinator (sa device lang); pumapalit sa built-in kapag mayroon */
   manual?: ManualSignatoriesProps;
+  /** Mga filter na naka-on (hteFilterLine); wala o "" = walang filter, walang dagdag sa papel */
+  filterLine?: string;
 }
 
 const plainText: TextRenderer = (_id, value, style) => (
@@ -80,7 +83,7 @@ const plainText: TextRenderer = (_id, value, style) => (
  * Ang mismong papel ng Report on the List of HTEs (Annex D) at ng List of HTEs.
  * Iisang component para sa editor, preview, print at PDF. Sa "list" ay walang laman ang Period of Training.
  */
-export function HteSheet({ content, context, variant, signatories, mode, edit, manual }: HteSheetProps) {
+export function HteSheet({ content, context, variant, signatories, mode, edit, manual, filterLine = "" }: HteSheetProps) {
   const editing = mode === "edit" && edit !== undefined;
   const cols = hteColumnsOf(content);
   const showCompany = cols.includes("company");
@@ -88,6 +91,8 @@ export function HteSheet({ content, context, variant, signatories, mode, edit, m
   const studentCols = cols.filter((k) => k !== "company");
   const totalWeight = cols.reduce((sum, k) => sum + (WEIGHTS[k] ?? 10), 0);
   const units = unitsOf(content, showCompany);
+  // May filter pero walang natirang student: sinasabi sa papel (gaya ng mga listahan)
+  const noMatch = filterLine !== "" && !units.some((u) => u.student >= 0);
   const firstUnit = new Map<number, number>();
   units.forEach((u, i) => { if (!firstUnit.has(u.group)) firstUnit.set(u.group, i); });
   const t = resolveTitle(content, variant, context);
@@ -138,6 +143,7 @@ export function HteSheet({ content, context, variant, signatories, mode, edit, m
         ))}
         {tx("h:sem", t.semester, variant === "report" ? { fontWeight: 700 } : undefined, "School year")}
         {content.subtitle?.trim() && <div style={NOTE}>{content.subtitle}</div>}
+        {filterLine && <div data-filter-line style={{ fontWeight: 400, fontStyle: "italic", marginTop: 4, ...NOTE }}>{FILTER_LINE_LABEL}: {filterLine}</div>}
       </div>
       <div style={{ fontWeight: 700, marginTop: 12 }}>
         {([["HEI", "h:hei", content.hei], ["ADDRESS", "h:address", content.address], ["DEGREE PROGRAM", "h:degree", content.degreeProgram]] as const).map(
@@ -150,6 +156,7 @@ export function HteSheet({ content, context, variant, signatories, mode, edit, m
         )}
       </div>
       {content.headerText?.trim() && <div style={{ marginTop: 10, ...NOTE }}>{content.headerText}</div>}
+      {noMatch && <div style={{ marginTop: 16, textAlign: "center", fontStyle: "italic" }}>No records match these filters.</div>}
     </div>
   );
 
@@ -255,7 +262,7 @@ export function HteSheet({ content, context, variant, signatories, mode, edit, m
     ? <div style={{ paddingTop: 16, breakInside: "avoid", ...NOTE }}>{content.footerText}</div>
     : null;
 
-  const measureKey = JSON.stringify([content, variant, signatories, context.semesterId, t, manual ? [manual.items, manual.showBuiltIn, Boolean(manual.onAdd)] : null]);
+  const measureKey = JSON.stringify([content, variant, signatories, context.semesterId, t, manual ? [manual.items, manual.showBuiltIn, Boolean(manual.onAdd)] : null, ...(filterLine ? [filterLine] : [])]);
 
   return (
     <ReportPages

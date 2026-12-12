@@ -245,7 +245,8 @@ describe("wiring", () => {
     expect(src("components/reports/ListBuilder.tsx")).not.toMatch(/<ReportStudentFilters[^>]*hint=/s);
   });
 
-  it("nothing new is printed: the sheet, Excel, headers and signatories are untouched", () => {
+  // Ang linya ng filter sa papel at Excel ay mula sa commit 3 (reportFilterLine.test.ts)
+  it("the on-screen chip and notice are not on the paper or in Excel, and Annex C is untouched", () => {
     expect(src("components/reports/HteSheet.tsx")).not.toMatch(/studentFilters|ReportFilterChip|TypedRowsNotice|typedRow/);
     expect(src("lib/reportExcel.ts")).not.toMatch(/studentFilters|typedRow|Filtered/);
     for (const f of ["components/reports/AnnualEditor.tsx", "components/reports/AnnualSheet.tsx", "lib/annualReport.ts"]) {

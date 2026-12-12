@@ -271,15 +271,16 @@ describe("wiring", () => {
     expect(src("lib/reportCoverage.ts")).toContain("visibleUnits(content, liveStudents(source))");
   });
 
-  it("the filter line is not printed and Excel gets no new header line in this commit", () => {
+  // Ang linya ng filter sa papel at Excel ay mula sa commit 3 (reportFilterLine.test.ts); ang chip ay sa screen lang
+  it("the on-screen chip is not on the paper or in Excel", () => {
     expect(src("components/reports/ListSheet.tsx")).not.toMatch(/ReportFilterChip|describeReportStudentFilters|studentFilters/);
     expect(src("lib/reportExcel.ts")).not.toMatch(/describeReportStudentFilters|studentFilters|Filtered/);
     expect(src("components/reports/ReportStudentFilters.tsx")).toContain("print:hidden");
   });
 
-  // Ang Annex D (HteEditor, hteReport.ts) ay may sariling filter mula sa commit 2 (reportHteFilters.test.ts);
-  // ang papel nito (HteSheet) at ang Annex C ay hindi pa rin nagagalaw
-  it("Annex C and the Annex D sheet are not touched", () => {
+  // Ang Annex D ay may sariling filter mula sa commit 2 (reportHteFilters.test.ts) at linya sa papel mula sa commit 3;
+  // ang Annex C ay hindi pa rin nagagalaw, at walang chip o filter ng listahan sa papel ng Annex D
+  it("Annex C is not touched, and the list filters are not on the Annex D sheet", () => {
     for (const f of ["components/reports/HteSheet.tsx",
       "components/reports/AnnualEditor.tsx", "components/reports/AnnualSheet.tsx", "lib/annualReport.ts"]) {
       expect(src(f), f).not.toMatch(/studentFilters|ReportStudentFilters|reportStudentFilters/);

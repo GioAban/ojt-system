@@ -14,6 +14,7 @@ import {
   parseHteContent,
 } from "@/lib/hteReport";
 import { hteCoverage } from "@/lib/reportCoverage";
+import { hteFilterLine } from "@/lib/reportFilterLine";
 import { useConnection } from "@/offline/connection";
 import { ReportCoverage } from "@/components/reports/ReportCoverage";
 import { ReportFilterChip, ReportStudentFilters, TypedRowsNotice } from "@/components/reports/ReportStudentFilters";
@@ -480,6 +481,8 @@ export function HteEditor({ variant, reportId }: { variant: HteVariant; reportId
   const studentFilters = studentFiltersOf(c);
   // Mga row na tina-type sa report: hindi sakop ng filter ng student (laging ipinapakita)
   const typedRows = typedRowCount(c);
+  // Mga filter na naka-on, nakapi-print sa papel, PDF at Excel ("" = walang filter)
+  const filterLine = hteFilterLine(c, source);
   /** Inaalis ang lahat ng filter, pati Subject code at Sex at birth */
   const clearFilters = (cur: HteContent) => withStudentFilters({ ...cur, filters: {} }, { subject: "", sex: "" });
   const addNew = () => {
@@ -774,6 +777,7 @@ export function HteEditor({ variant, reportId }: { variant: HteVariant; reportId
               context={ctx}
               variant={variant}
               signatories={people}
+              filterLine={filterLine}
               mode={editMode ? "edit" : "preview"}
               edit={editMode ? bindings : undefined}
               manual={{
@@ -824,7 +828,7 @@ export function HteEditor({ variant, reportId }: { variant: HteVariant; reportId
         fileName={`${meta.file}-${(ctx.semesterName || "semester").replace(/[^\w-]+/g, "-")}.pdf`}
         settings={c.settings}
         onSettings={(settings) => mutate((cur) => ({ ...cur, settings }), "settings")}
-        onExcel={() => downloadExcel({ ...hteExcel(shownContent, title || meta.title, ctx, variant), signatories: manual.items.length === 0 ? [] : manual.showBuiltIn ? [...builtInAsSignatories(people), ...manual.items] : manual.items })}
+        onExcel={() => downloadExcel({ ...hteExcel(shownContent, title || meta.title, ctx, variant, filterLine), signatories: manual.items.length === 0 ? [] : manual.showBuiltIn ? [...builtInAsSignatories(people), ...manual.items] : manual.items })}
         notice={(
           <>
             {(studentFilters.subject || studentFilters.sex) && (
@@ -837,7 +841,7 @@ export function HteEditor({ variant, reportId }: { variant: HteVariant; reportId
           </>
         )}
         renderSheet={(mode) => (
-          <HteSheet content={shownContent} context={ctx} variant={variant} signatories={people} mode={mode} manual={manual} />
+          <HteSheet content={shownContent} context={ctx} variant={variant} signatories={people} mode={mode} manual={manual} filterLine={filterLine} />
         )}
       />
 

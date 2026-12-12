@@ -8,6 +8,7 @@ import { listLayout } from "@/lib/listLayout";
 import type { CellSpec } from "@/lib/reportFields";
 import { cellOf, orderedColumns, visibleUnits, type ListUnit } from "@/lib/listTemplates";
 import { STRIPE, shownCell } from "@/lib/reportDisplay";
+import { FILTER_LINE_LABEL, listFilterLine } from "@/lib/reportFilterLine";
 import type { LiveStudents } from "@/lib/reportStudentFilters";
 import type { ListContent, ListRow, PendingMap, ReportContext } from "@/types/reports";
 
@@ -51,6 +52,8 @@ export function ListSheet({ content: c, title, context, mode, edit, manual, stud
   units.forEach((u) => { if (u.kind === "row") stripeOf.set(u.key, display.striped && u.number % 2 === 0); });
   const layout = listLayout(c, students);
   const semesterLine = [context.term, context.schoolYear].filter(Boolean).join(" ") || context.semesterName;
+  // Mga filter na naka-on (sa unang pahina lang, sa title block); "" = walang filter, walang dagdag sa papel
+  const filterLine = listFilterLine(c);
 
   const titleBlock = (
     <div style={{ marginBottom: 10 }}>
@@ -58,6 +61,7 @@ export function ListSheet({ content: c, title, context, mode, edit, manual, stud
       {c.subtitle.trim() && <div style={{ textAlign: "center", ...NOTE }}>{c.subtitle}</div>}
       <div style={{ textAlign: "center" }}>{semesterLine}</div>
       {context.programName && <div style={{ textAlign: "center" }}>{context.programName}</div>}
+      {filterLine && <div data-filter-line style={{ textAlign: "center", fontStyle: "italic", marginTop: 4, ...NOTE }}>{FILTER_LINE_LABEL}: {filterLine}</div>}
       {c.headerText.trim() && <div style={{ marginTop: 8, ...NOTE }}>{c.headerText}</div>}
       {units.length === 0 && <div style={{ marginTop: 16, textAlign: "center", fontStyle: "italic" }}>No records match these filters.</div>}
     </div>
@@ -119,7 +123,7 @@ export function ListSheet({ content: c, title, context, mode, edit, manual, stud
     <ReportPages
       settings={c.settings}
       mode={mode}
-      measureKey={JSON.stringify([title, semesterLine, c.headerText, c.footerText, c.columns, c.settings, c.overrides, editing ? c.pending : null, units.map((u) => u.key), c.subtitle, display, manual ? [manual.items, manual.showBuiltIn, Boolean(manual.onAdd)] : null])}
+      measureKey={JSON.stringify([title, semesterLine, c.headerText, c.footerText, c.columns, c.settings, c.overrides, editing ? c.pending : null, units.map((u) => u.key), c.subtitle, display, manual ? [manual.items, manual.showBuiltIn, Boolean(manual.onAdd)] : null, ...(filterLine ? [filterLine] : [])])}
       letterhead={
         <Letterhead
           collegeName={context.collegeName}

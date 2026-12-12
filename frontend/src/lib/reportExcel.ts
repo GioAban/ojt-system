@@ -5,6 +5,7 @@ import { signatoryRows, type ManualSignatory, type SignAlign } from "@/lib/manua
 import { annualColumns } from "@/lib/annualReport";
 import { hteColumnsOf, resolveTitle } from "@/lib/hteCells";
 import { cellOf, orderedColumns, visibleUnits } from "@/lib/listTemplates";
+import { listFilterLine } from "@/lib/reportFilterLine";
 import type { LiveStudents } from "@/lib/reportStudentFilters";
 import { EXCEL_DATE_FORMAT, blankText, displayOf, formatDates } from "@/lib/reportDisplay";
 import { FOOTER_ASPECT, FOOTER_SRC, paperInches } from "@/lib/reportFooter";
@@ -42,6 +43,8 @@ export interface ExcelDocument {
   dateFormat?: DateFormat;
   /** Batch 20: papel at oryentasyon ng report (para sa print ng Excel at sa footer) */
   page?: Pick<PageSettings, "orientation" | "paper">;
+  /** Mga filter na naka-on, isang linya ("Filters: ..." pagkatapos ng Semester); wala = walang filter */
+  filterLine?: string;
 }
 
 /**
@@ -126,6 +129,8 @@ export async function buildExcel(doc: ExcelDocument, ExcelJS: ExcelJsModule): Pr
     ["College", ctx.collegeName],
     ["Program", ctx.programName],
     ["Semester", ctx.semesterName],
+    // Mga filter na naka-on (wala kapag walang filter: pareho sa dati)
+    ["Filters", doc.filterLine],
     ["Date generated", new Date().toLocaleDateString(undefined, { dateStyle: "long" })],
   ] as const;
   for (const [label, value] of headerLines) {
@@ -284,6 +289,8 @@ const filled = (value: string, display: DisplaySettings) => (value.trim() ? valu
 /** @param live ang mga student ng semester (para sa filter ng Subject code at Sex at birth) */
 export function listExcel(c: ListContent, title: string, context: ReportContext, live?: LiveStudents): ExcelDocument {
   const columns = orderedColumns(c);
+  // Mga filter na naka-on; wala sa dokumento kapag walang filter (pareho sa dati)
+  const filterLine = listFilterLine(c);
   const display = displayOf(c.display);
   const rows: ExcelRow[] = visibleUnits(c, live).map((u) => (u.kind === "group"
     ? { group: `${u.label} (${u.count})` }
@@ -301,6 +308,7 @@ export function listExcel(c: ListContent, title: string, context: ReportContext,
     footerText: c.footerText,
     dateFormat: display.dateFormat,
     page: c.settings,
+    ...(filterLine ? { filterLine } : {}),
     tables: [{
       columns: [
         ...(display.rowNumbers ? [{ label: "NO.", kind: "number" as const }] : []),
@@ -311,7 +319,11 @@ export function listExcel(c: ListContent, title: string, context: ReportContext,
   };
 }
 
-export function hteExcel(c: HteContent, title: string, context: ReportContext, variant: HteVariant): ExcelDocument {
+/**
+ * @param filterLine mga filter na naka-on (hteFilterLine, kailangan ang datos ng system para sa pangalan ng company);
+ *   wala o "" = walang linya ng filter (pareho sa dati)
+ */
+export function hteExcel(c: HteContent, title: string, context: ReportContext, variant: HteVariant, filterLine?: string): ExcelDocument {
   const cols = hteColumnsOf(c);
   const display = displayOf(c.display);
   const showBullets = !cols.includes("department");
@@ -346,6 +358,7 @@ export function hteExcel(c: HteContent, title: string, context: ReportContext, v
     footerText: c.footerText,
     dateFormat: display.dateFormat,
     page: c.settings,
+    ...(filterLine ? { filterLine } : {}),
     tables: [{
       columns: [...(display.rowNumbers ? [{ label: "NO.", kind: "number" as const }] : []), ...cols.map((k) => ({ label: LABELS[k] }))],
       rows,
