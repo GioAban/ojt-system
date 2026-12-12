@@ -8,7 +8,8 @@ import { NO_FILE_NAME, shownFileName, uploadedFileName } from "@/lib/fileNames";
 
 // Pangalan ng file gaya ng pag-upload ng student, sa mga screen ng coordinator
 
-const src = (p: string) => readFileSync(resolve(__dirname, "..", p), "utf8");
+// CRLF sa checkout sa Windows (core.autocrlf): ang mga pagsusuri ng teksto ay laging may "\n"
+const src = (p: string) => readFileSync(resolve(__dirname, "..", p), "utf8").replace(/\r\n/g, "\n");
 const UUID = "3f2b8c1e-9a4d-4e7b-8c21-5d6e7f8a9b0c";
 
 describe("uploadedFileName", () => {

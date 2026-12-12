@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DepartmentLabel } from "@/components/companies/DepartmentLabel";
 import { useLocation, useSearchParams } from "react-router-dom";
 import {
@@ -17,9 +17,16 @@ import { getErrorMessage } from "@/lib/errors";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { useSectionData, useSemesterSelection } from "@/hooks/useTracking";
-import { useStudentFilters } from "@/hooks/useStudentFilters";
-import { NoStudentsMatch, StudentFilterSelects } from "@/components/students/StudentFilterSelects";
-import { filterKey, matchesStudentFilters } from "@/lib/studentFilters";
+import { useTrackingFilters } from "@/hooks/useTrackingFilters";
+import { NoStudentsMatch } from "@/components/students/StudentFilterSelects";
+import { TrackingFilterBar, type StatusScope } from "@/components/tracking/TrackingFilterBar";
+import {
+  matchesTrackingFilters,
+  NO_TRACKING_FILTERS,
+  trackingFilterKey,
+  type StatusSource,
+  type TrackingFilterValue,
+} from "@/lib/trackingFilters";
 import { readNumber, readParam, readText, useUrlState } from "@/hooks/useTrackingUrlState";
 import type {
   EmployabilityLevel,
@@ -343,8 +350,8 @@ export default function Tracking() {
   const [ojtFilter, setOjtFilter] = useState<OjtFilter>(
     () => readParam<OjtFilter>("ojt", ["all", "completed", "pending"], "all"),
   );
-  /** Mga student na may naghihintay ng checking o ibinalik (galing sa summary chips) */
-  const [needFilter, setNeedFilter] = useState<NeedFilter>(() => readParam<NeedFilter>("need", ["all", "checking", "invalid"], "all"));
+  /** ?need= (hal. galing sa dashboard): ang simulang Status filter (For checking o Invalid, sa kahit anong requirement) */
+  const [initialNeed] = useState<NeedFilter>(() => readParam<NeedFilter>("need", ["all", "checking", "invalid"], "all"));
   const [density, setDensity] = useState<Density>(
     () => readParam<Density>("density", ["comfortable", "compact"], (localStorage.getItem("tracking-density") as Density) || "comfortable"),
   );
@@ -356,10 +363,6 @@ export default function Tracking() {
   /** Buod ng student (pangalan sa table) */
   const [summaryId, setSummaryId] = useState<number | null>(null);
   const [pageSize, setPageSize] = useState(() => readNumber("size", 10, [10, 20, 50]));
-  useUrlState(
-    { tab: companyInfoTab ? "company-info" : type, view, q: search.trim(), placement: placementFilter, ojt: ojtFilter, need: needFilter, density, page, size: pageSize, focus: focusId },
-    { tab: "initial", view: "requirements", placement: "all", ojt: "all", need: "all", density: "comfortable", page: 1, size: 10 },
-  );
   const [prevSemesterId, setPrevSemesterId] = useState(semesterId);
   if (prevSemesterId !== semesterId) {
     setPrevSemesterId(semesterId);
@@ -413,9 +416,41 @@ export default function Tracking() {
 
   const { data, error, loading, reload, refresh, update } =
     useSectionData<TrackingData>("/coordinator/tracking", semesterId, { type });
-  // Subject code at Sex at birth: para sa lahat ng view ng Tracking; bumabalik sa "All" kapag nagpalit ng semester
-  const studentFilters = useStudentFilters(data?.students, String(semesterId));
-  const studentFilterValue = studentFilters.filters;
+  // Ang mga filter (Status, Company, Course, Subject code, Sex at birth): para sa lahat ng view ng Tracking;
+  // bumabalik sa "All" kapag nagpalit ng semester, tab o view
+  const trackingFilters = useTrackingFilters(
+    data?.students,
+    semesterId === null ? null : `${semesterId}|${type}|${activeView}`,
+    initialNeed === "all" ? NO_TRACKING_FILTERS : { ...NO_TRACKING_FILTERS, status: initialNeed === "checking" ? "FOR_CHECKING" : "INVALID" },
+  );
+  const filterValue = trackingFilters.filters;
+  /** Ang chip na "For checking"/"Invalid" ay ang Status filter sa kahit anong requirement */
+  const needFilter: NeedFilter = filterValue.scope === ""
+    ? filterValue.status === "FOR_CHECKING" ? "checking" : filterValue.status === "INVALID" ? "invalid" : "all"
+    : "all";
+  function toggleNeed(status: "FOR_CHECKING" | "INVALID") {
+    const on = filterValue.status === status && filterValue.scope === "";
+    trackingFilters.setFilters({ ...filterValue, status: on ? "" : status, scope: "" });
+    setPage(1);
+  }
+  function changeFilters(next: TrackingFilterValue) {
+    trackingFilters.setFilters(next);
+    setPage(1);
+  }
+  // Company ng bawat student (ayon sa ID), para rin sa Weekly, DTR at evaluation (iisang listahan ng student)
+  const companyById = useMemo(
+    () => new Map((data?.students ?? []).map((s) => [s.id, s.companyName] as const)),
+    [data],
+  );
+  const companyOf = useCallback(
+    (id: number) => (companyById.has(id) ? companyById.get(id)! : undefined),
+    [companyById],
+  );
+
+  useUrlState(
+    { tab: companyInfoTab ? "company-info" : type, view, q: search.trim(), placement: placementFilter, ojt: ojtFilter, need: needFilter, density, page, size: pageSize, focus: focusId },
+    { tab: "initial", view: "requirements", placement: "all", ojt: "all", need: "all", density: "comfortable", page: 1, size: 10 },
+  );
 
   // "Open in Tracking": ipakita ang row ng student, saka alisin ang highlight pagkalipas ng ilang segundo
   const focusReady = focusId !== null && (data?.students ?? []).some((x) => x.id === focusId);
@@ -437,19 +472,41 @@ export default function Tracking() {
     [...semesters, ...archivedSemesters].find((s) => s.id === semesterId)?.semester ?? "";
 
   const allStudents = data?.students ?? [];
+  // Status ng requirement: "Any" = lahat ng requirement ng tab; ang N/A ay hindi tumutugma
+  const requirementIds = useMemo(() => (data?.requirements ?? []).map((r) => String(r.id)), [data]);
+  const statusSourceOf = useCallback(
+    (s: TrackingStudent): StatusSource => ({
+      ids: requirementIds,
+      statusOf: (id) => ((s.notRequired ?? []).includes(Number(id)) ? null : (s.statuses[id] ?? "ASSIGNED")),
+    }),
+    [requirementIds],
+  );
+  const matchesBar = useCallback(
+    (s: TrackingStudent, f: TrackingFilterValue) =>
+      matchesTrackingFilters(s, f, { companyOf, status: statusSourceOf(s) }),
+    [companyOf, statusSourceOf],
+  );
+  // Ang mga bilang ng chip ay sumusunod sa mga filter (maliban sa sarili nitong filter); walang filter = lahat
+  const statusBase = trackingFilters.active
+    ? allStudents.filter((s) => matchesBar(s, { ...filterValue, status: "", scope: "" }))
+    : allStudents;
+  const companyBase = trackingFilters.active
+    ? allStudents.filter((s) => matchesBar(s, { ...filterValue, company: "" }))
+    : allStudents;
+  const ojtBase = trackingFilters.active ? allStudents.filter((s) => matchesBar(s, filterValue)) : allStudents;
   const placementCounts = {
-    all: allStudents.length,
-    with: allStudents.filter((s) => s.companyName !== null).length,
-    without: allStudents.filter((s) => s.companyName === null).length,
+    all: companyBase.length,
+    with: companyBase.filter((s) => s.companyName !== null).length,
+    without: companyBase.filter((s) => s.companyName === null).length,
   };
   const ojtCounts = {
-    all: allStudents.length,
-    completed: allStudents.filter((s) => s.status === "Completed").length,
-    pending: allStudents.filter((s) => s.status !== "Completed").length,
+    all: ojtBase.length,
+    completed: ojtBase.filter((s) => s.status === "Completed").length,
+    pending: ojtBase.filter((s) => s.status !== "Completed").length,
   };
 
   const filtered = useMemo(() => {
-    let rows = (data?.students ?? []).filter((s) => matchesStudentFilters(s, studentFilterValue));
+    let rows = (data?.students ?? []).filter((s) => matchesBar(s, filterValue));
 
     if (showPlacement && placementFilter !== "all") {
       rows = rows.filter((s) =>
@@ -457,10 +514,6 @@ export default function Tracking() {
           ? s.companyName !== null
           : s.companyName === null,
       );
-    }
-
-    if (needFilter !== "all") {
-      rows = rows.filter((s) => hasStatus(s, needFilter === "checking" ? "FOR_CHECKING" : "INVALID"));
     }
 
     if (showCompletion && ojtFilter !== "all") {
@@ -478,18 +531,34 @@ export default function Tracking() {
         .toLowerCase()
         .includes(q),
     );
-  }, [data, search, showPlacement, showCompletion, placementFilter, ojtFilter, needFilter, studentFilterValue]);
+  }, [data, search, showPlacement, showCompletion, placementFilter, ojtFilter, filterValue, matchesBar]);
 
   /** May filter o search (para sa "No students match these filters") */
-  const anyFilter = search.trim() !== "" || placementFilter !== "all" || ojtFilter !== "all" || needFilter !== "all"
-    || studentFilters.active;
+  const anyFilter = search.trim() !== "" || placementFilter !== "all" || ojtFilter !== "all" || trackingFilters.active;
+  /** May search o chip (hindi kasama ang mga filter sa bar) */
+  const extraActive = search.trim() !== ""
+    || (activeView === "requirements" && ((showPlacement && placementFilter !== "all") || (showCompletion && ojtFilter !== "all")));
   function clearFilters() {
     setSearch("");
     setPlacementFilter("all");
     setOjtFilter("all");
-    setNeedFilter("all");
-    studentFilters.clear();
+    trackingFilters.clear();
     setPage(1);
+  }
+  /** Ang filter bar ng isang view (pare-pareho sa lahat; ang saklaw ng Status ay galing sa view) */
+  function filterBar(scope: StatusScope | null, shown: number, total: number) {
+    return (
+      <TrackingFilterBar
+        value={filterValue}
+        options={trackingFilters.options}
+        onChange={changeFilters}
+        onClear={clearFilters}
+        scope={scope}
+        shown={shown}
+        total={total}
+        extraActive={extraActive}
+      />
+    );
   }
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
@@ -504,7 +573,7 @@ export default function Tracking() {
     filtered.map((s) => s.id),
     pageRows.map((s) => s.id),
     String(semesterId),
-    filterKey(studentFilterValue),
+    trackingFilterKey(filterValue),
   );
 
   const visibleRequirements = (data?.requirements ?? []).filter(
@@ -843,15 +912,6 @@ export default function Tracking() {
             />
           </div>
 
-          <StudentFilterSelects
-            value={studentFilterValue}
-            options={studentFilters.options}
-            onChange={(next) => {
-              studentFilters.setFilters(next);
-              setPage(1);
-            }}
-          />
-
           {activeView === "requirements" && (
             <>
             <Button
@@ -958,7 +1018,9 @@ export default function Tracking() {
           semesterId={semesterId}
           semesterName={semesterName}
           search={search}
-          filters={studentFilterValue}
+          filters={filterValue}
+          companyOf={companyOf}
+          filterBar={filterBar}
           onClearFilters={clearFilters}
           addOpen={addWeekOpen}
           onAddOpenChange={setAddWeekOpen}
@@ -970,7 +1032,9 @@ export default function Tracking() {
           semesterId={semesterId}
           semesterName={semesterName}
           search={search}
-          filters={studentFilterValue}
+          filters={filterValue}
+          companyOf={companyOf}
+          filterBar={filterBar}
           onClearFilters={clearFilters}
           addOpen={addMonthOpen}
           onAddOpenChange={setAddMonthOpen}
@@ -983,31 +1047,43 @@ export default function Tracking() {
           semesterId={semesterId}
           evaluationKey={evaluationKey}
           search={search}
-          filters={studentFilterValue}
+          filters={filterValue}
+          companyOf={companyOf}
+          filterBar={filterBar}
           onClearFilters={clearFilters}
         />
       )}
 
       {semesterId !== null && activeView === "requirements" && (
         <>
+          {data && (data.requirements.length > 0 || showCompletion) && filterBar(
+            {
+              label: "Requirement",
+              anyLabel: "Any requirement",
+              options: data.requirements.map((r) => ({ value: String(r.id), label: r.title })),
+            },
+            filtered.length,
+            data.students.length,
+          )}
+
           {data && (data.requirements.length > 0 || showCompletion) && (
             <SummaryStrip
               items={[
                 {
                   key: "checking",
                   label: "For checking",
-                  count: allStudents.filter((s) => hasStatus(s, "FOR_CHECKING")).length,
+                  count: statusBase.filter((s) => hasStatus(s, "FOR_CHECKING")).length,
                   active: needFilter === "checking",
                   tone: "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300",
-                  onClick: () => { setNeedFilter(needFilter === "checking" ? "all" : "checking"); setPage(1); },
+                  onClick: () => toggleNeed("FOR_CHECKING"),
                 },
                 {
                   key: "invalid",
                   label: "Invalid",
-                  count: allStudents.filter((s) => hasStatus(s, "INVALID")).length,
+                  count: statusBase.filter((s) => hasStatus(s, "INVALID")).length,
                   active: needFilter === "invalid",
                   tone: "border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300",
-                  onClick: () => { setNeedFilter(needFilter === "invalid" ? "all" : "invalid"); setPage(1); },
+                  onClick: () => toggleNeed("INVALID"),
                 },
                 ...(showPlacement
                   ? [{

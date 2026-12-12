@@ -188,18 +188,20 @@ describe("subject code and sex at birth filters", () => {
       evaluation: read("components/tracking/EvaluationPanel.tsx"),
     };
     for (const [name, src] of Object.entries(screens)) {
-      expect(src, name).toContain("matchesStudentFilters(s, ");
+      // Tracking at ang mga view nito: ang mga filter ng Tracking (kasama ang Subject code at Sex at birth)
+      expect(src, name).toContain(["students", "submissions"].includes(name) ? "matchesStudentFilters(s, " : "matchesTrackingFilters(s, ");
       expect(src, name).toContain("NoStudentsMatch");
       // Walang localStorage o URL para sa filter na ito
       expect(src, name).not.toMatch(/localStorage[^\n]*(subject|sex)/i);
     }
-    // Iisang component at hook sa tatlong page (ang mga panel ay tumatanggap ng filter galing sa Tracking)
-    for (const name of ["tracking", "students", "submissions"]) {
+    // Iisang component at hook sa Students at Submissions; ang Tracking ay may sariling filter bar (lib/trackingFilters),
+    // na gumagamit ng parehong pagpipilian at pagtutugma (tingnan ang trackingFilters.test.ts)
+    for (const name of ["students", "submissions"]) {
       expect(screens[name], name).toContain("<StudentFilterSelects");
       expect(screens[name], name).toMatch(/useStudentFilters\([^)]*\)/);
     }
     // Bumabalik sa "All" kapag nagpalit ng semester (Tracking, Students) o ng requirement (Submissions)
-    expect(screens.tracking).toContain("useStudentFilters(data?.students, String(semesterId))");
+    expect(screens.tracking).toContain("const trackingFilters = useTrackingFilters(");
     expect(screens.students).toContain("useStudentFilters(students, String(semesterId))");
     expect(screens.submissions).toContain("useStudentFilters(data?.students, `${kind}:${requirementId ?? \"\"}`)");
     const hook = read("hooks/useStudentFilters.ts");
@@ -208,7 +210,7 @@ describe("subject code and sex at birth filters", () => {
 
     // Ang pagpili ay laging ang nakikita lang, at inaalis ang natago kapag nagbago ang filter
     for (const name of ["tracking", "weekly", "dtr", "evaluation"]) {
-      expect(screens[name], name).toMatch(/useRowSelection\(\s*filtered\.map\(\(s\) => s\.id\),\s*pageRows\.map\(\(s\) => s\.id\),\s*[^,]+,\s*(filterKey\(studentFilterValue\)|filtersKey),\s*\)/);
+      expect(screens[name], name).toMatch(/useRowSelection\(\s*filtered\.map\(\(s\) => s\.id\),\s*pageRows\.map\(\(s\) => s\.id\),\s*[^,]+,\s*(trackingFilterKey\(filterValue\)|filtersKey),\s*\)/);
     }
     const selection = read("hooks/useRowSelection.ts");
     expect(selection).toContain("const selectedIds = shownSelected(raw, filteredIds);");

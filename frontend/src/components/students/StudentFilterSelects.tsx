@@ -48,7 +48,7 @@ export function StudentFilterSelects({ value, options, onChange, stacked = false
 export function NoStudentsMatch({ onClear, className }: { onClear: () => void; className?: string }) {
   return (
     <div className={cn("flex flex-col items-center gap-3 py-10 text-center", className)}>
-      <p className="text-sm text-muted-foreground">No students match these filters</p>
+      <p className="text-sm text-muted-foreground">No students match these filters.</p>
       <Button type="button" variant="outline" size="sm" onClick={onClear}>
         Clear filters
       </Button>

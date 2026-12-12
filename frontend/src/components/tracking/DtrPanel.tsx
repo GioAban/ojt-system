@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import api from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
@@ -7,7 +7,14 @@ import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { useRowSelection } from "@/hooks/useRowSelection";
 import { NoStudentsMatch } from "@/components/students/StudentFilterSelects";
-import { filterKey, filtersActive, matchesStudentFilters, type StudentFilterValue } from "@/lib/studentFilters";
+import {
+  cellStatusSource,
+  matchesTrackingFilters,
+  trackingFiltersActive,
+  trackingFilterKey,
+  type TrackingFilterValue,
+} from "@/lib/trackingFilters";
+import type { StatusScope } from "@/components/tracking/TrackingFilterBar";
 import { useSectionData } from "@/hooks/useTracking";
 import type { TrackingStatus } from "@/types/tracking";
 import type { DtrColumn } from "@/types/trackingSections";
@@ -208,8 +215,12 @@ interface DtrPanelProps {
   semesterId: number;
   semesterName: string;
   search: string;
-  /** Subject code at Sex at birth (galing sa Tracking; AND sa search) */
-  filters: StudentFilterValue;
+  /** Ang mga filter ng Tracking (Status, Company, Course, Subject code, Sex at birth; AND sa search) */
+  filters: TrackingFilterValue;
+  /** Company ng student ayon sa ID (galing sa datos ng Tracking) */
+  companyOf: (studentId: number) => string | null | undefined;
+  /** Ang filter bar ng Tracking, na may saklaw ng Status ng view na ito */
+  filterBar: (scope: StatusScope | null, shown: number, total: number) => ReactNode;
   onClearFilters: () => void;
   addOpen: boolean;
   onAddOpenChange: (open: boolean) => void;
@@ -229,6 +240,8 @@ export function DtrPanel({
   semesterName,
   search,
   filters,
+  companyOf,
+  filterBar,
   onClearFilters,
   addOpen,
   onAddOpenChange,
@@ -257,7 +270,7 @@ export function DtrPanel({
     setPrevSearch(search);
     setPage(1);
   }
-  const filtersKey = filterKey(filters);
+  const filtersKey = trackingFilterKey(filters);
   const [prevFilters, setPrevFilters] = useState(filtersKey);
   if (prevFilters !== filtersKey) {
     setPrevFilters(filtersKey);
@@ -265,7 +278,9 @@ export function DtrPanel({
   }
 
   const filtered = useMemo(() => {
-    const rows = (data?.students ?? []).filter((s) => matchesStudentFilters(s, filters));
+    const ids = (data?.columns ?? []).map((c) => String(c.id));
+    const rows = (data?.students ?? []).filter((s) =>
+      matchesTrackingFilters(s, filters, { companyOf, status: cellStatusSource(ids, s.cells) }));
     const q = search.trim().toLowerCase();
     if (!q) return rows;
     return rows.filter((s) =>
@@ -273,8 +288,8 @@ export function DtrPanel({
         .toLowerCase()
         .includes(q),
     );
-  }, [data, search, filters]);
-  const anyFilter = search.trim() !== "" || filtersActive(filters);
+  }, [data, search, filters, companyOf]);
+  const anyFilter = search.trim() !== "" || trackingFiltersActive(filters);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
@@ -473,6 +488,15 @@ export function DtrPanel({
 
   return (
     <>
+      {data && filterBar(
+        {
+          label: "Month",
+          anyLabel: "Any month",
+          options: data.columns.map((c) => ({ value: String(c.id), label: c.month })),
+        },
+        filtered.length,
+        data.students.length,
+      )}
       <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
         {STATUS_ORDER.map((status) => (
           <span

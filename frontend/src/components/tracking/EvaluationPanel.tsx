@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Check, ChevronDown, Eye, Lock, LockOpen, Settings2 } from "lucide-react";
 import api from "@/lib/api";
 import { postBulk } from "@/lib/bulk";
@@ -7,7 +7,13 @@ import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { useRowSelection } from "@/hooks/useRowSelection";
 import { NoStudentsMatch } from "@/components/students/StudentFilterSelects";
-import { filterKey, filtersActive, matchesStudentFilters, type StudentFilterValue } from "@/lib/studentFilters";
+import {
+  matchesTrackingFilters,
+  trackingFiltersActive,
+  trackingFilterKey,
+  type TrackingFilterValue,
+} from "@/lib/trackingFilters";
+import type { StatusScope } from "@/components/tracking/TrackingFilterBar";
 import { useSectionData } from "@/hooks/useTracking";
 import { readNumber, useUrlState } from "@/hooks/useTrackingUrlState";
 import type {
@@ -116,13 +122,17 @@ interface EvaluationPanelProps {
   semesterId: number;
   evaluationKey: EvaluationKey;
   search: string;
-  /** Subject code at Sex at birth (galing sa Tracking; AND sa search) */
-  filters: StudentFilterValue;
+  /** Ang mga filter ng Tracking (Status, Company, Course, Subject code, Sex at birth; AND sa search) */
+  filters: TrackingFilterValue;
+  /** Company ng student ayon sa ID (galing sa datos ng Tracking) */
+  companyOf: (studentId: number) => string | null | undefined;
+  /** Ang filter bar ng Tracking, na may saklaw ng Status ng view na ito */
+  filterBar: (scope: StatusScope | null, shown: number, total: number) => ReactNode;
   onClearFilters: () => void;
 }
 
 /** Isang built-in na evaluation: status ng bawat student at kung bukas ito para sa kanya */
-export function EvaluationPanel({ semesterId, evaluationKey, search, filters, onClearFilters }: EvaluationPanelProps) {
+export function EvaluationPanel({ semesterId, evaluationKey, search, filters, companyOf, filterBar, onClearFilters }: EvaluationPanelProps) {
   const { data, error, loading, reload, refresh, update } =
     useSectionData<EvaluationTrackingData>("/coordinator/tracking/evaluation", semesterId, {
       key: evaluationKey,
@@ -150,7 +160,7 @@ export function EvaluationPanel({ semesterId, evaluationKey, search, filters, on
     setPrevSearch(search);
     setPage(1);
   }
-  const filtersKey = filterKey(filters);
+  const filtersKey = trackingFilterKey(filters);
   const [prevFilters, setPrevFilters] = useState(filtersKey);
   if (prevFilters !== filtersKey) {
     setPrevFilters(filtersKey);
@@ -158,14 +168,15 @@ export function EvaluationPanel({ semesterId, evaluationKey, search, filters, on
   }
 
   const filtered = useMemo(() => {
-    const rows = (data?.students ?? []).filter((s) => matchesStudentFilters(s, filters));
+    const rows = (data?.students ?? []).filter((s) =>
+      matchesTrackingFilters(s, filters, { companyOf, status: { ids: ["status"], statusOf: () => s.status } }));
     const q = search.trim().toLowerCase();
     if (!q) return rows;
     return rows.filter((s) =>
       `${s.lastname} ${s.firstname} ${s.studentNumber}`.toLowerCase().includes(q),
     );
-  }, [data, search, filters]);
-  const anyFilter = search.trim() !== "" || filtersActive(filters);
+  }, [data, search, filters, companyOf]);
+  const anyFilter = search.trim() !== "" || trackingFiltersActive(filters);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
@@ -196,7 +207,8 @@ export function EvaluationPanel({ semesterId, evaluationKey, search, filters, on
   const openIds = filtered.filter((s) => s.open).map((s) => s.id);
   const openTotal = (data?.students ?? []).filter((s) => s.open).length;
   const confirmIds = confirmAll === null ? [] : confirmAll ? closedIds : openIds;
-  const scopeNote = search.trim() ? " matching your search" : "";
+  // Ang mga filter ay kasama sa saklaw ng "for all" (ang nakikita lang ang mababago)
+  const scopeNote = trackingFiltersActive(filters) ? " shown with these filters" : search.trim() ? " matching your search" : "";
   const plural = (n: number) => `${n} student${n === 1 ? "" : "s"}`;
 
   function applyStudent(studentId: number, patch: Partial<EvaluationStudent>) {
@@ -260,6 +272,7 @@ export function EvaluationPanel({ semesterId, evaluationKey, search, filters, on
 
   return (
     <>
+      {data && filterBar(null, filtered.length, data.students.length)}
       <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <Button
           type="button"
