@@ -125,7 +125,9 @@ class Batch22EqualityTest extends Batch21EqualityTest {
                     // Batch 29: bagong field (null sa lumang tinype na address o walang address)
                     + "|\\.addressParts$"
                     // Ang avatar sa review ng ipinasa: bagong field (null, walang photo ang mga student dito)
-                    + "|\\.photoVersion$");
+                    + "|\\.photoVersion$"
+                    // Filter ng Subject code at Sex at birth: bagong field sa mga listahan ng Tracking at ng ipinasa
+                    + "|^(submissions|tracking)\\.[^.]+\\.body\\.students\\[\\d+\\]\\.(gender|ojtSubjectCode)$");
 
     /** Mga field na sinasadyang magbago kapag naghihintay ang student */
     static final Pattern ACCOUNT_ONLY = Pattern.compile(

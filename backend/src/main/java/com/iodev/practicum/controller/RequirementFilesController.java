@@ -269,7 +269,8 @@ public class RequirementFilesController {
             rows.add(new SubmissionStudentDto(s.getId(), s.getStudentNumber(), s.getFirstname(),
                     s.getLastname(), s.getMiddleInitial(), status, files,
                     com.iodev.practicum.service.RequirementAudience.appliesTo(requirement, s),
-                    com.iodev.practicum.service.StudentPhotoService.version(s)));
+                    com.iodev.practicum.service.StudentPhotoService.version(s),
+                    s.getOjtSubjectCode(), s.getGender()));
         }
 
         List<MaterialDto> materials = materialRepository.findByRequirementIdOrderByIdAsc(id).stream()

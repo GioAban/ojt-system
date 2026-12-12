@@ -21,22 +21,24 @@ public final class ReviewDtos {
     /** ojtSubjectCode: Batch 16, ang Subject code (hal. C223-C224), ipinapakita bilang "BSIT · C223-C224" */
     public record WeeklyStudent(
             Long id, String studentNumber, String firstname, String lastname,
-            String middleInitial, String subjectCode, Map<Long, ReviewCell> cells, String ojtSubjectCode) {
+            String middleInitial, String subjectCode, Map<Long, ReviewCell> cells, String ojtSubjectCode,
+            /* Sex at birth (naka-store bilang gender), para sa filter ng listahan */ String gender) {
         public WeeklyStudent(Long id, String studentNumber, String firstname, String lastname,
                              String middleInitial, String subjectCode, Map<Long, ReviewCell> cells) {
-            this(id, studentNumber, firstname, lastname, middleInitial, subjectCode, cells, null);
+            this(id, studentNumber, firstname, lastname, middleInitial, subjectCode, cells, null, null);
         }
     }
 
     public record DtrStudent(
             Long id, String studentNumber, String firstname, String lastname,
             String middleInitial, String subjectCode, String startDate,
-            BigDecimal trainingDuration, BigDecimal renderedHours, Map<Long, ReviewCell> cells, String ojtSubjectCode) {
+            BigDecimal trainingDuration, BigDecimal renderedHours, Map<Long, ReviewCell> cells, String ojtSubjectCode,
+            /* Sex at birth (naka-store bilang gender), para sa filter ng listahan */ String gender) {
         public DtrStudent(Long id, String studentNumber, String firstname, String lastname,
                           String middleInitial, String subjectCode, String startDate,
                           BigDecimal trainingDuration, BigDecimal renderedHours, Map<Long, ReviewCell> cells) {
             this(id, studentNumber, firstname, lastname, middleInitial, subjectCode, startDate, trainingDuration,
-                    renderedHours, cells, null);
+                    renderedHours, cells, null, null);
         }
     }
 

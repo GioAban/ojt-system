@@ -120,7 +120,8 @@ describe("N/A on the coordinator side", () => {
     const cards = read("components/tracking/TrackingCards.tsx");
     expect(cards).toContain("s.notRequired?.includes(r.id)");
     const subs = read("pages/coordinator/RequirementSubmissions.tsx");
-    expect(subs).toContain("const students = allStudents.filter(isRequired);");
+    // Ang mga bilang ay sumusunod sa filter ng Subject code at Sex at birth (classStudents), N/A pa rin ay wala
+    expect(subs).toContain("const students = classStudents.filter(isRequired);");
     expect(subs).toContain('if (!isRequired(s)) return false;');
   });
 });

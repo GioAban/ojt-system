@@ -6,6 +6,8 @@ import { getErrorMessage } from "@/lib/errors";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { useRowSelection } from "@/hooks/useRowSelection";
+import { NoStudentsMatch } from "@/components/students/StudentFilterSelects";
+import { filterKey, filtersActive, matchesStudentFilters, type StudentFilterValue } from "@/lib/studentFilters";
 import { useSectionData } from "@/hooks/useTracking";
 import { readNumber, useUrlState } from "@/hooks/useTrackingUrlState";
 import type {
@@ -114,10 +116,13 @@ interface EvaluationPanelProps {
   semesterId: number;
   evaluationKey: EvaluationKey;
   search: string;
+  /** Subject code at Sex at birth (galing sa Tracking; AND sa search) */
+  filters: StudentFilterValue;
+  onClearFilters: () => void;
 }
 
 /** Isang built-in na evaluation: status ng bawat student at kung bukas ito para sa kanya */
-export function EvaluationPanel({ semesterId, evaluationKey, search }: EvaluationPanelProps) {
+export function EvaluationPanel({ semesterId, evaluationKey, search, filters, onClearFilters }: EvaluationPanelProps) {
   const { data, error, loading, reload, refresh, update } =
     useSectionData<EvaluationTrackingData>("/coordinator/tracking/evaluation", semesterId, {
       key: evaluationKey,
@@ -145,15 +150,22 @@ export function EvaluationPanel({ semesterId, evaluationKey, search }: Evaluatio
     setPrevSearch(search);
     setPage(1);
   }
+  const filtersKey = filterKey(filters);
+  const [prevFilters, setPrevFilters] = useState(filtersKey);
+  if (prevFilters !== filtersKey) {
+    setPrevFilters(filtersKey);
+    setPage(1);
+  }
 
   const filtered = useMemo(() => {
-    const rows = data?.students ?? [];
+    const rows = (data?.students ?? []).filter((s) => matchesStudentFilters(s, filters));
     const q = search.trim().toLowerCase();
     if (!q) return rows;
     return rows.filter((s) =>
       `${s.lastname} ${s.firstname} ${s.studentNumber}`.toLowerCase().includes(q),
     );
-  }, [data, search]);
+  }, [data, search, filters]);
+  const anyFilter = search.trim() !== "" || filtersActive(filters);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
@@ -164,6 +176,7 @@ export function EvaluationPanel({ semesterId, evaluationKey, search }: Evaluatio
     filtered.map((s) => s.id),
     pageRows.map((s) => s.id),
     `${semesterId}-${evaluationKey}`,
+    filtersKey,
   );
 
   const requirement = data?.requirement ?? null;
@@ -368,7 +381,9 @@ export function EvaluationPanel({ semesterId, evaluationKey, search }: Evaluatio
                 {pageRows.length === 0 && (
                   <TableRow>
                     <TableCell colSpan={8} className="py-10 text-center text-muted-foreground">
-                      No students found.
+                      {anyFilter && (data?.students.length ?? 0) > 0
+                        ? <NoStudentsMatch onClear={onClearFilters} className="py-0" />
+                        : "No students found."}
                     </TableCell>
                   </TableRow>
                 )}

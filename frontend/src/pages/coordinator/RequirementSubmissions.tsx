@@ -62,6 +62,9 @@ import {
 } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useRefreshKey } from "@/lib/refresh";
+import { useStudentFilters } from "@/hooks/useStudentFilters";
+import { NoStudentsMatch, StudentFilterSelects } from "@/components/students/StudentFilterSelects";
+import { describeFilters, filterKey, keepShown, matchesStudentFilters, shownSelected } from "@/lib/studentFilters";
 
 type Tab = "instructions" | "work";
 
@@ -471,8 +474,12 @@ export default function RequirementSubmissions({
   const data = current?.data ?? null;
   const extras = current?.extras ?? {};
 
+  // Subject code at Sex at birth: naaalala lang sa requirement na ito (bumabalik sa "All" sa ibang requirement)
+  const studentFilters = useStudentFilters(data?.students, `${kind}:${requirementId ?? ""}`);
+  const studentFilterValue = studentFilters.filters;
+
   const filtered = useMemo(() => {
-    const rows = data?.students ?? [];
+    const rows = (data?.students ?? []).filter((s) => matchesStudentFilters(s, studentFilterValue));
     const q = search.trim().toLowerCase();
 
     return rows.filter((s) => {
@@ -484,12 +491,31 @@ export default function RequirementSubmissions({
           .includes(q)
       );
     });
-  }, [data, kind, search, filter]);
+  }, [data, kind, search, filter, studentFilterValue]);
 
   const allStudents = data?.students ?? [];
+  // Ang mga bilang (Turned in, Not submitted, Students) ay sumusunod sa Subject code at Sex at birth,
+  // pero hindi sa search at sa status filter
+  const classStudents = allStudents.filter((s) => matchesStudentFilters(s, studentFilterValue));
   // Batch 21: ang bilang ay para lang sa mga kailangan nito
-  const students = allStudents.filter(isRequired);
-  const notRequiredCount = allStudents.length - students.length;
+  const students = classStudents.filter(isRequired);
+  const notRequiredCount = classStudents.length - students.length;
+  const anyFilter = search.trim() !== "" || filter !== "all" || studentFilters.active;
+  function clearFilters() {
+    setSearch("");
+    setFilter("all");
+    studentFilters.clear();
+  }
+  // Kapag nagbago ang Subject code o Sex at birth: ang natagong napili ay inaalis, at ang nakabukas na
+  // student na natago ay isinasara (bumabalik sa overview)
+  const studentFiltersKey = filterKey(studentFilterValue);
+  const [prevFiltersKey, setPrevFiltersKey] = useState(studentFiltersKey);
+  if (prevFiltersKey !== studentFiltersKey) {
+    setPrevFiltersKey(studentFiltersKey);
+    setChecked((prev) => keepShown(prev, filtered.map((s) => s.studentId)));
+    const open = allStudents.find((s) => s.studentId === selectedId);
+    if (open && !matchesStudentFilters(open, studentFilterValue)) setSelectedId(null);
+  }
   const total = students.length;
   const turnedIn = students.filter((s) => isTurnedIn(kind, s)).length;
   const done = students.filter((s) => isDone(kind, s)).length;
@@ -760,6 +786,8 @@ export default function RequirementSubmissions({
   // --- Bulk -----------------------------------------------------------
 
   const filteredIds = filtered.map((s) => s.studentId);
+  // Ang napili na nakikita lang ang binibilang at binabago (ang nakatago ng filter o search ay hindi)
+  const checkedIds = shownSelected(checked, filteredIds);
   const allChecked =
     filteredIds.length > 0 && filteredIds.every((id) => checked.has(id));
 
@@ -786,7 +814,7 @@ export default function RequirementSubmissions({
     rating?: WeeklyRating,
     hours?: number,
   ) {
-    if (!data || checked.size === 0) return;
+    if (!data || checkedIds.length === 0) return;
 
     // Sa DTR, laging humingi ng hours bago i-Checked
     if (kind === "dtr" && status === "CHECKED" && hours === undefined) {
@@ -794,7 +822,7 @@ export default function RequirementSubmissions({
       return;
     }
 
-    const studentIds = [...checked];
+    const studentIds = [...checkedIds];
     const path =
       kind === "document"
         ? "status"
@@ -1012,6 +1040,12 @@ export default function RequirementSubmissions({
                   ))}
                 </NativeSelect>
               </div>
+              <StudentFilterSelects
+                stacked
+                value={studentFilterValue}
+                options={studentFilters.options}
+                onChange={studentFilters.setFilters}
+              />
             </div>
 
             {filtered.length > 0 && (
@@ -1027,11 +1061,13 @@ export default function RequirementSubmissions({
             )}
 
             <div className="max-h-[40dvh] overflow-y-auto overscroll-contain lg:max-h-[60vh]">
-              {filtered.length === 0 && (
+              {filtered.length === 0 && (anyFilter && allStudents.length > 0 ? (
+                <NoStudentsMatch onClear={clearFilters} className="px-4 py-6" />
+              ) : (
                 <p className="p-4 text-center text-sm text-muted-foreground">
                   No students found.
                 </p>
-              )}
+              ))}
 
               {filtered.map((s) => {
                 const shown = display(kind, s);
@@ -1080,9 +1116,9 @@ export default function RequirementSubmissions({
 
           {/* Kanang bahagi */}
           <section className="min-w-0 rounded-xl border bg-card p-4 sm:p-6">
-            {checked.size > 0 && (
+            {checkedIds.length > 0 && (
               <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border bg-muted/50 px-3 py-2 text-sm">
-                <span className="font-medium">{checked.size} selected</span>
+                <span className="font-medium">{checkedIds.length} selected</span>
                 <DropdownMenu>
                   <DropdownMenuTrigger
                     disabled={bulkBusy}
@@ -1156,6 +1192,11 @@ export default function RequirementSubmissions({
             {selected === null ? (
               <>
                 <h2 className="text-lg font-medium">{heading}</h2>
+                {studentFilters.active && (
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Showing {describeFilters(studentFilterValue)} only. The numbers below are for these students.
+                  </p>
+                )}
 
                 <div className="mt-4 flex flex-wrap gap-x-10 gap-y-3 border-b pb-5">
                   <div>
@@ -1184,14 +1225,12 @@ export default function RequirementSubmissions({
                   </div>
                 </div>
 
-                {total === 0 ? (
+                {allStudents.length === 0 ? (
                   <p className="py-12 text-center text-sm text-muted-foreground">
                     No students in this semester yet.
                   </p>
                 ) : filtered.length === 0 ? (
-                  <p className="py-12 text-center text-sm text-muted-foreground">
-                    No students match the filter.
-                  </p>
+                  <NoStudentsMatch onClear={clearFilters} className="py-12" />
                 ) : (
                   <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     {filtered.map((s) => {
@@ -1436,7 +1475,7 @@ export default function RequirementSubmissions({
       {bulkHoursOpen && (
         <BulkHoursDialog
           onOpenChange={setBulkHoursOpen}
-          count={checked.size}
+          count={checkedIds.length}
           onSubmit={(hours) => bulkSet("CHECKED", undefined, hours)}
         />
       )}

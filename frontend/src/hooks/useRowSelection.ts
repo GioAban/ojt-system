@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { keepShown, shownSelected } from "@/lib/studentFilters";
 
 /**
  * Pagpili ng mga row ng table.
@@ -9,17 +10,24 @@ import { useState } from "react";
  *
  * Ang mga row na nakatago ng filter o search ay hindi binibilang sa pagpili,
  * kaya walang mababago na hindi mo nakikita.
+ * - `pruneKey` (opsyonal): kapag nagbago ito (hal. ang filter ng Subject code o Sex at birth), inaalis sa
+ *   pagpili ang mga hindi na nakikita, para hindi sila bumalik na napili kapag inalis ang filter.
  */
-export function useRowSelection(filteredIds: number[], pageIds: number[], scope: string) {
+export function useRowSelection(filteredIds: number[], pageIds: number[], scope: string, pruneKey = "") {
   const [raw, setRaw] = useState<Set<number>>(() => new Set());
   const [prevScope, setPrevScope] = useState(scope);
+  const [prevPrune, setPrevPrune] = useState(pruneKey);
 
   if (prevScope !== scope) {
     setPrevScope(scope);
     setRaw(new Set());
   }
+  if (prevPrune !== pruneKey) {
+    setPrevPrune(pruneKey);
+    setRaw((prev) => keepShown(prev, filteredIds));
+  }
 
-  const selectedIds = filteredIds.filter((id) => raw.has(id));
+  const selectedIds = shownSelected(raw, filteredIds);
   const selected = new Set(selectedIds);
 
   const pageSelected = pageIds.filter((id) => selected.has(id)).length;

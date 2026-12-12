@@ -2,6 +2,7 @@ import { STATUS_CONFIG } from "@/components/tracking/statusConfig";
 import { NotRequiredCell } from "@/components/tracking/NotRequiredCell";
 import { formatStudentName } from "@/components/tracking/StudentColumns";
 import { cn } from "@/lib/utils";
+import type { ReactNode } from "react";
 import type { TrackingRequirement, TrackingStatus, TrackingStudent } from "@/types/tracking";
 
 interface Props {
@@ -10,14 +11,17 @@ interface Props {
   /** Numero ng una sa listahan (para tugma sa table) */
   offset: number;
   onReview: (student: TrackingStudent, requirement: TrackingRequirement) => void;
+  /** Ipinapakita kapag walang student (hal. walang tumugma sa filter) */
+  empty?: ReactNode;
 }
 
 /**
  * Tracking sa phone: isang card bawat student (pangalan, status, company) at ang mga requirement bilang
  * mga pill na naii-scroll pakanan. Ang pagpindot sa pill ay nagbubukas ng review, gaya ng cell sa table.
  */
-export function TrackingCards({ students, requirements, offset, onReview }: Props) {
+export function TrackingCards({ students, requirements, offset, onReview, empty }: Props) {
   if (students.length === 0) {
+    if (empty) return <>{empty}</>;
     return <p className="py-10 text-center text-sm text-muted-foreground">No students found.</p>;
   }
   return (

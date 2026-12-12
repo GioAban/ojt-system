@@ -17,6 +17,9 @@ import api from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
+import { useStudentFilters } from "@/hooks/useStudentFilters";
+import { NoStudentsMatch, StudentFilterSelects } from "@/components/students/StudentFilterSelects";
+import { filterKey, keepShown, matchesStudentFilters, shownSelected } from "@/lib/studentFilters";
 import { YEARS } from "@/lib/students";
 import { useSemester } from "@/contexts/semesterContext";
 import { useSectionData } from "@/hooks/useTracking";
@@ -94,9 +97,6 @@ const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
   { value: "all", label: "All" },
 ];
 
-/** Batch 16: value ng filter para sa walang Subject code */
-const NO_SUBJECT = "__none__";
-
 /** Mga natatanging halaga (walang blangko), ayon sa abakada */
 function distinct(values: (string | null | undefined)[]) {
   return [...new Set(values.map((v) => (v ?? "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
@@ -158,9 +158,8 @@ export default function Students() {
   // Batch 19: ?placement=unplaced (galing sa abiso na naisara ang mga application)
   const [placement, setPlacement] = useState<PlacementFilter>(() => placementFrom(new URLSearchParams(window.location.search).get("placement")));
   const [account, setAccount] = useState<AccountFilter>(() => accountFrom(new URLSearchParams(window.location.search).get("account")));
-  // Batch 16: filter ayon sa Course code at Subject code
+  // Batch 16: filter ayon sa Course code (ang Subject code at Sex at birth ay nasa useStudentFilters)
   const [courseFilter, setCourseFilter] = useState("");
-  const [subjectFilter, setSubjectFilter] = useState("");
   // Batch 16: pinili para sa bulk (mga id; nananatili kahit lumipat ng pahina)
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [page, setPage] = useState(1);
@@ -219,6 +218,9 @@ export default function Students() {
     }
   }, []);
   const students = useMemo(() => data?.students ?? [], [data]);
+  // Subject code at Sex at birth (iisa sa lahat ng listahan); bumabalik sa "All" kapag nagpalit ng semester
+  const studentFilters = useStudentFilters(students, String(semesterId));
+  const studentFilterValue = studentFilters.filters;
   const q = search.trim().toLowerCase();
 
   const active = students.filter((s) => !s.archived);
@@ -241,9 +243,7 @@ export default function Students() {
       if (placement === "unplaced" && s.companyName) return false;
       // Batch 16: ayon sa badge (Student.accountDisplay)
       if (courseFilter && (s.subjectCode ?? "").trim().toLowerCase() !== courseFilter.toLowerCase()) return false;
-      if (subjectFilter === NO_SUBJECT && (s.ojtSubjectCode ?? "").trim()) return false;
-      if (subjectFilter && subjectFilter !== NO_SUBJECT
-        && (s.ojtSubjectCode ?? "").trim().toLowerCase() !== subjectFilter.toLowerCase()) return false;
+      if (!matchesStudentFilters(s, studentFilterValue)) return false;
       const state = accountStateOf(s);
       if (account === "registered" && state !== "REGISTERED") return false;
       if (account === "imported" && state !== "IMPORTED") return false;
@@ -256,15 +256,35 @@ export default function Students() {
       // Batch 18: ang dating mga field, at ang teksto ng mga nakikitang column
       return matchesSearch(s, q, shownKey.split(",") as typeof shown);
     });
-  }, [students, status, year, placement, account, courseFilter, subjectFilter, q, shownKey]);
+  }, [students, status, year, placement, account, courseFilter, studentFilterValue, q, shownKey]);
+  // Kapag nagbago ang Subject code o Sex at birth: ang mga natago ay inaalis sa pagpili (hindi sila mababago)
+  const studentFiltersKey = filterKey(studentFilterValue);
+  const [prevFiltersKey, setPrevFiltersKey] = useState(studentFiltersKey);
+  if (prevFiltersKey !== studentFiltersKey) {
+    setPrevFiltersKey(studentFiltersKey);
+    setSelectedIds((cur) => keepShown(cur, filtered.map((s) => s.id)));
+  }
+  /** Ibinabalik ang lahat ng filter at ang search sa simula */
+  function clearFilters() {
+    setSearch("");
+    setStatus("active");
+    setYear("");
+    setPlacement("all");
+    setAccount("all");
+    setCourseFilter("");
+    studentFilters.clear();
+    setPage(1);
+  }
   // Batch 18: ayon sa piniling ayos (default: apelyido, saka pangalan, gaya ng dati)
   const sorted = useMemo(() => sortStudents(filtered, view.sort), [filtered, view.sort]);
 
   // Batch 16: mga Course code at Subject code na nasa semester (para sa filter)
   const courseCodes = useMemo(() => distinct(students.map((s) => s.subjectCode)), [students]);
-  const subjectCodes = useMemo(() => distinct(students.map((s) => s.ojtSubjectCode)), [students]);
-  const someWithoutSubject = students.some((s) => !(s.ojtSubjectCode ?? "").trim());
-  const selectedRows = useMemo(() => students.filter((s) => selectedIds.has(s.id)), [students, selectedIds]);
+  // Ang bulk ay para lang sa napili na nakikita sa kasalukuyang filter
+  const selectedRows = useMemo(() => {
+    const ids = new Set(shownSelected(selectedIds, filtered.map((s) => s.id)));
+    return filtered.filter((s) => ids.has(s.id));
+  }, [filtered, selectedIds]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
@@ -555,22 +575,14 @@ export default function Students() {
                     ))}
                   </NativeSelect>
                 )}
-                {(subjectCodes.length > 0 || subjectFilter) && (
-                  <NativeSelect
-                    aria-label="Filter by subject code"
-                    value={subjectFilter}
-                    onChange={(e) => {
-                      setSubjectFilter(e.target.value);
-                      setPage(1);
-                    }}
-                  >
-                    <NativeSelectOption value="">All subject codes</NativeSelectOption>
-                    {subjectCodes.map((c) => (
-                      <NativeSelectOption key={c} value={c}>{c}</NativeSelectOption>
-                    ))}
-                    {someWithoutSubject && <NativeSelectOption value={NO_SUBJECT}>No subject code</NativeSelectOption>}
-                  </NativeSelect>
-                )}
+                <StudentFilterSelects
+                  value={studentFilterValue}
+                  options={studentFilters.options}
+                  onChange={(next) => {
+                    studentFilters.setFilters(next);
+                    setPage(1);
+                  }}
+                />
               </div>
               <div className="flex flex-wrap items-center gap-1">
                 <TableSettings
@@ -636,11 +648,13 @@ export default function Students() {
             {!loading && data && (
               <>
                 {filtered.length === 0 ? (
-                  <p className="rounded-xl border bg-card py-16 text-center text-sm text-muted-foreground">
-                    {students.length === 0
-                      ? "No students yet. Import your class list, or add a student."
-                      : "No students match your filters."}
-                  </p>
+                  students.length === 0 ? (
+                    <p className="rounded-xl border bg-card py-16 text-center text-sm text-muted-foreground">
+                      No students yet. Import your class list, or add a student.
+                    </p>
+                  ) : (
+                    <NoStudentsMatch onClear={clearFilters} className="rounded-xl border bg-card py-16" />
+                  )
                 ) : (
                   <>
                   {pageAllSelected && !allFilteredSelected && (

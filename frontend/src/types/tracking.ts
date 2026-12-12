@@ -51,6 +51,8 @@ export interface TrackingStudent {
   accountState?: string | null;
   /** Batch 16: Subject code */
   ojtSubjectCode?: string | null;
+  /** Sex at birth (naka-store bilang gender), para sa filter ng listahan */
+  gender?: string | null;
 }
 
 export type EvaluationKey = "MIDTERM_EVALUATION" | "FINAL_EVALUATION";
@@ -64,6 +66,8 @@ export interface EvaluationStudent {
   subjectCode: string;
   /** Batch 16: Subject code */
   ojtSubjectCode?: string | null;
+  /** Sex at birth (naka-store bilang gender), para sa filter ng listahan */
+  gender?: string | null;
   status: TrackingStatus;
   open: boolean;
 }

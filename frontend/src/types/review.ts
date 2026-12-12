@@ -22,6 +22,8 @@ interface ReviewStudentBase {
   subjectCode: string;
   /** Batch 16: Subject code (hal. C223-C224) */
   ojtSubjectCode?: string | null;
+  /** Sex at birth (naka-store bilang gender), para sa filter ng listahan */
+  gender?: string | null;
 }
 
 export interface WeeklyReviewStudent extends ReviewStudentBase {

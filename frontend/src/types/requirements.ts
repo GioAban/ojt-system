@@ -94,6 +94,10 @@ export interface SubmissionStudent {
   comment?: string | null;
   /** Ang photo version ng student (null kapag walang photo), para sa avatar sa itaas */
   photoVersion?: string | null;
+  /** Subject code (ojt_subject_code), para sa filter ng listahan */
+  ojtSubjectCode?: string | null;
+  /** Sex at birth (naka-store bilang gender), para sa filter ng listahan */
+  gender?: string | null;
 }
 
 export interface SubmissionsData {

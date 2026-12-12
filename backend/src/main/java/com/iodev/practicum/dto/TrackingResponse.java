@@ -44,5 +44,6 @@ public record TrackingResponse(
             /* Batch 16: Subject code */
             String ojtSubjectCode,
             /* Batch 21: mga requirement na hindi para sa student na ito (N/A; may naiwang status kung may file) */
-            List<Long> notRequired) {}
+            List<Long> notRequired,
+            /* Sex at birth (naka-store bilang gender), para sa filter ng listahan */ String gender) {}
 }

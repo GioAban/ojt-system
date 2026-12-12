@@ -134,7 +134,7 @@ public class TrackingController {
                 s.getStartTrainingDate() == null || s.getStartTrainingDate().isBlank() ? null
                         : s.getStartTrainingDate().substring(0, Math.min(10, s.getStartTrainingDate().length())),
                 s.getEndTrainingDate() == null ? null : s.getEndTrainingDate().toString(),
-                s.accountDisplay(java.time.LocalDateTime.now()), s.getOjtSubjectCode(), notRequired));
+                s.accountDisplay(java.time.LocalDateTime.now()), s.getOjtSubjectCode(), notRequired, s.getGender()));
         }
 
         return ResponseEntity.ok(new TrackingResponse(semesterId, normalizedType, columns, rows));
@@ -144,10 +144,11 @@ public class TrackingController {
 
     /** ojtSubjectCode: Batch 16, ang Subject code */
     public record EvaluationStudent(Long id, String studentNumber, String firstname, String lastname,
-                                    String middleInitial, String subjectCode, String status, boolean open, String ojtSubjectCode) {
+                                    String middleInitial, String subjectCode, String status, boolean open, String ojtSubjectCode,
+                                    /* Sex at birth (naka-store bilang gender), para sa filter ng listahan */ String gender) {
         public EvaluationStudent(Long id, String studentNumber, String firstname, String lastname,
                                  String middleInitial, String subjectCode, String status, boolean open) {
-            this(id, studentNumber, firstname, lastname, middleInitial, subjectCode, status, open, null);
+            this(id, studentNumber, firstname, lastname, middleInitial, subjectCode, status, open, null, null);
         }
     }
 
@@ -183,7 +184,8 @@ public class TrackingController {
         for (Student s : studentRepository.findForTracking(coordinator.getId(), semesterId)) {
             rows.add(new EvaluationStudent(s.getId(), s.getStudentNumber(), s.getFirstname(), s.getLastname(),
                     s.getMiddleInitial(), s.getSubjectCode(),
-                    statuses.getOrDefault(s.getId(), "ASSIGNED"), EvaluationAccess.isOpen(s, key), s.getOjtSubjectCode()));
+                    statuses.getOrDefault(s.getId(), "ASSIGNED"), EvaluationAccess.isOpen(s, key), s.getOjtSubjectCode(),
+                    s.getGender()));
         }
 
         EvaluationItem item = requirement == null ? null

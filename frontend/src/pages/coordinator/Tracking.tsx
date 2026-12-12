@@ -17,6 +17,9 @@ import { getErrorMessage } from "@/lib/errors";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { useSectionData, useSemesterSelection } from "@/hooks/useTracking";
+import { useStudentFilters } from "@/hooks/useStudentFilters";
+import { NoStudentsMatch, StudentFilterSelects } from "@/components/students/StudentFilterSelects";
+import { filterKey, matchesStudentFilters } from "@/lib/studentFilters";
 import { readNumber, readParam, readText, useUrlState } from "@/hooks/useTrackingUrlState";
 import type {
   EmployabilityLevel,
@@ -410,6 +413,9 @@ export default function Tracking() {
 
   const { data, error, loading, reload, refresh, update } =
     useSectionData<TrackingData>("/coordinator/tracking", semesterId, { type });
+  // Subject code at Sex at birth: para sa lahat ng view ng Tracking; bumabalik sa "All" kapag nagpalit ng semester
+  const studentFilters = useStudentFilters(data?.students, String(semesterId));
+  const studentFilterValue = studentFilters.filters;
 
   // "Open in Tracking": ipakita ang row ng student, saka alisin ang highlight pagkalipas ng ilang segundo
   const focusReady = focusId !== null && (data?.students ?? []).some((x) => x.id === focusId);
@@ -443,7 +449,7 @@ export default function Tracking() {
   };
 
   const filtered = useMemo(() => {
-    let rows = data?.students ?? [];
+    let rows = (data?.students ?? []).filter((s) => matchesStudentFilters(s, studentFilterValue));
 
     if (showPlacement && placementFilter !== "all") {
       rows = rows.filter((s) =>
@@ -472,7 +478,19 @@ export default function Tracking() {
         .toLowerCase()
         .includes(q),
     );
-  }, [data, search, showPlacement, showCompletion, placementFilter, ojtFilter, needFilter]);
+  }, [data, search, showPlacement, showCompletion, placementFilter, ojtFilter, needFilter, studentFilterValue]);
+
+  /** May filter o search (para sa "No students match these filters") */
+  const anyFilter = search.trim() !== "" || placementFilter !== "all" || ojtFilter !== "all" || needFilter !== "all"
+    || studentFilters.active;
+  function clearFilters() {
+    setSearch("");
+    setPlacementFilter("all");
+    setOjtFilter("all");
+    setNeedFilter("all");
+    studentFilters.clear();
+    setPage(1);
+  }
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
@@ -486,6 +504,7 @@ export default function Tracking() {
     filtered.map((s) => s.id),
     pageRows.map((s) => s.id),
     String(semesterId),
+    filterKey(studentFilterValue),
   );
 
   const visibleRequirements = (data?.requirements ?? []).filter(
@@ -775,7 +794,8 @@ export default function Tracking() {
         description="Monitor student requirements, weekly reports, daily time records, MOA, and company placement."
       />
 
-      <div className="mb-3 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+      {/* Magkatabi lang ang tabs at ang toolbar sa napakalapad na screen (may dalawang filter na ang toolbar) */}
+      <div className="mb-3 flex flex-col gap-3 2xl:flex-row 2xl:items-center 2xl:justify-between">
         <Tabs
           value={companyInfoTab ? "company-info" : type}
           onValueChange={(value) => {
@@ -822,6 +842,15 @@ export default function Tracking() {
               }}
             />
           </div>
+
+          <StudentFilterSelects
+            value={studentFilterValue}
+            options={studentFilters.options}
+            onChange={(next) => {
+              studentFilters.setFilters(next);
+              setPage(1);
+            }}
+          />
 
           {activeView === "requirements" && (
             <>
@@ -929,6 +958,8 @@ export default function Tracking() {
           semesterId={semesterId}
           semesterName={semesterName}
           search={search}
+          filters={studentFilterValue}
+          onClearFilters={clearFilters}
           addOpen={addWeekOpen}
           onAddOpenChange={setAddWeekOpen}
         />
@@ -939,6 +970,8 @@ export default function Tracking() {
           semesterId={semesterId}
           semesterName={semesterName}
           search={search}
+          filters={studentFilterValue}
+          onClearFilters={clearFilters}
           addOpen={addMonthOpen}
           onAddOpenChange={setAddMonthOpen}
         />
@@ -950,6 +983,8 @@ export default function Tracking() {
           semesterId={semesterId}
           evaluationKey={evaluationKey}
           search={search}
+          filters={studentFilterValue}
+          onClearFilters={clearFilters}
         />
       )}
 
@@ -1150,6 +1185,7 @@ export default function Tracking() {
                       requirements={visibleRequirements}
                       offset={offset}
                       onReview={(student, requirement) => setReviewTarget({ student, requirement })}
+                      empty={anyFilter && allStudents.length > 0 ? <NoStudentsMatch onClear={clearFilters} /> : undefined}
                     />
                   </div>
                 )}
@@ -1366,7 +1402,9 @@ export default function Tracking() {
                           colSpan={emptyColSpan}
                           className="py-10 text-center text-muted-foreground"
                         >
-                          No students found.
+                          {anyFilter && allStudents.length > 0
+                            ? <NoStudentsMatch onClear={clearFilters} className="py-0" />
+                            : "No students found."}
                         </TableCell>
                       </TableRow>
                     )}

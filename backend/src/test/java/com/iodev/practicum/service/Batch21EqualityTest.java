@@ -346,8 +346,9 @@ class Batch21EqualityTest {
 
     /** Mga bagong field ng Batch 21 lang ang puwedeng madagdag; ang iba ay dapat kapareho ng dati */
     // photoVersion: ang avatar sa review (null dito, walang photo ang mga student ng mundong ito)
+    // gender, ojtSubjectCode: para sa filter ng Subject code at Sex at birth sa mga listahan (dagdag lang)
     static final Set<String> NEW_FIELDS = Set.of("appliesTo", "applicableCount", "classSize", "noGenderCount", "notRequired", "required",
-            "photoVersion");
+            "photoVersion", "gender", "ojtSubjectCode");
 
     JsonNode withoutNewFields(JsonNode after, JsonNode before) {
         if (after == null || before == null) return after;

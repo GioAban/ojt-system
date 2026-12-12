@@ -6,6 +6,8 @@ import { formatPeriod } from "@/lib/dates";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { useRowSelection } from "@/hooks/useRowSelection";
+import { NoStudentsMatch } from "@/components/students/StudentFilterSelects";
+import { filterKey, filtersActive, matchesStudentFilters, type StudentFilterValue } from "@/lib/studentFilters";
 import { useSectionData } from "@/hooks/useTracking";
 import type { TrackingStatus } from "@/types/tracking";
 import type { WeeklyColumn } from "@/types/trackingSections";
@@ -126,6 +128,9 @@ interface WeeklyPanelProps {
   semesterId: number;
   semesterName: string;
   search: string;
+  /** Subject code at Sex at birth (galing sa Tracking; AND sa search) */
+  filters: StudentFilterValue;
+  onClearFilters: () => void;
   addOpen: boolean;
   onAddOpenChange: (open: boolean) => void;
 }
@@ -134,6 +139,8 @@ export function WeeklyPanel({
   semesterId,
   semesterName,
   search,
+  filters,
+  onClearFilters,
   addOpen,
   onAddOpenChange,
 }: WeeklyPanelProps) {
@@ -160,9 +167,15 @@ export function WeeklyPanel({
     setPrevSearch(search);
     setPage(1);
   }
+  const filtersKey = filterKey(filters);
+  const [prevFilters, setPrevFilters] = useState(filtersKey);
+  if (prevFilters !== filtersKey) {
+    setPrevFilters(filtersKey);
+    setPage(1);
+  }
 
   const filtered = useMemo(() => {
-    const rows = data?.students ?? [];
+    const rows = (data?.students ?? []).filter((s) => matchesStudentFilters(s, filters));
     const q = search.trim().toLowerCase();
     if (!q) return rows;
     return rows.filter((s) =>
@@ -170,7 +183,8 @@ export function WeeklyPanel({
         .toLowerCase()
         .includes(q),
     );
-  }, [data, search]);
+  }, [data, search, filters]);
+  const anyFilter = search.trim() !== "" || filtersActive(filters);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
@@ -184,6 +198,7 @@ export function WeeklyPanel({
     filtered.map((s) => s.id),
     pageRows.map((s) => s.id),
     String(semesterId),
+    filtersKey,
   );
 
   const columns = useHiddenColumns("tracking-weekly");
@@ -441,7 +456,9 @@ export function WeeklyPanel({
                       colSpan={6 + columnCount}
                       className="py-10 text-center text-muted-foreground"
                     >
-                      No students found.
+                      {anyFilter && (data?.students.length ?? 0) > 0
+                        ? <NoStudentsMatch onClear={onClearFilters} className="py-0" />
+                        : "No students found."}
                     </TableCell>
                   </TableRow>
                 )}
