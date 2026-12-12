@@ -3,6 +3,7 @@
 // piliin ng coordinator ang "Add them". Hindi kailanman awtomatiko (baka naipasa na ang report).
 import { hteStudentIds, missingStudents, visibleHte } from "@/lib/hteReport";
 import { buildListRows, visibleUnits } from "@/lib/listTemplates";
+import { liveStudents } from "@/lib/reportStudentFilters";
 import type { HteContent, ListContent, ListRow, ReportSource, ReportStudent } from "@/types/reports";
 
 /** Pangalan sa screen (hindi ang anyo sa papel): "Abad, Ana M." */
@@ -105,7 +106,8 @@ export function listCoverage(content: ListContent, source: ReportSource): Covera
   }
 
   const shown = new Set<number>();
-  for (const u of visibleUnits(content)) if (u.kind === "row" && u.row.refs) shown.add(u.row.refs.studentId);
+  // Kasama ang filter ng Subject code at Sex at birth (ayon sa kasalukuyang record ng student)
+  for (const u of visibleUnits(content, liveStudents(source))) if (u.kind === "row" && u.row.refs) shown.add(u.row.refs.studentId);
   let hidden = 0;
   for (const id of studentsInReport) if (live.has(id) && !shown.has(id)) hidden++;
 

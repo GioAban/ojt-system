@@ -8,6 +8,7 @@ import { listLayout } from "@/lib/listLayout";
 import type { CellSpec } from "@/lib/reportFields";
 import { cellOf, orderedColumns, visibleUnits, type ListUnit } from "@/lib/listTemplates";
 import { STRIPE, shownCell } from "@/lib/reportDisplay";
+import type { LiveStudents } from "@/lib/reportStudentFilters";
 import type { ListContent, ListRow, PendingMap, ReportContext } from "@/types/reports";
 
 const CELL: CSSProperties = { border: "1px solid #000", padding: "4px 6px", verticalAlign: "top", overflowWrap: "anywhere" };
@@ -29,8 +30,10 @@ export interface ListEditBindings {
 }
 
 /** Ang papel ng isang listahan; iisang component para sa builder, preview, print at PDF */
-export function ListSheet({ content: c, title, context, mode, edit, manual }: {
+export function ListSheet({ content: c, title, context, mode, edit, manual, students }: {
   content: ListContent;
+  /** Mga student ng semester ngayon (para sa filter ng Subject code at Sex at birth) */
+  students?: LiveStudents;
   title: string;
   context: ReportContext;
   mode: SheetMode;
@@ -40,13 +43,13 @@ export function ListSheet({ content: c, title, context, mode, edit, manual }: {
 }) {
   const editing = mode === "edit" && edit !== undefined;
   const columns = orderedColumns(c);
-  const units = visibleUnits(c);
+  const units = visibleUnits(c, students);
   const display = c.display;
   const numbered = display.rowNumbers;
   // Halinhinang kulay: bawat row sa loob ng pangkat
   const stripeOf = new Map<string, boolean>();
   units.forEach((u) => { if (u.kind === "row") stripeOf.set(u.key, display.striped && u.number % 2 === 0); });
-  const layout = listLayout(c);
+  const layout = listLayout(c, students);
   const semesterLine = [context.term, context.schoolYear].filter(Boolean).join(" ") || context.semesterName;
 
   const titleBlock = (

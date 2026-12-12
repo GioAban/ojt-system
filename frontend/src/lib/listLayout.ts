@@ -2,6 +2,7 @@
 
 import { FONT_PX, MARGINS, paperSize } from "@/lib/paperExport";
 import { cellOf, orderedColumns, visibleUnits } from "@/lib/listTemplates";
+import type { LiveStudents } from "@/lib/reportStudentFilters";
 import type { ListContent } from "@/types/reports";
 
 /** Padding at border ng isang cell */
@@ -42,13 +43,13 @@ export interface ListLayout {
   tight: boolean;
 }
 
-export function listLayout(c: ListContent): ListLayout {
+export function listLayout(c: ListContent, live?: LiveStudents): ListLayout {
   const px = FONT_PX[c.settings.fontSize].px;
   const margin = MARGINS[c.settings.margins];
   const available = paperSize(c.settings.orientation, c.settings.paper).width - margin.left - margin.right;
   const columns = orderedColumns(c);
   const numbered = c.display?.rowNumbers !== false;
-  const units = visibleUnits(c);
+  const units = visibleUnits(c, live);
   const regular = `${px}px Arial, Helvetica, sans-serif`;
   const bold = `bold ${px}px Arial, Helvetica, sans-serif`;
   const cap = available * MAX_WORD_SHARE;

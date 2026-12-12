@@ -347,6 +347,12 @@ export interface ListContent {
   template: ListTemplate;
   /** column key -> napiling value; wala = lahat */
   filters: Record<string, string>;
+  /**
+   * Filter ng Subject code at Sex at birth ayon sa kasalukuyang record ng student (hindi sa teksto ng cell).
+   * Hiwalay sa `filters` para hindi magbanggaan sa column key. Wala = lahat (lahat ng lumang report).
+   * "" = lahat; "__none__" = walang laman; iba = ang halaga.
+   */
+  studentFilters?: { subject: string; sex: string };
   /** Mga column na ipinapakita */
   columns: string[];
   sort: { key: string; dir: "asc" | "desc" };

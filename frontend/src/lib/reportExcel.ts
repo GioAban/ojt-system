@@ -5,6 +5,7 @@ import { signatoryRows, type ManualSignatory, type SignAlign } from "@/lib/manua
 import { annualColumns } from "@/lib/annualReport";
 import { hteColumnsOf, resolveTitle } from "@/lib/hteCells";
 import { cellOf, orderedColumns, visibleUnits } from "@/lib/listTemplates";
+import type { LiveStudents } from "@/lib/reportStudentFilters";
 import { EXCEL_DATE_FORMAT, blankText, displayOf, formatDates } from "@/lib/reportDisplay";
 import { FOOTER_ASPECT, FOOTER_SRC, paperInches } from "@/lib/reportFooter";
 import { isJpeg, withFooterPicture, type FooterPicture } from "@/lib/xlsxFooter";
@@ -280,10 +281,11 @@ export async function downloadExcel(doc: ExcelDocument) {
 /** Blangkong cell ayon sa Advanced (ang petsa ay nananatiling petsa para sa Excel) */
 const filled = (value: string, display: DisplaySettings) => (value.trim() ? value : blankText(display.blank));
 
-export function listExcel(c: ListContent, title: string, context: ReportContext): ExcelDocument {
+/** @param live ang mga student ng semester (para sa filter ng Subject code at Sex at birth) */
+export function listExcel(c: ListContent, title: string, context: ReportContext, live?: LiveStudents): ExcelDocument {
   const columns = orderedColumns(c);
   const display = displayOf(c.display);
-  const rows: ExcelRow[] = visibleUnits(c).map((u) => (u.kind === "group"
+  const rows: ExcelRow[] = visibleUnits(c, live).map((u) => (u.kind === "group"
     ? { group: `${u.label} (${u.count})` }
     : {
         cells: [

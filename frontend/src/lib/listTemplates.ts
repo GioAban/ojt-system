@@ -5,6 +5,9 @@ import { bandFor } from "@/lib/evaluationForm";
 import { formatGender, formatLongDate, formatStudentName } from "@/lib/hteReport";
 import { displayOf } from "@/lib/reportDisplay";
 import {
+  parseStudentFilters, rowPassesStudentFilters, studentFilterActive, studentFiltersOf, type LiveStudents,
+} from "@/lib/reportStudentFilters";
+import {
   DEFAULT_DISPLAY, DEFAULT_PAGE_SETTINGS,
   type ListContent, type ListGroupBy, type PageSettings, type ListRow, type ListTemplate, type ReportSource, type ReportStudent, type TrackingStatus,
 } from "@/types/reports";
@@ -348,6 +351,7 @@ export function parseListContent(raw: unknown): ListContent | null {
   if (!c.template || !isListTemplate(c.template) || !Array.isArray(c.rows)) return null;
   const known = new Set(columnKeys(c.template));
   const d = defaultListView(c.template);
+  const studentFilters = parseStudentFilters(c.studentFilters);
   return {
     template: c.template,
     filters: c.filters && typeof c.filters === "object" ? c.filters : d.filters,
@@ -364,6 +368,8 @@ export function parseListContent(raw: unknown): ListContent | null {
     subtitle: typeof c.subtitle === "string" ? c.subtitle : "",
     groupBy: GROUP_BY_OPTIONS.some((o) => o.value === c.groupBy) ? (c.groupBy as ListGroupBy) : "template",
     display: displayOf(c.display),
+    // Subject code at Sex at birth: wala sa lumang kopya (= lahat)
+    ...(studentFilters ? { studentFilters } : {}),
   };
 }
 
@@ -388,13 +394,18 @@ export type ListUnit =
   | { kind: "group"; key: string; label: string; count: number }
   | { kind: "row"; key: string; row: ListRow; number: number };
 
-/** Ang mga ipi-print: naka-filter, naka-ayos at naka-pangkat, gamit ang mga edit */
-export function visibleUnits(c: ListContent): ListUnit[] {
+/**
+ * Ang mga ipi-print: naka-filter, naka-ayos at naka-pangkat, gamit ang mga edit.
+ * @param live ang mga student ng semester ngayon (para sa Subject code at Sex at birth). Kapag may filter ng student,
+ *   ang row ng student na wala rito ay nakatago; kapag walang filter ng student, hindi ito ginagamit.
+ */
+export function visibleUnits(c: ListContent, live?: LiveStudents): ListUnit[] {
   const filters = Object.entries(c.filters).filter(([, v]) => v);
+  const byStudent = studentFilterActive(c) ? studentFiltersOf(c) : null;
   const rows = c.rows.filter((r) => filters.every(([k, v]) => {
     const value = cellOf(c, r, k);
     return v === NONE ? !value : value === v;
-  }));
+  }) && (byStudent === null || rowPassesStudentFilters(r, byStudent, live)));
   const dir = c.sort.dir === "asc" ? 1 : -1;
   // Pangkat: ang sariling pangkat ng listahan, wala, o ayon sa company, section o status
   const blankGroup: Record<string, string> = { company: "No HTE yet", section: "No course", status: "No status" };

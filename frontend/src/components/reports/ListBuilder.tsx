@@ -11,8 +11,10 @@ import {
 } from "@/lib/listTemplates";
 import { listLayout } from "@/lib/listLayout";
 import { addMissingRows, listCoverage, updateChangedRows } from "@/lib/reportCoverage";
+import { liveStudents, studentFiltersOf, withStudentFilters } from "@/lib/reportStudentFilters";
 import { useConnection } from "@/offline/connection";
 import { ReportCoverage } from "@/components/reports/ReportCoverage";
+import { ReportFilterChip, ReportStudentFilters } from "@/components/reports/ReportStudentFilters";
 import { paperSize } from "@/lib/paperExport";
 import { downloadExcel, listExcel } from "@/lib/reportExcel";
 import { listCellSpec } from "@/lib/reportFields";
@@ -82,6 +84,8 @@ export function ListBuilder({ template, reportId }: { template: ListTemplate; re
 
   // Batch 15: sino ang bago, sino ang wala na, at aling row ang nagbago (sa halip na "may nagbago" lang)
   const coverage = useMemo(() => (content && source ? listCoverage(content, source) : null), [content, source]);
+  // Mga student ng semester ngayon: ang batayan ng filter ng Subject code at Sex at birth (hindi ang teksto sa table)
+  const live = useMemo(() => (source ? liveStudents(source) : undefined), [source]);
   const { online } = useConnection();
 
   const mutate = (fn: (c: ListContent) => ListContent, key?: string) => {
@@ -133,8 +137,11 @@ export function ListBuilder({ template, reportId }: { template: ListTemplate; re
   const ctx = source.context;
   const info = templateInfo(template);
   const columns = templateColumns(template);
-  const units = visibleUnits(c);
+  const units = visibleUnits(c, live);
   const shown = units.filter((u) => u.kind === "row").length;
+  const studentFilters = studentFiltersOf(c);
+  /** Inaalis ang lahat ng filter, pati Subject code at Sex at birth */
+  const clearFilters = (cur: ListContent) => withStudentFilters({ ...cur, filters: {} }, { subject: "", sex: "" });
   const paperWidth = paperSize(c.settings.orientation, c.settings.paper).width;
   const editedCount = Object.values(c.overrides).reduce((n, e) => n + Object.keys(e).length, 0);
   const coverageProps = (cov: NonNullable<typeof coverage>) => ({
@@ -148,7 +155,7 @@ export function ListBuilder({ template, reportId }: { template: ListTemplate; re
       mutate((cur) => updateChangedRows(cur, source));
       notify.success("Rows updated from the system. Your report-only edits were kept.");
     },
-    onClearFilters: () => mutate((cur) => ({ ...cur, filters: {} }), "filters"),
+    onClearFilters: () => mutate(clearFilters, "filters"),
   });
   const editMode = session.editMode;
   const manual = { items: sign.items, showBuiltIn: false };
@@ -232,6 +239,7 @@ export function ListBuilder({ template, reportId }: { template: ListTemplate; re
         reportOnlyCount={session.reportOnlyCount}
         onReload={() => setConfirm("regenerate")}
         onPreview={() => setShowPreview(true)}
+        filterNote={<ReportFilterChip value={studentFilters} className="order-last basis-full sm:order-none sm:ml-auto sm:basis-auto sm:max-w-96" />}
       />
 
       {coverage && <ReportCoverage {...coverageProps(coverage)} />}
@@ -271,7 +279,7 @@ export function ListBuilder({ template, reportId }: { template: ListTemplate; re
                 onChange={(v) => mutate((cur) => ({ ...cur, footerText: v }), "footer")} />
             </SettingsSection>
 
-            <SettingsSection title="Data and filters" count={shown} onReset={() => mutate((cur) => ({ ...cur, filters: {} }))}>
+            <SettingsSection title="Data and filters" count={shown} onReset={() => mutate(clearFilters)}>
               <FixedInfo items={[
                 { label: "Semester", value: ctx.semesterName },
                 { label: "Course", value: ctx.programAbbreviation || ctx.programName },
@@ -294,6 +302,11 @@ export function ListBuilder({ template, reportId }: { template: ListTemplate; re
                   />
                 );
               })}
+              <ReportStudentFilters
+                source={source}
+                value={studentFilters}
+                onChange={(next) => mutate((cur) => withStudentFilters(cur, next), "studentFilters")}
+              />
             </SettingsSection>
 
             <SettingsSection title="Columns" count={c.columns.length} onReset={() => setColumns([...defaults.columns])}>
@@ -344,7 +357,7 @@ export function ListBuilder({ template, reportId }: { template: ListTemplate; re
               There are no records for this semester yet. Regenerate this list once there are.
             </p>
           )}
-          {listLayout(c).tight && (
+          {listLayout(c, live).tight && (
             <p className="mb-2 text-sm text-muted-foreground">
               These columns don't fit on this page without splitting words. Hide a column, or use landscape or a smaller font in Page.
             </p>
@@ -355,6 +368,7 @@ export function ListBuilder({ template, reportId }: { template: ListTemplate; re
                 content={c}
                 title={title}
                 context={ctx}
+                students={live}
                 mode={editMode ? "edit" : "preview"}
                 edit={editMode ? bindings : undefined}
                 manual={{
@@ -379,9 +393,14 @@ export function ListBuilder({ template, reportId }: { template: ListTemplate; re
         settings={c.settings}
         onSettings={(settings) => mutate((cur) => ({ ...cur, settings }), "settings")}
         allowOrientation
-        onExcel={() => downloadExcel({ ...listExcel(c, title || info.title, ctx), signatories: manual.items })}
-        notice={coverage && <ReportCoverage {...coverageProps(coverage)} variant="preview" />}
-        renderSheet={(mode) => <ListSheet content={c} title={title} context={ctx} mode={mode} manual={manual} />}
+        onExcel={() => downloadExcel({ ...listExcel(c, title || info.title, ctx, live), signatories: manual.items })}
+        notice={(
+          <>
+            <ReportFilterChip value={studentFilters} />
+            {coverage && <ReportCoverage {...coverageProps(coverage)} variant="preview" />}
+          </>
+        )}
+        renderSheet={(mode) => <ListSheet content={c} title={title} context={ctx} students={live} mode={mode} manual={manual} />}
       />
 
       <ConfirmDialog

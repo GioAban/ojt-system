@@ -7,6 +7,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { EditModeSwitch } from "@/components/reports/editor/EditModeSwitch";
+import type { ReactNode } from "react";
 import { SYNC_TEXT, type SyncStatus } from "@/hooks/useReportDraft";
 
 interface EditorToolbarProps {
@@ -40,6 +41,8 @@ interface EditorToolbarProps {
   onDiscardChanges?: () => void;
   /** Mga edit sa report lang ngayong Edit mode (hiwalay na maliit na label; hindi kasama sa bilang ng database) */
   reportOnlyCount?: number;
+  /** Paalala sa tabi ng Preview (hal. "Filtered: …" ng mga listahan); sa screen lang */
+  filterNote?: ReactNode;
 }
 
 /** Manipis na toolbar sa itaas ng papel (nakadikit sa ilalim ng top bar) */
@@ -169,6 +172,8 @@ export function EditorToolbar(p: EditorToolbarProps) {
             )}
           </DropdownMenuContent>
         </DropdownMenu>
+
+        {p.filterNote}
 
         <Button type="button" size="sm" onClick={p.onPreview}>
           <Eye className="h-3.5 w-3.5" />
