@@ -24,6 +24,10 @@ export const OFFLINE = "You're offline. Connect to change your photo.";
 export const OWN_PHOTO_PATH = "/student/profile/photo";
 export const coordinatorPhotoPath = (studentId: number) => `/coordinator/student-management/${studentId}/photo`;
 
+/** Ang avatar button at ang modal ng coordinator (para sa screen reader) */
+export const viewPhotoLabel = (name: string) => `View photo of ${name}`;
+export const photoOfLabel = (name: string) => `Photo of ${name}`;
+
 const IMAGE_NAME = /\.(jpe?g|png|webp|heic|heif|gif|bmp|avif)$/i;
 
 /** Bago buksan: uri at laki ng orihinal. Null kapag puwede. */

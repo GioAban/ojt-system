@@ -55,6 +55,8 @@ export interface CellDetail {
   updatedAt: string | null;
   /** Kapareho ng haba ng files: URL kapag link, null kapag file */
   links?: (string | null)[];
+  /** Ang photo version ng student (null kapag walang photo), para sa avatar sa itaas */
+  photoVersion?: string | null;
 }
 
 export interface CellResult {

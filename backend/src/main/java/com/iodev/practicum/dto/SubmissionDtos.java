@@ -26,7 +26,9 @@ public final class SubmissionDtos {
             Long studentId, String studentNumber, String firstname, String lastname,
             String middleInitial, String status, List<SubmissionFileDto> files,
             /* Batch 21: false = hindi para sa student (N/A; ang naiwang file ay mababasa lang) */
-            boolean required) {}
+            boolean required,
+            /* Ang photo version ng student (null kapag walang photo), para sa avatar sa review */
+            String photoVersion) {}
 
     public record SubmissionsResponse(
             Long requirementId, String title, String instructions, Timestamp dueDate,
@@ -42,7 +44,9 @@ public final class SubmissionDtos {
     public record PeriodStudentDto(
             Long studentId, String studentNumber, String firstname, String lastname,
             String middleInitial, String status, List<SubmissionFileDto> files,
-            String rating, BigDecimal hours, String comment) {}
+            String rating, BigDecimal hours, String comment,
+            /* Ang photo version ng student (null kapag walang photo), para sa avatar sa review */
+            String photoVersion) {}
 
     public record PeriodSubmissionsResponse(
             String kind, Long requirementId, String title, Timestamp dueDate, boolean archived,

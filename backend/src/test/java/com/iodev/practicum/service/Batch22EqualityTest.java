@@ -123,7 +123,9 @@ class Batch22EqualityTest extends Batch21EqualityTest {
     static final Pattern NEW_22 = Pattern.compile(
             "(waitingVerification|waitingStale|waitingStaleList|verification)(\\.|\\[|$)|accountStatus"
                     // Batch 29: bagong field (null sa lumang tinype na address o walang address)
-                    + "|\\.addressParts$");
+                    + "|\\.addressParts$"
+                    // Ang avatar sa review ng ipinasa: bagong field (null, walang photo ang mga student dito)
+                    + "|\\.photoVersion$");
 
     /** Mga field na sinasadyang magbago kapag naghihintay ang student */
     static final Pattern ACCOUNT_ONLY = Pattern.compile(

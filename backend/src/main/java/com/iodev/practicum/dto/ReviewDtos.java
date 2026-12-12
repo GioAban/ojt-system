@@ -54,13 +54,9 @@ public final class ReviewDtos {
     /**
      * links: kapareho ng haba ng files; ang URL kapag link ang item, null kapag file (Batch 11: FilePreview)
      */
+    /** photoVersion: ang photo version ng student (null kapag walang photo), para sa avatar sa "View work" */
     public record CellDetail(String status, String rating, BigDecimal hours, List<String> files, Timestamp updatedAt,
-                             List<String> links) {
-
-        public CellDetail(String status, String rating, BigDecimal hours, List<String> files, Timestamp updatedAt) {
-            this(status, rating, hours, files, updatedAt, List.of());
-        }
-    }
+                             List<String> links, String photoVersion) {}
 
     public record CellResult(ReviewCell cell, BigDecimal renderedHours) {}
 

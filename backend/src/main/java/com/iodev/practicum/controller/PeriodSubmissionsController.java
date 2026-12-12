@@ -179,7 +179,8 @@ public class PeriodSubmissionsController {
                 String status = stored;
 
                 rows.add(new PeriodStudentDto(s.getId(), s.getStudentNumber(), s.getFirstname(), s.getLastname(),
-                        s.getMiddleInitial(), status, files, rating, null, comment));
+                        s.getMiddleInitial(), status, files, rating, null, comment,
+                        com.iodev.practicum.service.StudentPhotoService.version(s)));
             }
 
             MonthlyWeeklyReport w = p.weekly();
@@ -214,7 +215,8 @@ public class PeriodSubmissionsController {
             String status = stored;
 
             rows.add(new PeriodStudentDto(s.getId(), s.getStudentNumber(), s.getFirstname(), s.getLastname(),
-                    s.getMiddleInitial(), status, files, null, hours, null));
+                    s.getMiddleInitial(), status, files, null, hours, null,
+                    com.iodev.practicum.service.StudentPhotoService.version(s)));
         }
 
         MonthlyDtr d = p.dtr();

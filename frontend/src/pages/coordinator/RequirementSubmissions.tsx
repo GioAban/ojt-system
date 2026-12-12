@@ -38,6 +38,7 @@ import type {
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { EvaluationReview, type EvaluationReviewHandle } from "@/components/evaluation/EvaluationReview";
 import { MaterialChip } from "@/components/requirements/MaterialChip";
+import { StudentPhotoAvatar } from "@/components/students/StudentPhoto";
 import {
   StatusPairDialog,
   type PairValues,
@@ -1269,7 +1270,10 @@ export default function RequirementSubmissions({
                 </button>
 
                 <div className="flex flex-wrap items-center gap-3 border-b pb-4">
-                  <Initials student={selected} className="h-10 w-10 text-sm" />
+                  {/* Ang photo ng student (nabubuksan nang mas malaki); ang dating initials kapag wala */}
+                  <StudentPhotoAvatar studentId={selected.studentId} firstname={selected.firstname}
+                    lastname={selected.lastname} name={nameOf(selected)} photoVersion={selected.photoVersion}
+                    className="h-10 w-10 text-sm" fallback={<Initials student={selected} className="h-10 w-10 text-sm" />} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-lg font-medium">
                       {nameOf(selected)}

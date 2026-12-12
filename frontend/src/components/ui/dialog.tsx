@@ -62,15 +62,18 @@ function DialogContent({
   children,
   showCloseButton = true,
   size,
+  nestedBackdrop = false,
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
   size?: DialogSize
+  /** May sariling backdrop kahit nasa loob ng ibang dialog o sheet (para magsara sa pag-click sa labas) */
+  nestedBackdrop?: boolean
 }) {
   const sized = size !== undefined
   return (
     <DialogPortal>
-      <DialogOverlay />
+      <DialogOverlay forceRender={nestedBackdrop || undefined} />
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         data-size={size}

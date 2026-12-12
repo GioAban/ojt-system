@@ -215,20 +215,21 @@ public class ReviewController {
                                     @RequestParam Long itemId, Authentication authentication) {
         Ctx ctx = ctx(kind, studentId, itemId, authentication);
         if (ctx.error() != null) return ctx.error();
+        String photo = com.iodev.practicum.service.StudentPhotoService.version(ctx.student());
 
         if (ctx.report() != null) {
             SignedWeeklyReport rec = signedWeekly
                     .findFirstByStudentIdAndMonthlyWeeklyReportIdOrderByIdDesc(studentId, itemId).orElse(null);
-            if (rec == null) return ResponseEntity.ok(new CellDetail("ASSIGNED", null, null, List.of(), null));
+            if (rec == null) return ResponseEntity.ok(new CellDetail("ASSIGNED", null, null, List.of(), null, List.of(), photo));
             return ResponseEntity.ok(new CellDetail(SubmissionStatus.key(rec.getStatus()),
                     ratingName(rec.getSupervisorEvaluation()), null, names(paths(ctx)), rec.getUpdatedAt(),
-                    links(paths(ctx))));
+                    links(paths(ctx)), photo));
         }
         if (ctx.dtr() != null) {
             SignedDtr rec = signedDtr.findFirstByStudentIdAndMonthlyDtrIdOrderByIdDesc(studentId, itemId).orElse(null);
-            if (rec == null) return ResponseEntity.ok(new CellDetail("ASSIGNED", null, null, List.of(), null));
+            if (rec == null) return ResponseEntity.ok(new CellDetail("ASSIGNED", null, null, List.of(), null, List.of(), photo));
             return ResponseEntity.ok(new CellDetail(SubmissionStatus.key(rec.getStatus()),
-                    null, rec.getHours(), names(paths(ctx)), rec.getUpdatedAt(), links(paths(ctx))));
+                    null, rec.getHours(), names(paths(ctx)), rec.getUpdatedAt(), links(paths(ctx)), photo));
         }
 
         List<DocumentRequirementAttachment> rows =
@@ -242,7 +243,7 @@ public class ReviewController {
             }
         }
         List<String> paths = paths(ctx);
-        return ResponseEntity.ok(new CellDetail(status, null, null, names(paths), updated, links(paths)));
+        return ResponseEntity.ok(new CellDetail(status, null, null, names(paths), updated, links(paths), photo));
     }
 
     /** Pansamantalang link para mabuksan ang na-upload na file */

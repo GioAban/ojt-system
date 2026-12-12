@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import api from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { notify } from "@/lib/notify";
@@ -8,20 +8,28 @@ import { usePhotoUrl } from "@/hooks/usePhotoUrl";
 import { useSemesterReadOnly } from "@/hooks/useSemesterReadOnly";
 import { useConnection } from "@/offline/connection";
 import { PhotoAvatar } from "@/components/profile/PhotoAvatar";
+import { ViewablePhoto } from "@/components/students/StudentPhotoViewer";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 
 /**
- * Batch 38: ang photo ng student sa drawer ng coordinator (initials kapag wala). Ang coordinator ay puwedeng mag-ALIS
+ * Batch 38: ang photo ng student para sa coordinator (initials kapag wala). Ang coordinator ay puwedeng mag-ALIS
  * ng hindi angkop na photo (naitatala sa Account history); hindi siya nag-a-upload para sa student.
+ * Kapag may photo, button ito na nagbubukas ng mas malaking photo. Walang request kapag null ang photoVersion.
+ * `fallback`: ang sariling initials ng screen (hal. may kulay sa Submissions); kung wala, ang abuhing initials.
  */
-export function StudentPhotoAvatar({ studentId, firstname, lastname, photoVersion }: {
+export function StudentPhotoAvatar({ studentId, firstname, lastname, name, photoVersion, className = "h-14 w-14 text-lg", fallback }: {
   studentId: number;
   firstname: string;
   lastname: string;
+  /** Ang buong pangalan, para sa "Photo of …" */
+  name: string;
   photoVersion: string | null | undefined;
+  className?: string;
+  fallback?: ReactNode;
 }) {
-  const url = usePhotoUrl(coordinatorPhotoPath(studentId), photoVersion ?? null);
-  return <PhotoAvatar url={url} initials={initialsOf(firstname, lastname)} className="h-14 w-14 text-lg" />;
+  const url = usePhotoUrl(photoVersion ? coordinatorPhotoPath(studentId) : null, photoVersion ?? null);
+  if (url) return <ViewablePhoto url={url} name={name} className={className} />;
+  return fallback ?? <PhotoAvatar url={null} initials={initialsOf(firstname, lastname)} className={className} />;
 }
 
 export function RemoveStudentPhoto({ studentId, onRemoved }: { studentId: number; onRemoved: () => void }) {

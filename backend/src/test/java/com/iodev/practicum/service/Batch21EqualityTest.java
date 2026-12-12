@@ -345,7 +345,9 @@ class Batch21EqualityTest {
     }
 
     /** Mga bagong field ng Batch 21 lang ang puwedeng madagdag; ang iba ay dapat kapareho ng dati */
-    static final Set<String> NEW_FIELDS = Set.of("appliesTo", "applicableCount", "classSize", "noGenderCount", "notRequired", "required");
+    // photoVersion: ang avatar sa review (null dito, walang photo ang mga student ng mundong ito)
+    static final Set<String> NEW_FIELDS = Set.of("appliesTo", "applicableCount", "classSize", "noGenderCount", "notRequired", "required",
+            "photoVersion");
 
     JsonNode withoutNewFields(JsonNode after, JsonNode before) {
         if (after == null || before == null) return after;
@@ -359,6 +361,7 @@ class Batch21EqualityTest {
                     if (name.equals("notRequired")) assertEquals(0, v.size(), "notRequired must be empty");
                     if (name.equals("required")) assertTrue(v.asBoolean(), "required must be true");
                     if (name.equals("noGenderCount")) assertEquals(0, v.asInt(), "noGenderCount");
+                    if (name.equals("photoVersion")) assertTrue(v.isNull(), "photoVersion must be null (no photos)");
                     continue;
                 }
                 o.set(name, withoutNewFields(after.get(name), before.get(name)));

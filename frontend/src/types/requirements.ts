@@ -92,6 +92,8 @@ export interface SubmissionStudent {
   hours?: number | null;
   /** Weekly report lang: comment ng supervisor */
   comment?: string | null;
+  /** Ang photo version ng student (null kapag walang photo), para sa avatar sa itaas */
+  photoVersion?: string | null;
 }
 
 export interface SubmissionsData {

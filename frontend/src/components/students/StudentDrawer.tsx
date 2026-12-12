@@ -185,7 +185,7 @@ export function StudentDrawer({ studentId, onClose, onRowChange }: Props) {
           {/* Batch 38: ang photo ng student (initials kapag wala) */}
           <div className="flex items-center gap-3 pr-8">
             {d && <StudentPhotoAvatar studentId={d.student.id} firstname={d.student.firstname} lastname={d.student.lastname}
-              photoVersion={d.photoVersion} />}
+              name={fullName(d.student)} photoVersion={d.photoVersion} />}
             <div className="flex min-w-0 flex-col gap-1">
               <SheetTitle>{d ? fullName(d.student) : "Student"}</SheetTitle>
               <SheetDescription>

@@ -9,7 +9,8 @@ import api from "@/lib/api";
  */
 const cache = new Map<string, { version: string; url: Promise<string | null> }>();
 
-function load(path: string, version: string): Promise<string | null> {
+/** Isang request lang bawat user (token), photo at version; ang lumang version ay nire-revoke. Naka-export para sa test. */
+export function loadPhotoUrl(path: string, version: string): Promise<string | null> {
   const key = `${localStorage.getItem("token") ?? ""}|${path}`;
   const hit = cache.get(key);
   if (hit && hit.version === version) return hit.url;
@@ -33,7 +34,7 @@ export function usePhotoUrl(path: string | null, version: string | null | undefi
   useEffect(() => {
     if (!path || !version) return;
     let live = true;
-    void load(path, version).then((url) => live && setState({ key: `${path}|${version}`, url }));
+    void loadPhotoUrl(path, version).then((url) => live && setState({ key: `${path}|${version}`, url }));
     return () => {
       live = false;
     };

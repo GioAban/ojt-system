@@ -14,6 +14,7 @@ import {
 } from "@/components/tracking/statusConfig";
 import { EvaluationReview, type EvaluationReviewHandle } from "@/components/evaluation/EvaluationReview";
 import { FilePreviewInline } from "@/components/files/FilePreview";
+import { StudentPhotoAvatar } from "@/components/students/StudentPhoto";
 import { PrivateComments } from "@/components/requirements/PrivateComments";
 import { Button } from "@/components/ui/button";
 import {
@@ -65,6 +66,13 @@ const KIND_TITLE: Record<ReviewKind, string> = {
   dtr: "Daily time record",
   requirement: "Requirement",
 };
+
+/** "Dela Cruz, Juan M." → pangalan at apelyido (para sa initials; ang apelyido ang nauuna) */
+function nameParts(listName: string) {
+  const comma = listName.indexOf(",");
+  if (comma < 0) return { firstname: listName, lastname: "" };
+  return { firstname: listName.slice(comma + 1).trim(), lastname: listName.slice(0, comma).trim() };
+}
 
 /** "View work": tingnan ang na-upload na file ng student, itakda ang status, hours, o evaluation */
 export function ReviewDialog({
@@ -197,11 +205,18 @@ export function ReviewDialog({
         )}
       >
         <DialogHeader>
-          <DialogTitle>{KIND_TITLE[kind]}: {itemLabel}</DialogTitle>
-          <DialogDescription>
-            {studentName}
-            {studentCourse && <span className="text-muted-foreground"> · {studentCourse}</span>}
-          </DialogDescription>
+          {/* Ang photo ng student (nabubuksan nang mas malaki); initials kapag wala */}
+          <div className="flex items-center gap-3">
+            <StudentPhotoAvatar studentId={studentId} {...nameParts(studentName)}
+              name={studentName} photoVersion={detail?.photoVersion} className="h-10 w-10 text-sm" />
+            <div className="flex min-w-0 flex-col gap-2">
+              <DialogTitle>{KIND_TITLE[kind]}: {itemLabel}</DialogTitle>
+              <DialogDescription>
+                {studentName}
+                {studentCourse && <span className="text-muted-foreground"> · {studentCourse}</span>}
+              </DialogDescription>
+            </div>
+          </div>
           {nav && (
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <Button type="button" variant="outline" size="sm" disabled={!nav.onPrev} onClick={nav.onPrev}

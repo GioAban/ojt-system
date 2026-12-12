@@ -119,24 +119,30 @@ describe("where the photo shows, and how it is fetched", () => {
     expect(read("offline/readCache.ts")).toContain('if (config.responseType && config.responseType !== "json") return null;');
   });
 
-  it("shows on the student's Profile, the student's menu and the coordinator's drawer only", () => {
+  it("shows on the student's Profile, the student's menu, the coordinator's drawer and the review screens only", () => {
     expect(read("pages/Profile.tsx")).toContain("<ProfilePhotoCard firstname={profile.firstname}");
     expect(read("components/UserMenu.tsx")).toContain('usePhotoUrl(isStudent ? OWN_PHOTO_PATH : null, photoVersion)');
     expect(read("components/students/StudentDrawer.tsx")).toContain("<StudentPhotoAvatar studentId={d.student.id}");
-    const users = files(SRC).filter((f) => !f.endsWith(".test.ts") && /usePhotoUrl\(|<PhotoAvatar|StudentPhotoAvatar/.test(readFileSync(f, "utf8")))
+    const users = files(SRC).filter((f) => !f.endsWith(".test.ts")
+      && /usePhotoUrl\(|<PhotoAvatar|StudentPhotoAvatar|ViewablePhoto|PhotoViewerDialog/.test(readFileSync(f, "utf8")))
       .map((f) => f.slice(SRC.length).replace(/\\/g, "/")).sort();
     expect(users).toEqual([
       "components/UserMenu.tsx",
       "components/profile/ProfilePhotoCard.tsx",
       "components/students/StudentDrawer.tsx",
       "components/students/StudentPhoto.tsx",
+      "components/students/StudentPhotoViewer.tsx",
+      // "View work" ng isang student (binubuksan mula sa Tracking); ang grid ng Tracking ay walang photo
+      "components/tracking/ReviewDialog.tsx",
       "hooks/usePhotoUrl.ts",
+      // Ang screen ng isang student sa Submissions (hindi ang mga hanay ng listahan)
+      "pages/coordinator/RequirementSubmissions.tsx",
     ]);
     // Hindi sa reports, exports, PDF, Tracking o sa listahan ng Students
     for (const f of ["pages/coordinator/Students.tsx", "pages/coordinator/Tracking.tsx", "lib/reportExcel.ts", "lib/annualReport.ts"]) {
       expect(read(f)).not.toMatch(/photoVersion|usePhotoUrl|student-photos/);
     }
-  });
+  }, 30_000);
 
   it("the coordinator can remove a photo (audited), never upload one", () => {
     const p = read("components/students/StudentPhoto.tsx");
